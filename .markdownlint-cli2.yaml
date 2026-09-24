@@ -1,0 +1,69 @@
+# Master Markdownlint Configuration
+# Purpose: Optimize documentation for both human readability and AI tokenization/parsing.
+config:
+  default: true
+
+  # Heading style consistency
+  MD001: true # Enforce logical heading increments (no skipping levels)
+  MD003:
+    style: atx # Require '#' headers. Setext (underlining with ===) is banned.
+
+  # List and Indentation Structure
+  MD004:
+    style: dash # Enforce hyphens (-) for all unordered lists for regex predictability.
+  MD005: true # Enforce consistent indentation for list items.
+  MD007:
+    indent: 4 # Enforce exactly 4 spaces for nested lists to comply with strict CommonMark specs.
+
+  # Whitespace and Blank Lines
+  MD009:
+    br_spaces: 0 # Prevent trailing spaces which can cause rendering artifacts.
+  MD010: true # Ban hard tabs (\t) to prevent alignment collapse across different terminals/IDEs.
+  MD012: true # Disallow multiple consecutive blank lines.
+
+  # --- AI PARSING RULE ---
+  # Disable line length limits. Enforces soft-wrapping (paragraphs on a single line).
+  # This prevents arbitrary mid-sentence newline characters (\n) from breaking LLM token flow and RAG chunking.
+  MD013: false
+
+  # Header Spacing and Integrity
+  MD022: true # Enforce blank lines around headings.
+  MD023: true # Headings must start at the beginning of the line.
+  MD024:
+    siblings_only: true # Allows duplicate headers (e.g., "## Acceptance Criteria") under different parent sections.
+  MD025: true # Enforce exactly one H1 per document (the title).
+  MD026: true # Ban trailing punctuation in headings (., ;, :), keeping titles clean for parser scraping.
+
+  # Ordered Lists
+  MD029:
+    style: ordered # Enforce explicit sequential numbering (1., 2., 3.) so AI can reference specific clauses.
+
+  # Code Blocks and Links
+  MD030: true # Enforce consistent spaces after list markers.
+  MD031: true # Code blocks must be surrounded by blank lines.
+  MD032: true # Lists must be surrounded by blank lines.
+  MD033: false # Allow raw HTML if explicitly necessary, though native markdown is preferred.
+  MD034: true # Ban bare URLs; they must be explicit links.
+
+  # --- AI CODE BLOCK AND EMPHASIS CONTROL ---
+  # AI models often use emphasis (bold/italic) in place of structure.
+  # Don't allow this because structure adds value for both human readability and AI parsing.
+  MD036: true # Prevent emphasis (bold/italic) from being used as a substitute for actual headings.
+  
+  MD037: true # Ban spaces inside emphasis markers (e.g., ** text **).
+  MD038: true # Ban spaces inside inline code markers.
+  MD039: true # Ban spaces inside link text markers.
+  MD040: true # Enforce code block language tagging so AI knows what language it's parsing.
+  MD041: true # First line in a file must be a top-level heading.
+
+  # Code Block Fencing
+  MD046:
+    style: fenced # Force triple backticks (```) and ban old-school 4-space indented code blocks.
+
+  # File Integrity
+  MD047: true # Enforce that every file ends with a single newline character to prevent truncation errors.
+
+  # --- AI TABLE FORMATTING CONTROL ---
+  # AI models generate messy pipe alignment. Do not impose a particular visual column style on tables.
+  # This lint will still enforce valid table syntax, but it won't require a specific visual alignment.
+  MD060: false

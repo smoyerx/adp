@@ -155,21 +155,21 @@ superseded_by: null
 
 ```mermaid
 flowchart TD
-    Idea(["Idea"]) --> Spec["`spec`<br/>interview/grill, draft spec.md, open PR<br/><i>attaches to an existing parent work item<br/>if one exists, otherwise creates it</i>"]
+    Idea(["Idea"]) --> Spec["`**spec**<br/>interview/grill, draft spec.md, open PR<br/><i>attaches to an existing parent work item<br/>if one exists, otherwise creates it</i>`"]
     Spec --> SpecReview[/"Human reviews &amp;<br/>merges spec PR"/]
-    SpecReview -->|approved| Design["`design`<br/>design.md in the change folder + PR<br/><i>ADRs land directly in docs/adr/,<br/>same PR</i>"]
+    SpecReview -->|approved| Design["`**design**<br/>design.md in the change folder + PR<br/><i>ADRs land directly in docs/adr/,<br/>same PR</i>`"]
     Design --> DesignReview[/"Human reviews &amp;<br/>merges design PR"/]
-    DesignReview --> Tickets["`tickets`<br/>determines the scope decomposition<br/>and dependency graph"]
+    DesignReview --> Tickets["`**tickets**<br/>determines the scope decomposition<br/>and dependency graph`"]
     Tickets --> TicketsConfirm[/"Human confirms the whole<br/>graph in-session"/]
-    TicketsConfirm --> EnsureTicket["For each scope, `ensure-ticket` creates<br/>or reuses that scope's sub-issue, with<br/>any computed blocked-by/blocking<br/>edges set natively"]
-    EnsureTicket --> Plan["`plan`<br/>self-contained task file per ticket,<br/>broken into milestones<br/><i>tickets in unblocked scopes proceed<br/>independently; a blocked ticket waits<br/>for its blocker to fully close</i>"]
-    Plan --> Implement["`implement`<br/>executes milestones sequentially,<br/>one small PR per milestone<br/><i>task file added in the first milestone's PR;<br/>each PR updates its progress section and<br/>carries 'Ticket: #num' — never a closing keyword</i>"]
+    TicketsConfirm --> EnsureTicket["`For each scope, **ensure-ticket** creates<br/>or reuses that scope's sub-issue, with<br/>any computed blocked-by/blocking<br/>edges set natively`"]
+    EnsureTicket --> Plan["`**plan**<br/>self-contained task file per ticket,<br/>broken into milestones<br/><i>tickets in unblocked scopes proceed<br/>independently; a blocked ticket waits<br/>for its blocker to fully close</i>`"]
+    Plan --> Implement["`**implement**<br/>executes milestones sequentially,<br/>one small PR per milestone<br/><i>task file added in the first milestone's PR;<br/>each PR updates its progress section and<br/>carries 'Ticket: #num' — never a closing keyword</i>`"]
     Implement --> ImplReview[/"Human reviews &amp;<br/>merges each milestone PR"/]
-    ImplReview -.->|not yet built| Verify["future `verify` gh-aw review<br/><i>advisory only, never auto-merge</i>"]
-    ImplReview --> Closeout["`closeout`<br/>for each ticket, checks whether<br/>≥1 PR is merged and none open"]
+    ImplReview -.->|not yet built| Verify["`future **verify** gh-aw review<br/><i>advisory only, never auto-merge</i>`"]
+    ImplReview --> Closeout["`**closeout**<br/>for each ticket, checks whether<br/>≥1 PR is merged and none open`"]
     Closeout -->|not ready| Report["Reports why, left alone —<br/>safe to run again later"]
     Closeout -->|ready| CloseIt["Closes it<br/><i>bare issue close — nothing in<br/>git changes yet</i>"]
-    CloseIt -->|once every sibling ticket<br/>under the parent is closed| Archive["Same `closeout` pass creates and<br/>merges the archive-move PR<br/>('Tickets: #num, ...')<br/><i>explicit confirmation required first</i>"]
+    CloseIt -->|once every sibling ticket<br/>under the parent is closed| Archive["`Same **closeout** pass creates and<br/>merges the archive-move PR<br/>('Tickets: #num, ...')<br/><i>explicit confirmation required first</i>`"]
     Archive --> Done(["Done"])
 ```
 
@@ -177,10 +177,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    Change(["Small, single-scope,<br/>decision-free change<br/>(or an existing plain issue)"]) --> Quickfix["`quickfix`<br/>ensures a standalone ticket exists,<br/>via `ensure-ticket`<br/><i>preferably before implementation starts —<br/>not enforced; may equally well run<br/>after, to backfill tracking</i>"]
-    Quickfix --> Implementation["Implementation — ad hoc (no task file),<br/>or via `plan` + `implement` if planning<br/>is preferred (task file at<br/>products/&lt;name&gt;/docs/quickfix/&lt;ticket&gt;-&lt;slug&gt;.md)<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>"]
-    Implementation --> Review[/"Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'Ticket: #num'.<br/>Also confirms: single scope, no ADR-worthy<br/>decision — otherwise, bounce to the full flow"/]
-    Review --> Closeout["`closeout`<br/>checks: any open PR referencing<br/>the ticket? Any merged yet?"]
+    Change(["Small, single-scope,<br/>decision-free change<br/>(or an existing plain issue)"]) --> Quickfix["`**quickfix**<br/>ensures a standalone ticket exists,<br/>via **ensure-ticket**<br/><i>preferably before implementation starts —<br/>not enforced; may equally well run<br/>after, to backfill tracking</i>`"]
+    Quickfix --> Implementation["`Implementation — ad hoc (no task file),<br/>or via **plan** + **implement** if planning<br/>is preferred (task file at<br/>products/&lt;name&gt;/docs/quickfix/&lt;ticket&gt;-&lt;slug&gt;.md)<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>`"]
+    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'Ticket: #num'.<br/>Also confirms: single scope, no ADR-worthy<br/>decision — otherwise, bounce to the full flow`"/]
+    Review --> Closeout["`**closeout**<br/>checks: any open PR referencing<br/>the ticket? Any merged yet?`"]
     Closeout -->|not ready| Report["Reports why, stops —<br/>safe to run again later"]
     Closeout -->|ready| Confirm[/"States readiness,<br/>waits for explicit go-ahead"/]
     Confirm --> Finish["Closes the ticket; if a task file<br/>exists, also creates and merges a<br/>PR deleting it ('Ticket: #num')<br/>in the same run"]
@@ -232,7 +232,7 @@ Repo/org provisioning is deliberately not in any of these tables — see §8.
 
 ---
 
-## 8. Supporting documents (human-run, not skills)
+## 8. Supporting documents (human-run, not skills)V
 
 Not everything in this protocol is a skill. Two things are checklists a human works through directly, because what they cover either needs admin permissions no skill should hold (Principle 2) or needs judgment no automated mechanism can enforce.
 

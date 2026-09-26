@@ -18,10 +18,10 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 2. **Agents draft, humans decide.** Every artifact-producing step ends in a draft — a PR, or a proposed ticket graph — never a completed action. No skill merges its own PR, closes its own ticket, or triggers the next skill without a human-visible checkpoint. This applies uniformly: git artifacts are gated by a human PR merge; tracker artifacts (which have no PR mechanism) are gated by an explicit human confirmation before the skill writes to GitHub. The one exception is a skill's own purely mechanical cleanup of content already reviewed elsewhere — `closeout`'s deletion or archive-move PR (§7) — gated by an explicit, specific, in-session confirmation of that exact action, not a standing authorization to act on its own judgment later. A human owns every outcome; "an agent did it" is never a complete explanation for anything that shipped. Admin-level actions (org/repo configuration) are never delegated to a skill at all — see §8.
 3. **Approve the what before optimizing the how.** A spec is approved (merged) before ticket decomposition happens. Decomposition happens before implementation.
 4. **Ticket boundaries follow repository scope, not implementation steps.** A new execution ticket is created per scope touched by a spec — not per item in an implementation plan. Two pieces of work in different scopes are the case where independent, concurrently-assignable work actually exists, so each gets its own ticket. Sequential steps *within* one ticket's scope are the plan's milestones, not separate tickets — a plan can be split into further tickets later if a specific piece of it genuinely warrants a second concurrent agent, but that's a deliberate exception, not the default.
-5. **Documentation lives next to the code it documents.** `products/<name>/docs/` and `packages/<name>/docs/`, not a central docs tree.
+5. **Documentation lives next to the code it documents.** Each scope's docs live in its own `<category>/<name>/docs/` (§4), not a central docs tree. The root `docs/` is reserved for the rare work that genuinely has no home scope.
 6. **Related artifacts for one change are colocated; permanent knowledge is not.** Everything specific to a single spec's lifetime (spec, design, tasks) lives together in one folder and moves together on archive. ADRs are permanent from the moment they're drafted and never sit inside a change folder — archiving a change should never need to sort its contents into "stays" and "goes."
 7. **ADP meets work already in flight.** A parent work item or execution ticket doesn't have to originate from an ADP skill — a plain issue filed by a program manager or another function is a valid starting point. Any skill that would create a ticket checks for an existing one in that slot first and attaches to it rather than duplicating it. Where an ADP artifact might also have a counterpart in another system of record, ADP takes linkage as the minimum bar — every ADP artifact with an external counterpart references it, rather than requiring one system be declared the sole source of truth for everything.
-8. **Small, single-scope, decision-free changes get a genuinely lighter path, not a shrunk version of the full one.** Ceremony that doesn't fit the size of a change is what pushes people to route around the protocol entirely. `quickfix` (§7) has no spec or design requirement, ever — a task file only enters the picture if `plan` is chosen, independent of how many PRs the work ends up taking. It isn't the full flow with steps skipped; it's a different, deliberately minimal shape that never requires spec or design, whether it stays ad hoc or uses planning.
+8. **Small, single-ticket, decision-free changes get a genuinely lighter path, not a shrunk version of the full one.** Ceremony that doesn't fit the size of a change is what pushes people to route around the protocol entirely. `quickfix` (§7) has no spec or design requirement, ever — a task file only enters the picture if `plan` is chosen, independent of how many PRs the work ends up taking. It isn't the full flow with steps skipped; it's a different, deliberately minimal shape that never requires spec or design, whether it stays ad hoc or uses planning.
 9. **Start minimal; add machinery only once it's needed.** No multi-tracker adapters, no formal verification-evidence schema, no living/delta-spec tracking, no stacked PRs initially. See §9.
 
 ---
@@ -33,10 +33,10 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 | Artifact | Lives in | Lifecycle | Produced by |
 |---|---|---|---|
 | Parent work item | GitHub Issue | Open → closed once all execution tickets close. May pre-exist, filed by anyone | `spec` (created only if one doesn't already exist) |
-| Specification | Git (`docs/changes/active/<parent>-<slug>/spec.md`) | Spec-first: draft → approved (PR merge) → whole change folder archived once implemented or abandoned | `spec` |
+| Specification | Git (`<docs>/changes/active/<parent>-<slug>/spec.md`, §4) | Spec-first: draft → approved (PR merge) → whole change folder archived once implemented or abandoned | `spec` |
 | Design doc | Git (`.../design.md`) | Spec-first, archived with its change folder | `design` |
-| ADR | Git (`docs/adr/`) | Accepted and kept permanently, own numbering sequence, never inside a change folder or archived; a later decision supersedes rather than edits | `design` |
-| Execution ticket | GitHub Issue (sub-issue of parent) | Thin — title, scope, links, native dependencies. One per scope touched; may pre-exist. May span several linked implementation PRs (one per plan milestone) before `closeout` closes it (§7) — no PR ever carries a closing keyword. Disposable; nothing durable lives only here | `ensure-ticket` (invoked once per scope by `tickets`) |
+| ADR | Git (`<docs>/adr/<parent>-<slug>.md`, in the ADR's own scope, §4) | Accepted when its design PR merges, then kept permanently, named by its parent work item's number rather than a sequence, never inside a change folder or archived; a later decision supersedes rather than edits | `design` |
+| Execution ticket | GitHub Issue (sub-issue of parent) | Thin — title, scope, links, native dependencies. One per scope touched, which may differ from the change's own scope (§4); may pre-exist. May span several linked implementation PRs (one per plan milestone) before `closeout` closes it (§7) — no PR ever carries a closing keyword. Disposable; nothing durable lives only here | `ensure-ticket` (invoked once per scope by `tickets`) |
 | Task (execution plan) | Git (`.../tasks/<ticket>-<slug>.md`) | Spec-first, one per ticket, broken into milestones, archived with its change folder. Living document across the ticket's PRs until the ticket closes — a human-readable record of what happened; `closeout` reads its milestone checkboxes only to warn, never to decide readiness (§7) | `plan` |
 | Implementation PR | GitHub PR | One per plan milestone, each carrying `Ticket: #<ticket>` in its PR-template metadata (§5) — never a closing keyword. Reviewed, merged by a human | `implement` |
 
@@ -45,17 +45,35 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 | Artifact | Lives in | Lifecycle | Produced by |
 |---|---|---|---|
 | Quickfix ticket | GitHub Issue (standalone — never a sub-issue) | Thin. Never closes via a PR's own merge — `closeout` (§7) closes it once every referencing PR is confirmed merged, whether the work was one PR or several. No spec/design requirement, ever | `ensure-ticket` (invoked by `quickfix`), or filed directly by a developer |
-| Quickfix task | Git (`products/<name>/docs/quickfix/<ticket>-<slug>.md`) | Only created if `plan` is used — a choice independent of how many PRs the work ends up taking, not a prediction about it. Same schema as the full lifecycle's task file. Deleted — not archived — by `closeout`, via its own small PR, once the ticket is confirmed closed | `plan` |
+| Quickfix task | Git (`<docs>/quickfix/<ticket>-<slug>.md`) | Only created if `plan` is used — a choice independent of how many PRs the work ends up taking, not a prediction about it. Same schema as the full lifecycle's task file. Deleted — not archived — by `closeout`, via its own small PR, once the ticket is confirmed closed | `plan` |
 | Implementation PR | GitHub PR | However many the work actually takes, whether or not a task file exists — every PR carries `Ticket: #<num>` in its template (§5) and none ever use a closing keyword | Developer/agent (ad hoc) or `implement` (when a task file exists) |
 
 ---
 
 ## 4. Directory layout
 
-This layout is for the full lifecycle only. A `quickfix` change (§6) never produces a spec or design doc (Principle 8); if it needs a task file, that file lives flat under `docs/quickfix/`, not in this structure — see §7.
+### Scope
+
+A **scope** is a `<category>/<name>` path in the monorepo — e.g., `products/app1`, `libs/compression_lib`. The categories are whatever top-level groupings the repo actually uses (§8, setup checklist). A scope is assumed to have a `<category>/<name>/docs/` directory, which is where that scope's ADP artifacts live. Scope is always a single path, never a list.
+
+The developer chooses the scope of each change (spec) and each quickfix. The rules:
+
+- **Work that touches one scope** uses that scope.
+- **Work that touches several scopes** (e.g., `products/app1` and `libs/compression_lib`) uses the scope where the bulk of the work happens — here, `products/app1`. This is best practice, not something a skill enforces.
+- **Work with no meaningful home scope** — the rare repo-wide change, such as a global rename touching many scopes — specifies no scope. Its artifacts live in the repository's root `docs/`.
+
+Throughout this document, **`<docs>`** means the chosen scope's `<category>/<name>/docs/`, or the root `docs/` when no scope is specified.
+
+A change's scope decides only where its folder lives. Its execution tickets are still one per scope touched (Principle 4), each with its own `Scope:` (§5), and all of their task files live in the one change folder, whatever each ticket's own scope is. An execution ticket that has no home scope of its own — a repo-wide piece of work — has no `Scope:` line.
+
+**Each ADR has its own scope,** chosen by the same rules as a change's: the scope the decision mainly governs, or the root `docs/` for a decision that is genuinely repo-wide. It defaults to the change's scope. `design` proposes a different one only when a decision clearly binds another scope — e.g., it constrains a library's public API — or the whole repo, and says so in the PR description. It never asks a question per ADR. The ADR's path is visible in the design PR's diff, so the reviewer confirms or corrects the scope there. Because ADR names don't depend on their directory (below), correcting a scope is a plain file move.
+
+### Layout
+
+This layout is for the full lifecycle only. A `quickfix` change (§6) never produces a spec or design doc (Principle 8); if it needs a task file, that file lives flat under `<docs>/quickfix/`, not in this structure — see §7.
 
 ```text
-products/<name>/docs/            (same pattern under packages/<name>/docs/)
+<docs>/                          e.g. products/app1/docs/, or docs/ for no scope
   changes/
     active/
       104-checkout-flow/         ← folder slug from the PARENT WORK ITEM's title
@@ -72,45 +90,56 @@ products/<name>/docs/            (same pattern under packages/<name>/docs/)
           107-payment-api.md
           109-checkout-ui.md
   adr/
-    0001-use-postgres-for-orders.md   ← own sequence, permanent, never inside changes/
-    0002-idempotency-key-strategy.md
+    104-idempotency-key-strategy.md   ← parent work item number + decision slug;
+    104-use-postgres-for-orders.md       permanent, never inside changes/
   quickfix/
     142-flaky-test-cleanup.md    ← only exists if that quickfix used `plan`;
                                     deleted by closeout, once its work is confirmed done (§7)
 ```
 
-**Two numbering schemes, carried by folder and file names rather than repeated in content:** the change folder is prefixed with the *parent work item's* issue number (one spec, one folder). Task filenames within it are prefixed with their own *execution ticket's* issue number (one ticket per scope touched, one task file each). `spec.md` and `design.md` need no number prefix of their own — they inherit it from the folder they live in. A quickfix task file follows the same rule as a full-lifecycle task file — prefixed with its own ticket's number — just flat under `docs/quickfix/` instead of nested under a change folder, since there's no parent work item to nest it under.
+**Two numbering schemes, carried by folder and file names rather than repeated in content:** the change folder is prefixed with the *parent work item's* issue number (one spec, one folder). Task filenames within it are prefixed with their own *execution ticket's* issue number (one ticket per scope touched, one task file each). `spec.md` and `design.md` need no number prefix of their own — they inherit it from the folder they live in. ADR filenames also use the parent work item's number (below). A quickfix task file follows the same rule as a full-lifecycle task file — prefixed with its own ticket's number — just flat under `<docs>/quickfix/` instead of nested under a change folder, since there's no parent work item to nest it under.
+
+**ADRs are named `<parent>-<slug>.md`, with no sequence number.** The prefix is the issue number of the parent work item whose `design` produced the ADR. The slug summarizes the decision, and it is what tells apart several ADRs from one change. `design` keeps slugs unique within a change across every `<docs>/adr/` it writes to — the filesystem only prevents a clash within one directory, and one change's ADRs can land in several scopes. Issue numbers are unique across the repository, so:
+
+- two open design PRs can never race for the same name;
+- an ADR's name is unique repo-wide, whatever `<docs>/adr/` it lives in;
+- moving an ADR to another scope never renames it.
+
+An ADR is referred to as `ADR-<parent>-<slug>` (e.g., `ADR-104-idempotency-key-strategy`), in prose, in PRs, in code comments, and in `superseded_by`. The slug can be reworded freely during review; once the ADR merges, the name is permanent. A decision recorded outside any change still needs an issue to take its number from — file one first.
+
+An ADR's filename carries no date, because the one date that matters — acceptance — is the merge, which no skill observes. Listing a directory groups ADRs by change, in roughly the order their parent issues were filed. Exact acceptance order comes from git, e.g. `git log --diff-filter=A --format='%cs %s' -- <docs>/adr/`. Filesystem timestamps don't work for this: they reflect the local checkout, not the merge.
 
 **Each slug is derived from its own issue's title, not inherited from the folder.** The folder's slug comes from the parent work item's title; each task file's slug comes from its own execution ticket's title. The skill that creates a task file (`plan`) reads the ticket's title at that moment to build the slug — it's a snapshot, not kept in sync if the title is edited on GitHub afterward, same as the folder's slug relative to the parent issue. Because sibling tickets under one spec almost always have distinct titles, their slugs end up genuinely distinct too, which is the actual point of keeping them: `ls tasks/` should let a human tell tickets apart without opening files or cross-referencing issue numbers. The number prefix, not the slug, is what guarantees uniqueness either way — a slug collision between tickets would be harmless, just less useful.
 
 ### Frontmatter
 
 ```yaml
-# docs/changes/active/104-checkout-flow/spec.md
+# products/checkout/docs/changes/active/104-checkout-flow/spec.md
 ---
 ticket: 104                # parent work item issue number
 status: approved            # proposed | approved | implementing | implemented | abandoned
-scope: products/checkout
+scope: products/checkout    # the change's scope (§4); null when it lives in the root docs/
 ---
 ```
 
 ```yaml
-# docs/adr/0002-idempotency-key-strategy.md
+# products/checkout/docs/adr/104-idempotency-key-strategy.md
 ---
-id: ADR-0002
-status: accepted            # proposed | accepted | superseded
-superseded_by: null
+status: accepted            # accepted | superseded
+superseded_by: null         # e.g. ADR-212-idempotency-via-request-hash
 ---
 ```
 
-`implemented` and `abandoned` are only valid once the change folder has been moved under `docs/changes/archive/` — location and status together answer "is this current" and "why did it stop being current," rather than overloading one field with both.
+An ADR has no `proposed` status. The design PR is the proposal, and merging it is acceptance, so an ADR only reaches the default branch already accepted — `design` writes `status: accepted` from the start. The only later change is to `superseded`, made in the PR that adds the superseding ADR (§8).
+
+`implemented` and `abandoned` are only valid once the change folder has been moved under `<docs>/changes/archive/` — location and status together answer "is this current" and "why did it stop being current," rather than overloading one field with both.
 
 ---
 
 ## 5. Issue tracker model
 
 - **Tickets are thin.** No spec text duplicated into the issue body. A ticket exists to signal that work is happening, for planning and visibility — the durable record is the linked git artifacts.
-- **Ticket count tracks scope, not step count** (Principle 4). When `tickets` decomposes an approved spec, it opens one ticket per capability/scope the spec touches — three capabilities means three tickets. This is a different axis from the ticket-to-task cardinality above: a ticket still gets exactly one task file regardless of how many sequential steps its own work needs — those steps are that task's milestones (§6–§7), not additional tickets.
+- **Ticket count tracks scope, not step count** (Principle 4). When `tickets` decomposes an approved spec, it opens one ticket per scope (§4) the spec touches — three scopes means three tickets. This is a different axis from the ticket-to-task cardinality above: a ticket still gets exactly one task file regardless of how many sequential steps its own work needs — those steps are that task's milestones (§6–§7), not additional tickets.
 - **Existing tickets are always a valid starting point** (Principle 7). A parent work item doesn't have to be created by `spec` — a plain issue filed by a program manager or another function is a legitimate parent; `spec` attaches to it rather than assuming it must create one. Likewise, ticket creation (§7, `ensure-ticket`) checks for an existing sub-issue in a given scope, or an existing standalone issue for a quickfix, before creating a new one — and brings it up to shape (type, `Scope:` line, parent/dependency links) if it isn't already, rather than leaving a mismatched issue in place.
 - **Recommended parent work item template**, especially useful when a parent work item is filed by a non-engineer rather than through `spec`:
 
@@ -138,16 +167,16 @@ superseded_by: null
 
   `closeout` searches for this field (`Ticket:` on an ordinary implementation PR; `Tickets:` with a comma-separated list on its own archive-move PR covering several) rather than any text search of a PR's body or GitHub's own PR-to-issue linking — both either miss non-closing references entirely or only track PRs that were never supposed to auto-close anything. A small, deliberately structured field is also just harder for a developer to accidentally lose than free text they'd have to remember to type correctly.
 - **Issue type:** `Task` (GitHub's built-in type) unless the setup checklist (§8) identifies a need for a custom one.
-- **`scope:`** on a ticket is simply the `docs/` path(s) the work touches — not a separate taxonomy.
+- **`Scope:`** on a ticket is the single `<category>/<name>` scope its work touches (§4) — not a separate taxonomy. It is omitted for repo-wide work with no home scope.
 - **Ticket body**, minimally:
 
   ```markdown
   Scope: products/checkout
-  Spec: docs/changes/active/104-checkout-flow/spec.md (PR #201)
-  Task: docs/changes/active/104-checkout-flow/tasks/107-payment-api.md   ← added once `plan` runs
+  Spec: products/checkout/docs/changes/active/104-checkout-flow/spec.md (PR #201)
+  Task: products/checkout/docs/changes/active/104-checkout-flow/tasks/107-payment-api.md   ← added once `plan` runs
   ```
 
-  (A quickfix ticket's body has only the `Scope:` line, plus a `Task:` line pointing at `docs/quickfix/...` once `plan` runs, if it ever does — there's no spec to link either way.)
+  (A quickfix ticket's body has only the `Scope:` line, if it has a scope, plus a `Task:` line pointing at `<docs>/quickfix/...` once `plan` runs, if it ever does — there's no spec to link either way.)
 
 ---
 
@@ -157,7 +186,7 @@ superseded_by: null
 flowchart TD
     Idea(["Idea"]) --> Spec["`**spec**<br/>interview/grill, draft spec.md, open PR<br/><i>attaches to an existing parent work item<br/>if one exists, otherwise creates it</i>`"]
     Spec --> SpecReview[/"Human reviews &amp;<br/>merges spec PR"/]
-    SpecReview -->|approved| Design["`**design**<br/>design.md in the change folder + PR<br/><i>ADRs land directly in docs/adr/,<br/>same PR</i>`"]
+    SpecReview -->|approved| Design["`**design**<br/>design.md in the change folder + PR<br/><i>ADRs land directly in &lt;docs&gt;/adr/,<br/>same PR</i>`"]
     Design --> DesignReview[/"Human reviews &amp;<br/>merges design PR"/]
     DesignReview --> Tickets["`**tickets**<br/>determines the scope decomposition<br/>and dependency graph`"]
     Tickets --> TicketsConfirm[/"Human confirms the whole<br/>graph in-session"/]
@@ -175,13 +204,13 @@ flowchart TD
     Archive --> Done(["Done"])
 ```
 
-### Fast path — small, single-scope, decision-free changes
+### Fast path — small, single-ticket, decision-free changes
 
 ```mermaid
 flowchart TD
-    Change(["Small, single-scope,<br/>decision-free change<br/>(or an existing plain issue)"]) --> Quickfix["`**quickfix**<br/>ensures a standalone ticket exists,<br/>via **ensure-ticket**<br/><i>preferably before implementation starts —<br/>not enforced; may equally well run<br/>after, to backfill tracking</i>`"]
-    Quickfix --> Implementation["`Implementation — ad hoc (no task file),<br/>or via **plan** + **implement** if planning<br/>is preferred (task file at<br/>products/&lt;name&gt;/docs/quickfix/&lt;ticket&gt;-&lt;slug&gt;.md)<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>`"]
-    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'Ticket: #num'.<br/>Also confirms: single scope, no ADR-worthy<br/>decision — otherwise, bounce to the full flow`"/]
+    Change(["Small, single-ticket,<br/>decision-free change<br/>(or an existing plain issue)"]) --> Quickfix["`**quickfix**<br/>ensures a standalone ticket exists,<br/>via **ensure-ticket**<br/><i>preferably before implementation starts —<br/>not enforced; may equally well run<br/>after, to backfill tracking</i>`"]
+    Quickfix --> Implementation["`Implementation — ad hoc (no task file),<br/>or via **plan** + **implement** if planning<br/>is preferred (task file at<br/>&lt;docs&gt;/quickfix/&lt;ticket&gt;-&lt;slug&gt;.md)<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>`"]
+    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'Ticket: #num'.<br/>Also confirms: one ticket's worth, no ADR-worthy<br/>decision — otherwise, bounce to the full flow`"/]
     Review --> Closeout["`**closeout**<br/>checks: any open PR referencing<br/>the ticket? Any merged yet?`"]
     Closeout -->|not ready| Report["Reports why, stops —<br/>safe to run again later"]
     Closeout -->|PR check passes| Confirm[/"Human confirms the work<br/>is complete<br/><i>warned first if a task file exists<br/>with any milestone unchecked</i>"/]
@@ -198,24 +227,24 @@ flowchart TD
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `spec` | Conversation / grilling session; may attach to an existing parent issue | `docs/changes/active/<parent>-<slug>/spec.md` + PR; parent work item issue only if one doesn't already exist | PR merge |
-| `design` | Approved spec | `.../design.md` + new `docs/adr/` files + PR | PR merge |
+| `spec` | Conversation / grilling session; the change's scope, chosen by the developer, or none (§4); may attach to an existing parent issue | `<docs>/changes/active/<parent>-<slug>/spec.md` + PR; parent work item issue only if one doesn't already exist | PR merge |
+| `design` | Approved spec | `.../design.md` + new `<parent>-<slug>.md` ADR files (slugs unique within the change, `status: accepted`), each in its own scope's `<docs>/adr/` — the change's scope unless `design` proposes another, noted in the PR description (§4) + PR | PR merge |
 | `tickets` | Approved spec + design | The scope decomposition and dependency graph, proposed to the human, then realized by invoking `ensure-ticket` (below) once per scope | In-session confirmation of the whole graph, before any `ensure-ticket` calls |
 
 ### Fast path
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `quickfix` | A small, single-scope, decision-free change — a description, or an existing plain issue | Ensures a standalone ticket exists, via `ensure-ticket` (below). Implementation from there is either ad hoc — no task file, no `plan`/`implement` involvement, whatever PRs it takes — or, if `plan` is chosen instead, a task file at `products/<name>/docs/quickfix/<ticket>-<slug>.md` with `implement` executing its milestones. That choice doesn't depend on how many PRs the work turns out to need either way. `closeout` (below) is what actually closes the ticket regardless of which path was taken | Ticket creation follows `ensure-ticket`'s own checkpoint; PR review confirms eligibility (§8) |
+| `quickfix` | A small, single-ticket, decision-free change — a description, or an existing plain issue — plus its scope, chosen by the developer, or none (§4) | Ensures a standalone ticket exists, via `ensure-ticket` (below). Implementation from there is either ad hoc — no task file, no `plan`/`implement` involvement, whatever PRs it takes — or, if `plan` is chosen instead, a task file at `<docs>/quickfix/<ticket>-<slug>.md` with `implement` executing its milestones. That choice doesn't depend on how many PRs the work turns out to need either way. `closeout` (below) is what actually closes the ticket regardless of which path was taken | Ticket creation follows `ensure-ticket`'s own checkpoint; PR review confirms eligibility (§8) |
 
 ### Shared
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `ensure-ticket` | A title/description and scope; optionally a parent work item and/or `blocked-by`/`blocking` issues | Creates the issue (type `Task`, `Scope:` line, given parent/dependencies) only if none already satisfies the given slot (Principle 7). If an existing issue satisfies the slot but isn't yet in the right shape — missing `Scope:`, wrong type, missing parent/dependency links — brings it up to shape rather than leaving it as found | In-session confirmation before creating a new issue or editing an existing one to match — asked directly when reached via `quickfix`; already covered by `tickets`' single batched confirmation when reached as part of a decomposition |
-| `plan` | An execution ticket (full lifecycle, always) or a standalone quickfix ticket, when planning is chosen over ad hoc implementation | A task file: `.../tasks/<ticket>-<slug>.md` under the change folder for an execution ticket, or `products/<name>/docs/quickfix/<ticket>-<slug>.md` for a standalone one. Same schema either way (Purpose, milestones, validation commands, decisions, progress) | Reviewed as part of the first milestone's PR |
+| `ensure-ticket` | A title/description and scope (or none, for repo-wide work); optionally a parent work item and/or `blocked-by`/`blocking` issues | Creates the issue (type `Task`, `Scope:` line, given parent/dependencies) only if none already satisfies the given slot (Principle 7). If an existing issue satisfies the slot but isn't yet in the right shape — missing `Scope:`, wrong type, missing parent/dependency links — brings it up to shape rather than leaving it as found | In-session confirmation before creating a new issue or editing an existing one to match — asked directly when reached via `quickfix`; already covered by `tickets`' single batched confirmation when reached as part of a decomposition |
+| `plan` | An execution ticket (full lifecycle, always) or a standalone quickfix ticket, when planning is chosen over ad hoc implementation | A task file: `.../tasks/<ticket>-<slug>.md` under the change folder for an execution ticket, or `<docs>/quickfix/<ticket>-<slug>.md` for a standalone one. Same schema either way (Purpose, milestones, validation commands, decisions, progress) | Reviewed as part of the first milestone's PR |
 | `implement` | A task file | One small PR per milestone, each carrying `Ticket: #<ticket>` in its template (§5) — never a closing keyword. Each PR updates the task file's progress section | PR merge, per milestone |
-| `closeout` | A change (parent work item) or a quickfix ticket, by name/number | For each of its not-yet-closed tickets: searches PRs for the `Ticket:`/`Tickets:` field referencing it (§5). Not ready → reports which PR(s) are still open, or that none have merged yet, and stops — safe to re-run any time. PR check passes → asks the human to confirm the ticket's work is actually complete, first warning if the ticket has a task file with any milestone not yet checked off; the PR check alone is never sufficient, since a gap between milestone PRs looks identical to finished work. Confirmed complete → closes the ticket and, for a quickfix, or once every sibling ticket under a parent is closed, creates and merges a small PR (deleting the quickfix task file, or moving the change folder to `docs/changes/archive/`) referencing what it just closed | Human confirmation that each ticket's work is complete before closing it; explicit, specific confirmation of the exact action before creating or merging anything — the one narrow exception to "skills don't merge their own PRs" (Principle 2) |
+| `closeout` | A change (parent work item) or a quickfix ticket, by name/number | For each of its not-yet-closed tickets: searches PRs for the `Ticket:`/`Tickets:` field referencing it (§5). Not ready → reports which PR(s) are still open, or that none have merged yet, and stops — safe to re-run any time. PR check passes → asks the human to confirm the ticket's work is actually complete, first warning if the ticket has a task file with any milestone not yet checked off; the PR check alone is never sufficient, since a gap between milestone PRs looks identical to finished work. Confirmed complete → closes the ticket and, for a quickfix, or once every sibling ticket under a parent is closed, creates and merges a small PR (deleting the quickfix task file, or moving the change folder to `<docs>/changes/archive/`) referencing what it just closed | Human confirmation that each ticket's work is complete before closing it; explicit, specific confirmation of the exact action before creating or merging anything — the one narrow exception to "skills don't merge their own PRs" (Principle 2) |
 
 ### Utility
 
@@ -229,13 +258,13 @@ flowchart TD
 
 `quickfix` has two implementation shapes, and which one applies is a choice, not a prediction about how many PRs the work will take. Working ad hoc — no `plan`, no task file — is one valid shape, and it might land in one PR or, after review, more than one; going ad hoc doesn't cap it at one. Using `plan` and `implement` (above) is the other shape, chosen because the work benefits from being broken into milestones, or simply because that's the preferred way to work — and that too might turn out to be one PR or several, since a plan can have exactly one milestone. The two axes — plan-or-ad-hoc, one-PR-or-many — are independent of each other; §6's diagram doesn't branch on PR count, because PR count was never the right thing to branch on. What holds across every combination: no PR ever uses a closing keyword (§5), and `closeout` (above) is what actually closes the ticket once it confirms every referencing PR is merged. This is a real cost on the smallest quickfixes — even a one-line fix needs a `closeout` run to actually close its ticket, not just a merge — accepted deliberately in exchange for never depending on a developer correctly guessing, before review happens, whether their fix will stay a single PR. Ticket creation is preferably done before the work starts, though that order isn't enforced — running it afterward to backfill tracking for something already implemented is equally valid. A developer may do any of this by hand or have an agent run the relevant skills. An agent involved in implementation may also use its own plan mode or equivalent pre-execution review — ephemeral when there's no task file, or the same recommended mechanism `plan` uses in the full lifecycle when there is one.
 
-`closeout` exists because nothing else in this protocol can reliably observe a PR being merged — a merge can happen through `gh`, the GitHub web UI, or auto-merge, with no ADP skill in the loop at that moment, and a plan's milestones can be reviewed and merged in a different order than they were authored. So no PR ever tries to guess whether it's "the last one"; closing is always a separate, deliberate, re-runnable check instead, driven by the PR template field rather than any text search or GitHub's own PR-to-issue linking (§5). "No open PR and at least one merged" is necessary but not sufficient: between one milestone's PR merging and the next one opening, an unfinished ticket looks exactly like a finished one. That's why the human always confirms the work is complete before `closeout` closes anything, with a warning when the task file still shows unchecked milestones. For a full-lifecycle change, `closeout` also handles archiving: once every sibling ticket is closed, in that same pass it creates and merges the folder move to `docs/changes/archive/` too — archiving is just what happens once nothing is left to wait on, not a separate step with its own trigger to remember.
+`closeout` exists because nothing else in this protocol can reliably observe a PR being merged — a merge can happen through `gh`, the GitHub web UI, or auto-merge, with no ADP skill in the loop at that moment, and a plan's milestones can be reviewed and merged in a different order than they were authored. So no PR ever tries to guess whether it's "the last one"; closing is always a separate, deliberate, re-runnable check instead, driven by the PR template field rather than any text search or GitHub's own PR-to-issue linking (§5). "No open PR and at least one merged" is necessary but not sufficient: between one milestone's PR merging and the next one opening, an unfinished ticket looks exactly like a finished one. That's why the human always confirms the work is complete before `closeout` closes anything, with a warning when the task file still shows unchecked milestones. For a full-lifecycle change, `closeout` also handles archiving: once every sibling ticket is closed, in that same pass it creates and merges the folder move to `<docs>/changes/archive/` too — archiving is just what happens once nothing is left to wait on, not a separate step with its own trigger to remember.
 
 Repo/org provisioning is deliberately not in any of these tables — see §8.
 
 ---
 
-## 8. Supporting documents (human-run, not skills)V
+## 8. Supporting documents (human-run, not skills)
 
 Not everything in this protocol is a skill. Two things are checklists a human works through directly, because what they cover either needs admin permissions no skill should hold (Principle 2) or needs judgment no automated mechanism can enforce.
 
@@ -245,18 +274,19 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 
 - Confirm GitHub as the tracker (already decided for this project).
 - Review the org's configured issue types; adopt `Task` or define a custom one (§5).
-- Confirm the `products/`/`packages/` → `docs/` scope convention matches the actual monorepo layout.
+- Confirm the monorepo's `<category>/<name>` scopes (§4) — e.g., `products/`, `libs/` — and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
 - Configure branch protection / required reviews on the default branch, consistent with Principle 2 (no self-merge).
 - Install the PR template (`.github/pull_request_template.md`) with its `Ticket:`/`Tickets:` metadata field — what `closeout` (§7) searches on (§5).
-- Confirm `CLAUDE.md` coverage per capability (or a root `CLAUDE.md`), since `plan` and `implement` sessions draw on it for context.
+- Confirm `CLAUDE.md` coverage per scope (or a root `CLAUDE.md`), since `plan` and `implement` sessions draw on it for context.
 - (Later, optional) Install a `verify` `gh-aw` workflow once one exists — needs Actions permissions.
 
 ### Review guide
 
 A checklist consulted during PR review, alongside whatever else a reviewer already checks.
 
-- **ADR supersession.** When a design PR adds or edits an ADR, check whether it supersedes an existing one — if so, update the existing ADR's `status` to `superseded` and `superseded_by` to the new ADR's id, in the same PR. This is inherently manual and easy to miss; no currently defined mechanism catches a missed supersession automatically (see §9).
-- **`quickfix` eligibility.** Confirm the change is genuinely single-scope and involves no decision that would warrant an ADR. If either doesn't hold, route the work back to the full flow instead of merging it as a quickfix.
+- **ADR scope.** Check that each new ADR sits in the scope the decision actually governs (§4), not just the change's scope by default. If not, move the file — its name doesn't change.
+- **ADR supersession.** When a design PR adds or edits an ADR, check whether it supersedes an existing one in *any* `<docs>/adr/`, not just its own directory. If so, update the existing ADR's `status` to `superseded` and `superseded_by` to the new ADR's `ADR-<parent>-<slug>` name, in the same PR. This is inherently manual and easy to miss; no currently defined mechanism catches a missed supersession automatically (see §9).
+- **`quickfix` eligibility.** Confirm the change is one ticket's worth of work — nothing that should be split into concurrent per-scope tickets — and involves no decision that would warrant an ADR. Its scope follows §4, including no scope for a repo-wide mechanical change such as a global rename. If either doesn't hold, route the work back to the full flow instead of merging it as a quickfix.
 
 ---
 
@@ -264,8 +294,8 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 
 - **GitHub Stacked PRs for cross-scope `blocked-by` chains.** Public preview as of this writing. Deferred — the default is sequential (a blocked ticket waits for its blocker to close). Revisit only if that wait becomes a real bottleneck in practice, not preemptively.
 - **`verify` automation.** The hook (spec stays at a live, resolvable path for the life of any open implementation PR) exists now; the actual `gh-aw` workflow, or similar mechanism, is deferred.
-- **Automated ADR-supersession detection.** The review guide's manual check (§8) is currently the only mitigation for a missed `superseded_by` update. A `gh-aw` workflow that scans a new/edited ADR against the existing `docs/adr/` corpus and flags likely supersession candidates is plausible future work, in the same advisory-only spirit as `verify`.
-- **`superseded_by` linking between specs for the same capability.** Deferred — archived changes are ordered by parent work item number, which is sufficient until there's a specific need to make a replacement relationship explicit.
+- **Automated ADR-supersession detection.** The review guide's manual check (§8) is currently the only mitigation for a missed `superseded_by` update. A `gh-aw` workflow that scans a new/edited ADR against the existing ADR corpus (every `<docs>/adr/`) and flags likely supersession candidates is plausible future work, in the same advisory-only spirit as `verify`.
+- **`superseded_by` linking between specs for the same scope.** Deferred — archived changes are ordered by parent work item number, which is sufficient until there's a specific need to make a replacement relationship explicit.
 - **Fully unattended `closeout`** (no human present to confirm at all — e.g., a scheduled run). The default always asks for explicit, specific confirmation before creating or merging anything; skipping that entirely is a different, lower-stakes-tolerant scenario that is deferred.
 - **Multi-tracker adapters, formal verification-evidence schema, living/delta specs.** Explicitly out of scope until ADP has been run on real work and a concrete need appears.
 

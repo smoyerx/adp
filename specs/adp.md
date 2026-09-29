@@ -14,7 +14,7 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 
 ## 2. Principles
 
-1. **Simple and effective; start minimal and add machinery only once it's needed.** ADP has to be both. Where options are equally effective, the simpler one wins; a simpler option that works less well does not. No multi-tracker adapters, no formal verification-evidence schema, no living/delta-spec tracking, no stacked PRs initially. See §9.
+1. **Simple and effective; start minimal and add machinery only once it's needed.** ADP has to be both. Where options are equally effective, the simpler one wins; a simpler option that works less well does not. Machinery is added when real use shows it's needed, not in anticipation of a need.
 2. **Separate work management from durable engineering knowledge.** The issue tracker (GitHub Issues) is the system of record for *current work state*. Git is the system of record for *durable engineering knowledge* — specs, designs (including their slice breakdowns), ADRs, glossaries, code. The repository should remain self-describing even if the tracker changes.
 3. **Agents draft, humans decide.** Every artifact-producing step ends in a draft — a PR, or a proposed set of tracker changes — never a completed action. No skill merges its own PR, closes a ticket without a human's confirmation, or starts the next lifecycle step on its own. A skill may call a helper skill (e.g., `ensure-ticket`) as part of its own step; the helper's writes are covered by that step's checkpoint. Git artifacts are gated by a human PR merge; tracker artifacts (which have no PR mechanism) are gated by an explicit human confirmation before the skill writes to GitHub. There are no exceptions: even the purely mechanical PRs that `closeout` and `abandon` create — archive moves and reverts (§5) — are merged by a human like any other. A human owns every outcome; "an agent did it" is never a complete explanation for anything that shipped. Admin-level actions (org/repo configuration) are never delegated to a skill at all — see §8.
 4. **Approve the what before the how.** A spec is approved (merged) before design starts. A design, including its slice breakdown, is approved before any tickets are created. Tickets exist before implementation starts. Each step is its own document and its own PR, so each approval has a clear scope and audience.
@@ -175,6 +175,16 @@ A spec has no `proposed` status, for the same reason an ADR doesn't: the spec PR
 ## 5. Ticket management
 
 This section is the one place that says how ADP uses the tracker: what tickets look like, how PRs name them, how their status is worked out, and how `closeout` and `abandon` close them. The tracker skills in §7 — `tickets`, `ensure-ticket`, `implement`, `closeout`, `abandon` and `list` — point here rather than restating these rules.
+
+**The ticket lifecycle in brief:**
+
+1. **Filing.** `tickets` creates one ticket per slice of the merged design, adopting any that already exist; a quickfix is a single standalone ticket.
+2. **Working.** Every PR names its ticket in its `Ticket:` field, and no merge ever closes a ticket.
+3. **Finishing.** `closeout` closes each ticket once its PRs have merged and a human confirms its work is done; once every slice is finished and a human confirms the spec's acceptance criteria, it opens the archive PR that closes the parent.
+4. **Dropping.** `abandon` closes work that won't be finished as *not planned*, keeping or reverting whatever has merged.
+5. **Status.** `list` works out every status from GitHub and git; ADP keeps no state of its own.
+
+Everything else in this section is detail behind these five rules. A change to ticket management that would make any of them false has to justify it (Principle 1).
 
 ### Tickets
 

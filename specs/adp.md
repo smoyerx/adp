@@ -298,7 +298,23 @@ flowchart TD
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `list` | — | Every open change (parent work item, with its slice tickets' progress, which are unblocked, and which are ready to close — no open PR and at least one merged implementation PR, so `closeout`'s PR check would pass) and open standalone quickfix ticket in the tracker — mainly to supply the change/quickfix name most other skills need as input. Flags any parent whose `closeout` archive PR is open and waiting to be merged, so a forgotten archive PR stays visible, and any slice in a merged `design.md` that has no ticket yet. Also checks git: flags any folder in `<docs>/changes/active/` whose parent is already closed — an archive PR from `abandon` that was never merged | None — read-only |
+| `list` | Nothing, or one issue number | With a number: the ADP status of that one ticket, parent or quickfix, open or closed (below). With nothing: every open change (parent work item, with its slice tickets' progress, which are unblocked, and which are ready to close — no open PR and at least one merged implementation PR, so `closeout`'s PR check would pass) and open standalone quickfix ticket in the tracker — mainly to supply the change/quickfix name most other skills need as input. Flags any parent whose `closeout` archive PR is open and waiting to be merged, so a forgotten archive PR stays visible, and any slice in a merged `design.md` that has no ticket yet. Also checks git: flags any folder in `<docs>/changes/active/` whose parent is already closed — an archive PR from `abandon` that was never merged | None — read-only |
+
+### Ticket status (`list <number>`)
+
+GitHub gives an issue only two states, open and closed, plus a close reason. ADP doesn't add labels or its own fields to fill the gap, because every state it needs can be worked out from facts GitHub and git already keep: native dependencies, the PRs whose `Ticket:` field names the ticket (§5), the close reason (§4), and the change folder. `list <number>` reports that status:
+
+| Ticket | ADP status | Worked out from |
+|---|---|---|
+| Open | Blocked, naming the blockers | Native dependencies, with any blocker still open |
+| Open | Ready to start | Every blocker closed, no PRs yet |
+| Open | In progress | An open PR whose `Ticket:` names it |
+| Open | Ready to close | No open PR, at least one merged implementation PR |
+| Closed | Delivered | Closed as *completed* |
+| Closed | Dropped, code kept, listing the PRs | Closed as *not planned*, with merged implementation PRs that haven't been reverted |
+| Closed | Dropped, nothing kept | Closed as *not planned*, with no code remaining |
+
+For a slice ticket, it also shows the change's status: active, archive PR open, or archived as `implemented`, `partially-implemented` or `abandoned`. Given a parent, it shows the change's status and one line per slice. A quickfix has no change, so it shows only the ticket's line. `abandon`'s comment on a ticket (§7) is a note for people reading GitHub; `list` never parses it, since a comment can be edited or deleted.
 
 ### Interviewing (`spec` and `design`)
 
@@ -358,7 +374,7 @@ adp/
 Each skill stays focused on its own flow and points to shared material by relative path (e.g., `../../references/...`) rather than repeating it. What's shared:
 
 - **`references/`** — procedures and rules more than one skill follows, written once. For example: the interviewing discipline and glossary format (`spec`, `design`); the slicing rules and slice format (`design`, `tickets`, `implement`); finding a ticket's PRs by the `Ticket:` field, creating the archive PR, and deciding what to do from current state on a re-run (`closeout`, `abandon`).
-- **`scripts/`** — the mechanical GitHub operations behind those procedures, as tested scripts rather than prose an agent must reproduce correctly each time. For example: listing PRs by `Ticket:` field, classifying a PR as record or implementation from its changed files (§5), checking PR and issue state, reading the slices from a `design.md`, and creating issues with their type, parent and dependency links.
+- **`scripts/`** — the mechanical GitHub operations behind those procedures, as tested scripts rather than prose an agent must reproduce correctly each time. For example: listing PRs by `Ticket:` field, classifying a PR as record or implementation from its changed files (§5), checking PR and issue state, reading the slices from a `design.md`, creating issues with their type, parent and dependency links, and working out a ticket's ADP status (`list <number>`, above). That last script is the single place ticket status is worked out, so anything else that needs it later, such as a GitHub Projects workflow (§9), calls it rather than reimplementing it.
 
 The scripts require the GitHub CLI (`gh`) at a version that supports issue types, sub-issues and dependencies (§5); the setup checklist (§8) confirms it.
 
@@ -378,6 +394,7 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 - Confirm the monorepo's `<category>/<name>` scopes (§4) — e.g., `products/`, `libs/` — and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
 - Configure branch protection / required reviews on the default branch, consistent with Principle 2 (no self-merge).
 - Install the PR template (`.github/pull_request_template.md`) with its `Ticket:` metadata field — what `closeout` and `abandon` (§7) search on (§5).
+- Leave GitHub's automatic closing of issues by merged PRs enabled. `closeout`'s archive PR closes the parent through `Closes #<parent>` (§5); with that setting off, merging it would leave the parent open indefinitely.
 - Confirm `CLAUDE.md`/`AGENTS.md` coverage per scope (or at the root), since `implement` sessions draw on it for context — and make sure it tells every agent to read the root `docs/glossary.md` and the glossary of each scope it works in (Principle 9). Without that instruction, a new agent or LLM starts without the vocabulary.
 - (Later, optional) Install a `verify` `gh-aw` workflow once one exists — needs Actions permissions.
 
@@ -404,6 +421,7 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **Fully unattended `closeout`** (no human present to confirm at all — e.g., a scheduled run). The default always asks a human to confirm the work is complete before closing a ticket or creating the archive PR; skipping that entirely is a different, lower-stakes-tolerant scenario that is deferred.
 - **Closing abandoned issues through the archive PR.** Blocked by GitHub, not deferred by choice: closing keywords always record *completed*, so `abandon` closes issues directly (§5). Revisit if GitHub adds a way for a closing keyword to set *not planned*.
 - **Installing individual skills.** Deferred — ADP ships as one bundle (§7, Packaging). If single-skill installs become a real need, a build step can copy the shared `references/` and `scripts/` into each skill directory, with a CI check that the copies match.
+- **GitHub Projects integration.** Deferred. Every ADP ticket status can be worked out from GitHub's own data (§7, `list <number>`), so a future Action can drive a Projects board's Status field from the same script `list` uses. Add labels or custom fields only if a Projects workflow turns out to need a signal that can't be worked out that way.
 - **Multi-tracker adapters, formal verification-evidence schema, living/delta specs.** Explicitly out of scope until ADP has been run on real work and a concrete need appears.
 
 ---

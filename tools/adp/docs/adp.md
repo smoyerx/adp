@@ -1,6 +1,6 @@
 # Agentic Development Protocol (ADP)
 
-*Draft for review. Reflects decisions made through discussion; anything marked [OPEN] is not yet settled.*
+*Draft for review. Reflects decisions made through discussion.*
 
 ---
 
@@ -41,15 +41,15 @@ ADP has three paths. A **change** is the full lifecycle: a change ticket plus it
 | Design | Git (`.../design.md`) | The *how*: design decisions, test seams, and the slice breakdown. Approved by PR merge, before any tickets exist; may be amended later by PR (e.g., to add or drop a slice) | `design` |
 | ADR | Git (`<docs>/adr/<change>-<slug>.md`, in the ADR's own scope, §4) | Accepted when its PR merges, then kept permanently, named by its ticket's number rather than a sequence; a later decision supersedes rather than edits | `adr`, called by `design` |
 | Glossary | Git (`<docs>/glossary.md`, per scope, plus the root `docs/glossary.md`) | Permanent. Updated in the same PR as the spec, design or ADR that settles a term | `spec`, `design`, `adr` |
-| Slice ticket | GitHub Issue (sub-issue of the change ticket) | Thin — title, links to the change's documents, the slice id, native dependencies. One per slice in the merged design; may pre-exist. May span several PRs; closed only by `closeout`, or by `abandon` if the slice is dropped (§5). Disposable; nothing durable lives only here | `ensure-ticket` (invoked once per slice by `tickets`) |
-| Implementation PR | GitHub PR | Usually one per slice, sometimes more if review splits it. Names its ticket in the `Ticket:` field, never with a closing keyword (§5). Reviewed, merged by a human | `implement` |
+| Slice ticket | GitHub Issue (sub-issue of the change ticket) | Thin — title, links to the change's documents, the slice id, native dependencies. One per slice in the merged design not marked `Dropped:`; may pre-exist. May span several PRs; closed only by `closeout`, or by `abandon` if the slice is dropped (§5). Disposable; nothing durable lives only here | `ensure-ticket` (invoked once per slice by `tickets`) |
+| Implementation PR | GitHub PR | Usually one per slice, sometimes more if review splits it. Names its ticket in the `ADP-Ticket:` field, never with a closing keyword (§5). Reviewed, merged by a human | `implement` |
 
 ### Fast path (quickfix)
 
 | Artifact | Lives in | Lifecycle | Produced by |
 |---|---|---|---|
-| Quickfix ticket | GitHub Issue | Thin. Closed only by `closeout`, once a PR naming it has merged, none is open, and a human confirms the work is complete; or by `abandon` if the quickfix is dropped (§5). No spec, design, or slices, ever | `quickfix`, or filed directly by a developer |
-| Implementation PR | GitHub PR | However many the work actually takes — each names the ticket in the `Ticket:` field, never with a closing keyword (§5) | Developer/agent, ad hoc or via `implement` |
+| Quickfix ticket | GitHub Issue | Thin. Closed only by `closeout`, once a PR naming it has merged, none is open, it isn't Blocked, and a human confirms the work is complete; or by `abandon` if the quickfix is dropped (§5). No spec, design, or slices, ever | `quickfix`, or filed directly by a developer |
+| Implementation PR | GitHub PR | However many the work actually takes — each names the ticket in the `ADP-Ticket:` field, never with a closing keyword (§5) | Developer/agent, ad hoc or via `implement` |
 
 ### Standalone ADR path
 
@@ -57,7 +57,7 @@ ADP has three paths. A **change** is the full lifecycle: a change ticket plus it
 |---|---|---|---|
 | ADR ticket | GitHub Issue | The ticket of a standalone ADR; an ADR a change produces has no ticket of its own. Exists to give the ADR its number, and to hold any discussion before it's written. May pre-exist. Closed only by its PR's merge (§5, Closing keywords) — never by `closeout` or `abandon` | `adr` (created only if one doesn't already exist) |
 | Standalone ADR | Git (`<docs>/adr/<ticket>-<slug>.md`, §4) | As in the full lifecycle | `adr` |
-| ADR PR | GitHub PR | Exactly one: the standalone ADR, any glossary updates, and the `superseded` updates to ADRs it replaces. Names the ADR ticket in `Ticket:` and carries `Closes #<ticket>` | `adr` |
+| ADR PR | GitHub PR | Exactly one: the standalone ADR, any glossary updates, and the `superseded` updates to ADRs it replaces. Names the ADR ticket in `ADP-Ticket:` and carries `Closes #<ticket>` | `adr` |
 
 ---
 
@@ -138,7 +138,7 @@ An ADR's filename carries no date, because the one date that matters — accepta
     - **Blocked by:** S1
     ```
 
-    **The slice format is exact, because `tickets`, `list` and `closeout` read it.** A slice starts with a heading `### S<n>: <title>`. It has one `- **Blocked by:**` line, whose value is `none` or a comma-separated list of slice ids from the same design. It may have one `- **Dropped:** <reason>` line (below). Everything else in a slice, including `Delivers:` and `Acceptance:`, is prose for readers and is never parsed. Anything that doesn't fit this format needs attention (§5).
+    **The slice format is exact, because `tickets`, `list` and `closeout` read it.** Slices are the `### S<n>: <title>` headings under the design's `## Slices` heading, and each runs to the next heading. `<n>` is a positive integer with no leading zeros, and each id is unique within the design. A slice has one `- **Blocked by:**` line, whose value is `none` or a comma-separated list of slice ids from the same design. It may have one `- **Dropped:** <reason>` line (below). Everything else in a slice, including `Delivers:` and `Acceptance:`, is prose for readers and is never parsed. Anything that doesn't fit this format needs attention (§5).
 
     **Slice ids are permanent.** Once a design merges, a slice keeps its id for the life of the change, even if later slices are added, reordered in the document, or dropped. A dropped slice's id is never reused. Tickets find their slice by id, so renumbering would break them.
 
@@ -188,23 +188,35 @@ Only ADRs have frontmatter. `spec.md` and `design.md` have none: whether a chang
 
 An ADR's frontmatter holds only what its path can't say. The ticket number is the filename's prefix, and the scope is the directory above `docs/`. Repeating either would give a skill two places to read one fact, and nothing to say which wins if they disagree.
 
-An ADR has no `proposed` status. The PR is the proposal, and merging it is acceptance, so an ADR only reaches the default branch already accepted — `adr` writes `status: accepted` from the start. The only later change is to `superseded`, made in the PR that adds the superseding ADR (§8).
+An ADR has no `proposed` status. The PR is the proposal, and merging it is acceptance, so an ADR only reaches the default branch already accepted — `adr` writes `status: accepted` from the start. The only later change is to `superseded`, made in the PR that adds the superseding ADR (`adr`, §7).
 
 ---
 
 ## 5. Ticket management
 
-This section is the one place that says how ADP uses the tracker: what tickets look like, how PRs name them, how their status is worked out, and how `closeout` and `abandon` close them. The tracker skills in §7 — `tickets`, `ensure-ticket`, `quickfix`, `adr`, `implement`, `closeout`, `abandon` and `list` — point here rather than restating these rules.
+This section is the one place that says how ADP uses the tracker: what tickets look like, how PRs name them, how their status is worked out, and how `closeout` and `abandon` close them. The tracker skills in §7 — `spec`, `tickets`, `ensure-ticket`, `quickfix`, `adr`, `implement`, `closeout`, `abandon` and `list` — point here rather than restating these rules.
 
 **The ticket lifecycle in brief:**
 
-1. **Filing.** `tickets` creates one slice ticket per slice of the merged design, adopting any that already exist; a quickfix or a standalone ADR is a single ticket.
-2. **Working.** Every PR names its ticket in its `Ticket:` field, and no merge closes a change, slice or quickfix ticket.
-3. **Finishing.** A standalone ADR's ticket closes when its PR merges. For everything else, `closeout` closes each ticket once a PR naming it has merged, none is open, and a human confirms its work is done. Once every slice is finished, and a human confirms the spec's acceptance criteria and chooses the outcome, it closes the change ticket.
+1. **Filing.** `spec` creates a change's change ticket, or adopts an existing issue, and `tickets` creates one slice ticket per slice of the merged design, adopting any that already exist; a quickfix or a standalone ADR is a single ticket.
+2. **Working.** Every PR names its ticket in its `ADP-Ticket:` field, and no merge closes a change, slice or quickfix ticket.
+3. **Finishing.** A standalone ADR's ticket closes when its PR merges. For everything else, `closeout` closes each ticket once a PR naming it has merged, none is open, it isn't Blocked, and a human confirms its work is done. Once every slice is finished, and a human confirms the spec's acceptance criteria and chooses the outcome, it closes the change ticket.
 4. **Dropping.** `abandon` closes a change, slice or quickfix that won't be finished as *not planned*, keeping or reverting whatever has merged. A standalone ADR is dropped by closing its PR and ticket, or reversed later by a superseding ADR.
 5. **Status.** `list` works out every status from GitHub and git; ADP keeps no state of its own. Anything outside the normal states needs attention.
 
 Everything else in this section is detail behind these five rules. A change to ticket management that would make any of them false has to justify it (Principle 1).
+
+### Metadata lines
+
+The metadata ADP writes on GitHub is one line per fact, starting with `ADP-` so a reader can see where it came from:
+
+| Line | Where | Defined in |
+|---|---|---|
+| `ADP-Ticket: #<num>` or `ADP-Ticket: none` | PR description | PRs and the `ADP-Ticket:` field, below |
+| `ADP-Spec:`, `ADP-Design:`, `ADP-Slice: S<n>` | Slice ticket body | Tickets, below |
+| `ADP-Outcome: <outcome>` | Comment on a closed change ticket | Status, below |
+
+A line counts only if it starts with its key, matched exactly and with this case, followed by a valid value; anything after the value on that line is ignored. Values are compared whole, so `#10` never matches `#107`, and `S2` never matches `S20`. GitHub's own `Closes #<num>` and `Reverts #<num>` lines keep their usual form, since GitHub and other tools write them too.
 
 ### Issue kinds
 
@@ -212,19 +224,21 @@ ADP labels nothing. An issue's kind comes from how ADP uses it, worked out in th
 
 1. **Change ticket** — its number `N` prefixes a change folder on the default branch: `<category>/<name>/docs/changes/<N>-<slug>/` or `docs/changes/<N>-<slug>/`.
 2. **ADR ticket** — the ticket of a standalone ADR: its number prefixes an ADR file on the default branch, `<docs>/adr/<N>-<slug>.md`, and no change folder.
-3. **Slice ticket** — a sub-issue of a change ticket, with a `Slice:` line.
-4. **Quickfix ticket** — any other issue that an ADP skill is given, or that a PR's `Ticket:` field names.
+3. **Slice ticket** — a sub-issue of a change ticket, with an `ADP-Slice:` line.
+4. **Quickfix ticket** — any other issue that an ADP skill is given, or that a PR's `ADP-Ticket:` field names.
+
+`<N>` is written with no leading zeros, so `0104-` never matches issue 104.
 
 Anything else is outside ADP. An issue becomes a change or ADR ticket only when its spec or ADR PR merges; until then it's like any other issue (see the second gap below).
 
 An issue's kind never changes. Switching paths ends one ticket and starts another (Switching paths, below), so no skill ever sees an issue change kind.
 
-Two shapes need attention rather than getting a kind: a number that prefixes more than one change folder, and a sub-issue of a change ticket with no `Slice:` line.
+Three shapes need attention rather than getting a kind: a number that prefixes more than one change folder, a sub-issue of a change ticket with no `ADP-Slice:` line, and two sub-issues of one change ticket with the same `ADP-Slice:` id.
 
 Identifying kinds by use leaves two known gaps, both accepted because they cause no harm and closing them would mean ADP adding state of its own, on GitHub or in git:
 
 - **A quickfix ticket that no PR names yet can't be told apart from any other issue.** So `list` with no arguments can show a quickfix only once a PR names it.
-- **An issue whose spec or ADR PR hasn't merged is treated as a quickfix ticket** if it's given to a skill, since it isn't yet a change or ADR ticket. Its open PR is what that skill finds: `closeout` reports the ticket In progress, and `abandon` stops on the open PR, so neither closes anything, and each hint points to the PR.
+- **An issue whose spec or ADR PR hasn't merged is treated as a quickfix ticket** if it's given to a skill or shown by `list`, since it isn't yet a change or ADR ticket. Its open PR is what that skill finds: `list` shows it as a quickfix In progress, `closeout` reports the ticket In progress, and `abandon` stops on the open PR, so nothing is closed, and each hint points to the PR.
 
 ### Tickets
 
@@ -232,7 +246,7 @@ Identifying kinds by use leaves two known gaps, both accepted because they cause
 - **Hierarchy and dependencies are native GitHub features, not a custom convention:** sub-issue links for change ticket → slice ticket, and native `blocked-by`/`blocking` dependencies between slice tickets. `gh issue create` sets them with `--parent`, `--blocked-by` and `--blocking`; `gh issue edit` uses `--parent`, `--add-blocked-by` and `--add-blocking`. A change ticket may itself be a sub-issue of a larger initiative, such as an epic or a roadmap item, and so may a quickfix ticket. ADP doesn't read or manage anything above them.
 - **Issue type:** `Task` (GitHub's built-in type) for every kind of ticket, unless the setup checklist (§8) picks custom types. The type never decides a ticket's kind.
 - **One ticket per slice** (Principle 6). `tickets` reads the merged `design.md` and creates one sub-issue of the change ticket per slice not marked dropped, with each slice's `Blocked by:` realized as native dependencies. It designs nothing itself: the slice breakdown was already reviewed and merged as part of the design (Principle 5). A change still gets a slice ticket even when the design has a single slice, so that `closeout`, `abandon` and `list` handle every change the same way. Work that is really one ticket's worth with no decisions in it belongs on the fast path, and `spec`'s interview checks for that up front (§7).
-- **Existing issues are always a valid starting point** (Principle 9). `spec` and `adr` adopt an existing issue rather than creating one, and `quickfix` and `implement` accept any issue. One check applies to adoption: `spec` and `adr` don't adopt an issue that is already an ADP ticket, or that a PR's `Ticket:` field already names, since that issue is already carrying work — usually a quickfix being moved to another path (Switching paths, below). `ensure-ticket` looks for the sub-issue of the change ticket whose `Slice:` line has the given id before creating one, and brings it up to shape (type, title, body lines, dependency links) if it isn't already.
+- **Existing issues are always a valid starting point** (Principle 9). `spec` and `adr` adopt an existing issue rather than creating one, and `quickfix` and `implement` accept any open issue outside ADP (§7 gives each skill's normal case). One check applies to adoption: `spec` and `adr` don't adopt an issue that is already an ADP ticket, or that a PR's `ADP-Ticket:` field already names, since that issue is already carrying work — usually a quickfix being moved to another path (Switching paths, below). `ensure-ticket` looks for the sub-issue of the change ticket whose `ADP-Slice:` line has the given id before creating one, and brings it up to shape (type, title, body lines, dependency links) if it isn't already.
 - **Recommended change ticket template** — the change's intent, especially useful when a change ticket is filed by a non-engineer rather than through `spec`:
 
     ```markdown
@@ -247,29 +261,29 @@ Identifying kinds by use leaves two known gaps, both accepted because they cause
 - **Slice ticket body**, exactly these lines, plus anything else a person adds:
 
     ```markdown
-    Spec: products/checkout/docs/changes/104-checkout-flow/spec.md
-    Design: products/checkout/docs/changes/104-checkout-flow/design.md
-    Slice: S2
+    ADP-Spec: products/checkout/docs/changes/104-checkout-flow/spec.md
+    ADP-Design: products/checkout/docs/changes/104-checkout-flow/design.md
+    ADP-Slice: S2
     ```
 
-    The ticket's title is the slice's title. The `Slice:` line is matched exactly, so `S2` never matches `S20`. The paths are for people; skills find the change through the sub-issue link. A quickfix or ADR ticket's body is free-form — whatever describes the change or the decision.
+    The ticket's title is the slice's title. The `ADP-Spec:` and `ADP-Design:` paths are for people; skills find the change through the sub-issue link. A quickfix or ADR ticket's body is free-form — whatever describes the change or the decision.
 - **A quickfix ticket is preferably created before the work starts,** but that order isn't enforced. Running `quickfix` afterward to backfill tracking for something already implemented is equally valid.
 - **Who's working on a ticket is shown by its GitHub assignee, and ADP doesn't enforce it.** `implement` warns before starting on a ticket that is assigned to someone else or already has an open PR, and adds the current user as an assignee once the plan is approved (§7). Claiming isn't atomic — two sessions starting within seconds of each other could both pass the check. That risk is accepted: the worst case is two open PRs for one ticket, which `closeout` reports.
 
-### PRs and the `Ticket:` field
+### PRs and the `ADP-Ticket:` field
 
 - **PR template**, installed once via the setup checklist (§8), at `.github/pull_request_template.md`:
 
     ```markdown
     ## Metadata
-    Ticket: #<num>    <!-- or: none -->
+    ADP-Ticket: #<num>    <!-- or: none -->
 
     ## Description
     ```
 
     A PR names exactly one ticket, chosen by what the PR does:
 
-    | PR | `Ticket:` |
+    | PR | `ADP-Ticket:` |
     |---|---|
     | Implementation | Its slice or quickfix ticket |
     | Revert (from `abandon`) | The ticket of the PR it reverts |
@@ -279,15 +293,15 @@ Identifying kinds by use leaves two known gaps, both accepted because they cause
 
     Work that spans two slices is split into one PR per slice. If it can't be split, the slices were drawn wrong, and a design amendment merges them. `none` is for work nobody needs to track. Anything that does need tracking gets a quickfix ticket.
 
-- **The field's format is exact.** It's the first line of the PR description that starts with `Ticket: #<num>` or `Ticket: none`; anything after that on the line, like the template's comment, is ignored. `#10` never matches `#107`. A PR with no such line — including bot PRs such as Dependabot's, which don't use the template, and a template left unfilled — is outside ADP, and every skill ignores it. The review guide (§8) checks for it.
+- **The field's format is exact.** It's the first line of the PR description that is a valid `ADP-Ticket:` line (Metadata lines, above), so the template's trailing comment is ignored and an unfilled `#<num>` doesn't count. A PR with no such line — including bot PRs such as Dependabot's, which don't use the template, and a template left unfilled — is outside ADP, and every skill ignores it. The review guide (§8) checks for it.
 
     Skills find a ticket's PRs by this field, never by a text search of a PR's body or by GitHub's own PR-to-issue linking — both either miss non-closing references or track only PRs meant to close something. The current value is what counts: editing a PR's field is how a mistake in it is corrected.
 - **PRs target the default branch.** A PR naming an ADP ticket counts only if its base is the repository's default branch, and "merged" always means merged into it. A PR naming an ADP ticket but targeting another branch needs attention.
-- **Revert PRs.** A revert PR that `abandon` creates carries a `Reverts #<N>` line as well as its `Ticket:`, and so should one written by hand. The line is informational: `closeout` and `abandon` use it to mark a PR as already reverted when they list a ticket's PRs, so the human doesn't have to work it out. No status is worked out from it.
+- **Revert PRs.** A revert PR that `abandon` creates carries a `Reverts #<N>` line as well as its `ADP-Ticket:`, and so should one written by hand. The line is informational: `closeout` and `abandon` use it to mark a PR as already reverted when they list a ticket's PRs, so the human doesn't have to work it out, and `abandon` never offers a revert PR itself for keep or revert. No status is worked out from it.
 
 ### Closing keywords
 
-- **No PR on the full or fast path uses a closing keyword.** `Closes`/`Fixes`/`Resolves` would let a developer's belief that a fix is "just one PR" auto-close the ticket the moment that PR merges — but review can turn a believed-atomic fix into two PRs, and PRs can merge in a different order than they were authored, so no implementation PR can be safely trusted to know it's the last one. Every PR instead names its ticket in the `Ticket:` field, and every change, slice and quickfix ticket is closed by `closeout` or `abandon`, checked explicitly rather than inferred from a merge event.
+- **No PR on the full or fast path uses a closing keyword.** `Closes`/`Fixes`/`Resolves` would let a developer's belief that a fix is "just one PR" auto-close the ticket the moment that PR merges — but review can turn a believed-atomic fix into two PRs, and PRs can merge in a different order than they were authored, so no implementation PR can be safely trusted to know it's the last one. Every PR instead names its ticket in the `ADP-Ticket:` field, and every change, slice and quickfix ticket is closed by `closeout` or `abandon`, checked explicitly rather than inferred from a merge event.
 - **A standalone ADR's PR does use one** (`Closes #<ticket>`). That path has exactly one PR by construction, so the reason above doesn't apply, and letting the merge close the ticket means git and the tracker change together. GitHub honours closing keywords only on PRs merged into the default branch, which ADP PRs always target.
 
 ### Keeping the tracker in sync with `design.md`
@@ -301,11 +315,11 @@ After a design amendment, re-running `tickets` brings the tracker back in line w
 A slice with no ticket yet is a normal state (Needs tickets, below). Two ways the tracker can disagree with the merged design need attention, and `tickets` and `list` report them:
 
 - **Open dropped slice** — a slice marked `Dropped:` whose ticket is still open. Run `abandon` on the ticket.
-- **Unknown slice** — a slice ticket whose `Slice:` id isn't in `design.md`. Fix the ticket's `Slice:` line, or run `abandon` on it.
+- **Unknown slice** — a slice ticket whose `ADP-Slice:` id isn't in `design.md`. Fix the ticket's `ADP-Slice:` line, or run `abandon` on it.
 
 ### Status
 
-GitHub gives an issue only two states, open and closed, plus a close reason. ADP doesn't add labels or its own fields to fill the gap, because every normal state can be worked out from facts GitHub and git already keep: native dependencies, the PRs whose `Ticket:` field names the ticket, the close reason, and the change folder. `list` reports these states, and `closeout`, `abandon`, `tickets` and `implement` decide from them.
+GitHub gives an issue only two states, open and closed, plus a close reason. ADP doesn't add labels or its own fields to fill the gap, because every normal state can be worked out from facts GitHub and git already keep: native dependencies, the PRs whose `ADP-Ticket:` field names the ticket, the close reason, and the change folder. `list` reports these states, and `closeout`, `abandon`, `tickets` and `implement` decide from them. Status is defined only for normal shapes: a ticket or change in any other shape has no status, and `list` shows the finding in its place (Needs attention, below).
 
 **Open slice or quickfix ticket** — the first row that matches:
 
@@ -316,7 +330,7 @@ GitHub gives an issue only two states, open and closed, plus a close reason. ADP
 | Ready to close | A merged PR names it |
 | Ready to start | Otherwise |
 
-**Closed slice or quickfix ticket:** its close reason — *completed* or *not planned* — with the merged PRs that name it.
+**Closed slice or quickfix ticket:** its close reason — *completed* or *not planned* — with the merged PRs that name it. No open PR names a closed ticket; one that does needs attention.
 
 **Open change ticket** — the first row that matches:
 
@@ -329,7 +343,7 @@ GitHub gives an issue only two states, open and closed, plus a close reason. ADP
 
 Given a change ticket, `list` also shows one line per slice. Given a slice ticket, it also shows its change's status.
 
-**Closed change ticket:** its outcome. A human chooses it when the change ticket is closed, and the closing skill records it in a comment on the change ticket whose first line is `Outcome: <outcome>`:
+**Closed change ticket:** its outcome. A human chooses it when the change ticket is closed, and the closing skill records it in a comment on the change ticket whose first line is `ADP-Outcome: <outcome>`:
 
 | Outcome | Meaning | Closed by | Close reason |
 |---|---|---|---|
@@ -337,25 +351,27 @@ Given a change ticket, `list` also shows one line per slice. Given a slice ticke
 | `partially-implemented` | Some of it shipped; the rest was dropped | `closeout` or `abandon` | *completed* from `closeout`, *not planned* from `abandon` |
 | `abandoned` | Nothing of it remains | `abandon` | *not planned* |
 
-The close reason says which skill ended the change: `closeout` closes as *completed*, because something was delivered, and `abandon` as *not planned*. The outcome says how it ended. The skill suggests one from what it can see — every slice ticket closed as *completed* suggests `implemented` — but the human decides, since only a human knows what actually remains on the default branch. `list` shows the outcome; no skill decides anything from it. If the comment is missing or edited, `list` shows only the close reason.
+The close reason says which skill ended the change: `closeout` closes as *completed*, because something was delivered, and `abandon` as *not planned*. The outcome says how it ended. The skill suggests one from what it can see — every slice ticket closed as *completed* suggests `implemented` — but the human decides, since only a human knows what actually remains on the default branch. `list` shows the outcome; no skill decides anything from it. `list` reads the latest comment whose first line is a valid `ADP-Outcome:` line; if there is none, it shows only the close reason.
 
 **ADR ticket:** closed when its PR merges. One that is still open once its ADR is on the default branch needs attention: close it.
 
 **Blocked tickets wait for `closeout`.** Slices build on each other — a walking skeleton blocks the slices that widen it — so most changes have a dependency chain, with parallel branches where slices are independent. A blocked ticket's work starts once every blocker is closed. Because only `closeout` closes slice tickets, each link in a chain waits for someone to run it, not just for the blocker's PRs to merge. That wait is kept short by making it visible rather than by loosening the rule: `list` shows which open tickets are ready to close, `implement` reminds the developer to run `closeout` once they believe a slice is finished, and `implement` stops on a ticket whose blockers are still open. Usually the same developer implements a chain's consecutive slices, so the person asked to confirm a blocker is complete is usually the one who did it.
 
-**A closed ticket stays closed.** A defect found after a ticket closed — or after its change closed — is new work. It becomes a quickfix, or a new change if it's bigger, and its issue mentions the old ticket so GitHub cross-links them. Reopening would put an open ticket under a closed change ticket, which no skill expects. A closed slice ticket under an open change ticket, or an open one under a closed change ticket, needs attention.
+**A closed ticket stays closed.** A defect found after a ticket closed — or after its change closed — is new work. It becomes a quickfix, or a new change if it's bigger, and its issue mentions the old ticket so GitHub cross-links them. Reopening would put an open ticket under a closed change ticket, which no skill expects. An open slice ticket under a closed change ticket needs attention.
 
 ### Needs attention
 
-When a skill finds anything other than the normal state it acts on, it doesn't guess. It changes nothing that isn't confirmed, says what it found, names the tickets, PRs, slices or folders involved, and suggests how to resolve it. Every skill decides from current state and keeps nothing between runs, so re-running after any fix is always safe.
+A shape that isn't one of the normal ones above needs attention. When a skill finds one, it doesn't guess. It changes nothing that isn't confirmed, says what it found, names the tickets, PRs, slices or folders involved, and suggests how to resolve it. A normal state that a skill doesn't act on — `closeout` finding a ticket In progress, say — isn't a finding: the skill reports it the same way, with the next step, but `list` doesn't count it as needing attention. Every skill decides from current state and keeps nothing between runs, so re-running after any fix is always safe.
 
 A finding blocks only what it's about. `closeout` leaves a ticket that isn't ready open and moves on to the next one, and a finding about the change as a whole blocks only closing the change ticket. At the end, it reports everything it found.
 
-These are the common findings and their hints. The list is deliberately incomplete: anything else is reported the same way, with whatever hint the skill can give.
+These are the common findings and reports, with their hints. The list is deliberately incomplete: anything else is reported the same way, with whatever hint the skill can give.
 
 | Skill | Finds | Hint |
 |---|---|---|
-| `spec`, `adr` | The issue to adopt is already an ADP ticket, or a PR's `Ticket:` names it | Run `abandon` on it, then re-run without it, naming it as the ticket this work replaces. Or, if it's really a quickfix, finish it on the fast path. |
+| `spec`, `adr` | The issue to adopt is a change ticket | To change its spec or design, amend `spec.md` or `design.md` by a normal PR naming the change ticket. |
+| `spec`, `adr` | The issue to adopt is another ADP ticket, or a PR's `ADP-Ticket:` names it | Run `abandon` on it, then re-run without it, naming it as the ticket this work replaces. Or, if it's really a quickfix, finish it on the fast path. |
+| `design` | The change isn't Designing | Amend `design.md` by a normal PR naming the change ticket; once it merges, re-run `tickets`. |
 | `tickets` | The change is Designing | Merge the design PR, then re-run. |
 | `tickets` | The change ticket is closed | Nothing to create. New work becomes a quickfix or a new change. |
 | `implement` | A change ticket or ADR ticket | Pick a slice ticket that is Ready to start (`list <change>`). Any code a decision needs is a quickfix or a change. |
@@ -371,11 +387,12 @@ These are the common findings and their hints. The list is deliberately incomple
 | `closeout` | The human says nothing of the change remains | Run `abandon` on the change ticket. |
 | `abandon` | The target is closed | Nothing to abandon. To remove code that already shipped, file a quickfix. |
 | `abandon` | An open PR names the target or one of its tickets, including its own revert PRs | Merge it and re-run, which may change keep-or-revert choices. Or close it, first moving any work worth salvaging to a PR for another ticket. |
-| `abandon` | `gh pr revert` fails because later work built on the PR | Write the revert by hand as a PR with `Reverts #<N>` and `Ticket: #<ticket>`, merge it, and re-run; or keep that PR instead. |
+| `abandon` | `gh pr revert` fails because later work built on the PR | Write the revert by hand as a PR with `Reverts #<N>` and `ADP-Ticket: #<ticket>`, merge it, and re-run; or keep that PR instead. |
 | `abandon` | The human declines the plan | Nothing was changed. Re-run with different choices whenever ready. |
-| any | A PR naming an ADP ticket targets another branch | Retarget it to the default branch, or set its `Ticket:` to `none` if it's outside ADP. |
+| any | A PR naming an ADP ticket targets another branch | Retarget it to the default branch, or set its `ADP-Ticket:` to `none` if it's outside ADP. |
 | any | An open dropped slice, or an unknown slice (above) | As above. |
-| any | Two change folders with the same number, or a sub-issue of a change ticket with no `Slice:` line | Fix by hand: rename the folder that doesn't belong to the ticket; add the `Slice:` line by re-running `tickets`, or remove the sub-issue link. |
+| any | An open PR names a closed ticket | Set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix. |
+| any | Two change folders with the same number, a sub-issue of a change ticket with no `ADP-Slice:` line, or two with the same one | Fix by hand: rename the folder that doesn't belong to the ticket; add the `ADP-Slice:` line by re-running `tickets`, or remove the sub-issue link; for a duplicate, remove the extra ticket's sub-issue link and close it. |
 
 `implement`'s other two checks — the ticket is assigned to someone else, or already has an open PR — are warnings, not findings: it names them and asks whether to continue, since taking over or pairing on a ticket is sometimes intended.
 
@@ -399,9 +416,9 @@ Even a one-line quickfix needs a `closeout` run to close its ticket, not just a 
 `abandon` is `closeout`'s counterpart for work that won't be finished. It takes a change ticket (drop the whole change), a slice ticket (drop one slice while the change continues), or a quickfix ticket — never an ADR ticket. A standalone ADR that hasn't merged is dropped by closing its PR and its issue by hand; one that has merged is permanent, and is reversed by a later ADR that supersedes it. One run:
 
 1. **Stops on open PRs.** If any PR naming the target, or any of a change's tickets, is open — including revert PRs from an earlier run — it lists them and stops. It never closes a PR itself, since some of that work may be worth salvaging.
-2. **Keep or revert.** For each ticket, it lists the merged PRs that name it, marking any already reverted, and the human chooses keep or revert for the rest. Revert → it creates a revert PR for each via `gh pr revert`, each carrying `Reverts #<N>` and `Ticket: #<ticket>`, and stops until they're merged. Removing shipped code always goes through revert PRs a human reviews, never silently. If a revert won't apply cleanly because later work built on it, `gh pr revert` fails and `abandon` leaves the fix to the human.
+2. **Keep or revert.** For each slice or quickfix ticket — for a change, each of its slice tickets, open or closed — it lists the merged PRs that name it, other than revert PRs, marking any already reverted, and the human chooses keep or revert for the rest. A change ticket's own PRs — spec, design and amendments — are never offered: the change folder and its ADRs stay (§4). Revert → it creates a revert PR for each via `gh pr revert`, each carrying `Reverts #<N>` and `ADP-Ticket: #<ticket>`, and stops until they're merged. Removing shipped code always goes through revert PRs a human reviews, never silently. If a revert won't apply cleanly because later work built on it, `gh pr revert` fails and `abandon` leaves the fix to the human.
 3. **One confirmation of the whole plan.** Before confirming, it warns about two consequences: when an abandoned slice blocks others, those slices will look unblocked once it closes even though their prerequisite never landed; and when a single slice is dropped, the spec and design may now promise more than will be delivered, which a normal PR can amend. For a change ticket, the plan includes the outcome: it suggests one, and the human chooses `abandoned` or `partially-implemented`.
-4. **Closes.** It closes each ticket as *not planned*, with a comment listing any kept PRs, and, for a change ticket, closes it as *not planned* with the outcome comment. That comment also lists every ADR the change produced (`<change>-*.md` in any `<docs>/adr/`). Those ADRs stay `accepted`; if a decision no longer holds, a later ADR supersedes it (§8). Abandoning a single slice ticket never closes the change ticket — `closeout` or a later `abandon` of the change does. `abandon` creates no PR other than reverts.
+4. **Closes.** It closes each ticket as *not planned*, with a comment listing any kept PRs, and, for a change ticket, closes it as *not planned* with the outcome comment. That comment also lists every ADR the change produced (`<change>-*.md` in any `<docs>/adr/`). Those ADRs stay `accepted`; if a decision no longer holds, a later ADR supersedes it (`adr`, §7). Abandoning a single slice ticket never closes the change ticket — `closeout` or a later `abandon` of the change does. `abandon` creates no PR other than reverts.
 
 `abandon` is a separate skill rather than a `closeout` mode because it's the one skill that can remove shipped code: keeping it separate means no routine `closeout` run can ever reach a revert, and each skill's instructions stay focused on one flow. What the two share lives in the bundle's `references/` and the `adp` CLI (§7, Packaging).
 
@@ -421,7 +438,7 @@ flowchart TD
     Design --> DesignReview[/"Human reviews &amp;<br/>merges design PR<br/><i>including the slice breakdown</i>"/]
     DesignReview --> Tickets["`**tickets**<br/>one sub-issue per slice,<br/>blocked-by edges from design.md,<br/>via **ensure-ticket**`"]
     Tickets --> TicketsConfirm[/"Human confirms the<br/>issues before they're written"/]
-    TicketsConfirm --> Implement["`**implement**, per unblocked slice ticket<br/>plan mode, then TDD at the agreed seams<br/><i>PR carries 'Ticket: #num' —<br/>never a closing keyword</i>`"]
+    TicketsConfirm --> Implement["`**implement**, per unblocked slice ticket<br/>plan mode, then TDD at the agreed seams<br/><i>PR carries 'ADP-Ticket: #num' —<br/>never a closing keyword</i>`"]
     Implement --> ImplReview[/"Human reviews &amp;<br/>merges the slice's PR(s)"/]
     ImplReview -.->|not yet built| Verify["`future **verify** gh-aw review<br/><i>advisory only, never auto-merge</i>`"]
     ImplReview --> Closeout["`**closeout**<br/>for each ticket: a PR merged<br/>and none open?`"]
@@ -431,7 +448,7 @@ flowchart TD
     ConfirmDone -->|complete| CloseIt["Closes the ticket<br/><i>its dependents are now unblocked</i>"]
     CloseIt -->|once every slice<br/>is finished| AcceptConfirm[/"Human confirms the spec's<br/>acceptance criteria and<br/>chooses the outcome"/]
     AcceptConfirm -->|not met| Report
-    AcceptConfirm -->|met| CloseChange["`Same **closeout** pass closes<br/>the change ticket as <i>completed</i>,<br/>with an 'Outcome:' comment<br/><i>if nothing remains,<br/>points to abandon instead</i>`"]
+    AcceptConfirm -->|met| CloseChange["`Same **closeout** pass closes<br/>the change ticket as <i>completed</i>,<br/>with an 'ADP-Outcome:' comment<br/><i>if nothing remains,<br/>points to abandon instead</i>`"]
     CloseChange --> Done(["Done"])
 ```
 
@@ -441,7 +458,7 @@ flowchart TD
 flowchart TD
     Change(["Small, single-ticket,<br/>decision-free change<br/>(or an existing plain issue)"]) --> Quickfix["`**quickfix**<br/>picks or creates the ticket<br/><i>preferably before implementation starts —<br/>not enforced; may equally well run<br/>after, to backfill tracking</i>`"]
     Quickfix --> Implementation["`Implementation — ad hoc or via **implement**<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>`"]
-    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'Ticket: #num'.<br/>Also confirms: one ticket's worth, no ADR-worthy<br/>decision — otherwise, bounce to the full flow`"/]
+    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'ADP-Ticket: #num'.<br/>Also confirms: one ticket's worth, no ADR-worthy<br/>decision — otherwise, bounce to the full flow`"/]
     Review --> Closeout["`**closeout**<br/>a PR merged<br/>and none open?`"]
     Closeout -->|not ready| Report["Reports why, stops —<br/>safe to run again later"]
     Closeout -->|ready to close| Confirm[/"Human confirms the work<br/>is complete"/]
@@ -465,11 +482,11 @@ flowchart TD
 flowchart TD
     Drop(["Work that won't be finished:<br/>a change ticket, one<br/>slice ticket, or a quickfix"]) --> Abandon["`**abandon**<br/>any open PR naming<br/>the target?`"]
     Abandon -->|yes| Stop["Lists them and stops —<br/>human merges, closes or salvages<br/>them, then re-runs"]
-    Abandon -->|no| Choose[/"For each ticket with merged<br/>PRs not yet reverted,<br/>human chooses keep or revert"/]
-    Choose -->|any revert| Reverts["Creates revert PRs<br/>('Reverts #N', 'Ticket: #num')"]
+    Abandon -->|no| Choose[/"For each slice or quickfix<br/>ticket with merged PRs<br/>not yet reverted,<br/>human chooses keep or revert"/]
+    Choose -->|any revert| Reverts["Creates revert PRs<br/>('Reverts #N', 'ADP-Ticket: #num')"]
     Reverts --> RevertReview[/"Human reviews &amp; merges<br/>the reverts, then re-runs"/]
     Choose -->|all kept, or<br/>nothing merged| Confirm[/"Human confirms the plan:<br/>each issue's closing and,<br/>for a change, its outcome"/]
-    Confirm --> Close["Closes issues directly as<br/><i>not planned</i>, noting any<br/>kept code; a change ticket gets<br/>its 'Outcome:' comment"]
+    Confirm --> Close["Closes issues directly as<br/><i>not planned</i>, noting any<br/>kept code; a change ticket gets<br/>its 'ADP-Outcome:' comment"]
     Close --> Done(["Done"])
 ```
 
@@ -481,36 +498,36 @@ flowchart TD
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `spec` | A conversation, an idea, or an existing issue; the change's scope, chosen by the developer, or none (§4); optionally, an abandoned quickfix ticket the change replaces | Won't adopt an issue that is already an ADP ticket or named by a PR's `Ticket:` field (§5, Needs attention). Interviews to fill gaps (below), then writes `<docs>/changes/<change>-<slug>/spec.md` — intent, specification, acceptance criteria — plus glossary updates, in one PR. Creates the change ticket only if one doesn't already exist. When it replaces a quickfix ticket, the new change ticket's body mentions it (e.g. `Replaces #57`), which GitHub shows on both issues as a cross-reference, and its Problem section starts from that ticket's description | Confirmation before creating the change ticket; PR merge |
-| `design` | A change whose spec is merged | Interviews on the technical approach (below), then writes `.../design.md` — design, test seams, slices with ids and dependencies — plus an ADR for each decision significant enough to outlive the change, via `adr`, and glossary updates, in one PR. May amend `spec.md` in the same PR | PR merge |
+| `spec` | A conversation, an idea, or an existing issue; the change's scope, chosen by the developer, or none (§4); optionally, an abandoned quickfix ticket the change replaces | Normal with no issue, or an open issue outside ADP; won't adopt an issue that is already an ADP ticket or named by a PR's `ADP-Ticket:` field (§5, Needs attention). Interviews to fill gaps (below), then writes `<docs>/changes/<change>-<slug>/spec.md` — intent, specification, acceptance criteria — plus glossary updates, in one PR. Creates the change ticket only if one doesn't already exist. When it replaces a quickfix ticket, the new change ticket's body mentions it (e.g. `Replaces #57`), which GitHub shows on both issues as a cross-reference, and its Problem section starts from that ticket's description | Confirmation before creating the change ticket; PR merge |
+| `design` | A change whose spec is merged | Normal when the change ticket is open and Designing (§5, Status); a later design amendment is a normal PR instead. Interviews on the technical approach (below), then writes `.../design.md` — design, test seams, slices with ids and dependencies — plus an ADR for each decision significant enough to outlive the change, via `adr`, and glossary updates, in one PR. May amend `spec.md` in the same PR | PR merge |
 | `tickets` | A change whose design is merged | Reads the slices from `design.md` and, for each slice not marked dropped, invokes `ensure-ticket` (below) with the slice's title, id, change ticket, and `Blocked by:` edges. That creates tickets for new slices and brings existing ones in line with any amendment. Reports open dropped slices and unknown slices, and never closes an issue (§5, Keeping the tracker in sync). Re-runnable after a design amendment | In-session confirmation of the whole set of issue creations and edits, before any `ensure-ticket` calls |
 
 ### Fast path
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `quickfix` | A small, single-ticket, decision-free change — a description, or an existing issue | Checks the change is one ticket's worth with no ADR-worthy decision; if not, suggests `spec` or `adr`, and the developer decides. Uses the given issue, or creates one. Implementation from there is ad hoc or via `implement`, in whatever PRs it takes. `closeout` (below) is what actually closes the ticket | Confirmation before creating the issue; PR review confirms eligibility (§8) |
+| `quickfix` | A small, single-ticket, decision-free change — a description, or an existing issue | Normal with no issue, an open issue outside ADP, or an open quickfix ticket. Checks the change is one ticket's worth with no ADR-worthy decision; if not, suggests `spec` or `adr`, and the developer decides. Uses the given issue, or creates one. Implementation from there is ad hoc or via `implement`, in whatever PRs it takes. `closeout` (below) is what actually closes the ticket | Confirmation before creating the issue; PR review confirms eligibility (§8) |
 
 ### Standalone ADR path
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `adr` | A decision to record, and optionally an existing issue. Also called by `design`, with the change ticket, for each of a change's decisions | Checks the decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off; if not, says so. Interviews to fill gaps (below). Proposes the ADR's scope (§4), writes `<docs>/adr/<ticket>-<slug>.md` from the template (§4), and scans every `<docs>/adr/` for ADRs this one supersedes, setting their `status` and `superseded_by` in the same PR. Called by `design`, it adds these to the design PR. For a standalone ADR, it won't adopt an issue that is already an ADP ticket or named by a PR's `Ticket:` field, creates the ADR ticket only if none was given, and opens the PR with `Ticket: #<ticket>` and `Closes #<ticket>` | For a standalone ADR, confirmation before creating the ADR ticket; PR merge |
+| `adr` | A decision to record, and optionally an existing issue. Also called by `design`, with the change ticket, for each of a change's decisions | Checks the decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off; if not, says so. Interviews to fill gaps (below). Proposes the ADR's scope (§4), writes `<docs>/adr/<ticket>-<slug>.md` from the template (§4), and scans every `<docs>/adr/` for ADRs this one supersedes, setting their `status` and `superseded_by` in the same PR. Called by `design`, it adds these to the design PR. For a standalone ADR, it's normal with no issue or an open issue outside ADP; it won't adopt an issue that is already an ADP ticket or named by a PR's `ADP-Ticket:` field, creates the ADR ticket only if none was given, and opens the PR with `ADP-Ticket: #<ticket>` and `Closes #<ticket>` | For a standalone ADR, confirmation before creating the ADR ticket; PR merge |
 
 ### Shared
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `ensure-ticket` | A slice: its title, change ticket, change folder, slice id and `blocked-by` tickets | Creates the slice ticket (type `Task`, body lines per §5, sub-issue link, dependencies) only if the change ticket has no sub-issue with that `Slice:` id (Principle 9). If one exists but isn't in shape — wrong type or title, missing body lines, or dependency links to sibling tickets that don't match the slice's `Blocked by:` — brings it up to shape rather than leaving it as found | Covered by `tickets`' single batched confirmation |
-| `implement` | A slice ticket or a quickfix ticket | Normal when the ticket is open and not Blocked (§5, Needs attention); warns if it's assigned to someone else or already has an open PR. Reads everything the ticket links to — spec, design, the slice, the relevant glossaries and ADRs, and whatever `CLAUDE.md`/`AGENTS.md` covers the touched code — then works out the implementation in the agent's plan mode. Once the plan is approved, adds the current user as an assignee — never removing anyone — then builds it test-first at the design's seams, and opens a PR carrying `Ticket: #<ticket>` — never a closing keyword (§5). More PRs if review splits the work. Ends by reminding the developer to run `closeout` on the ticket's change, or on the quickfix ticket, once they believe its work is complete | The plan, reviewed in-session before any code is written — its approval also covers the self-assignment; PR merge |
+| `ensure-ticket` | A slice: its title, change ticket, change folder, slice id and `blocked-by` tickets | Creates the slice ticket (type `Task`, body lines per §5, sub-issue link, dependencies) only if the change ticket has no sub-issue with that `ADP-Slice:` id (Principle 9). If one exists but isn't in shape — wrong type or title, missing body lines, or dependency links to sibling tickets that don't match the slice's `Blocked by:` — brings it up to shape rather than leaving it as found | Covered by `tickets`' single batched confirmation |
+| `implement` | A slice ticket or a quickfix ticket | Normal when the ticket is open and not Blocked (§5, Needs attention); warns if it's assigned to someone else or already has an open PR. Reads everything the ticket links to — spec, design, the slice, the relevant glossaries and ADRs, and whatever `CLAUDE.md`/`AGENTS.md` covers the touched code — then works out the implementation in the agent's plan mode. Once the plan is approved, adds the current user as an assignee — never removing anyone — then builds it test-first at the design's seams, and opens a PR carrying `ADP-Ticket: #<ticket>` — never a closing keyword (§5). More PRs if review splits the work. Ends by reminding the developer to run `closeout` on the ticket's change, or on the quickfix ticket, once they believe its work is complete | The plan, reviewed in-session before any code is written — its approval also covers the self-assignment; PR merge |
 | `closeout` | A change ticket or a quickfix ticket, by number — never a slice or ADR ticket | Closes each of the change's slice tickets, or the quickfix ticket, as *completed* once it's Ready to close and the human confirms its work is complete. Once the change is Ready to close and the human confirms the spec's acceptance criteria and chooses the outcome, closes the change ticket as *completed* with the outcome comment. A ticket that isn't ready blocks only its own close, never another's. Procedure: §5, Closing | Human confirmation that each ticket's work is complete before closing it; confirmation of the acceptance criteria and the choice of outcome before closing the change ticket |
-| `abandon` | A change ticket (drop the whole change), a slice ticket (drop one slice while the change continues), or a quickfix ticket, by number — never an ADR ticket | Stops while any PR naming the target is open. For each ticket with merged PRs not yet reverted, the human chooses keep or revert; reverts go through revert PRs. Then closes each issue as *not planned*, with the outcome comment on a change ticket. Procedure: §5, Abandoning | Keep-or-revert choice for each ticket with merged work; one confirmation of the whole plan, including a change's outcome, before closing any issue; the normal merge of every revert PR |
+| `abandon` | A change ticket (drop the whole change), a slice ticket (drop one slice while the change continues), or a quickfix ticket, by number — never an ADR ticket | Stops while any PR naming the target is open. For each slice or quickfix ticket with merged PRs not yet reverted, other than revert PRs, the human chooses keep or revert; reverts go through revert PRs. Then closes each issue as *not planned*, with the outcome comment on a change ticket. Procedure: §5, Abandoning | Keep-or-revert choice for each ticket with merged work; one confirmation of the whole plan, including a change's outcome, before closing any issue; the normal merge of every revert PR |
 
 ### Utility
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `list` | Nothing, or one issue number | With a number: that issue's kind and ADP status, with the evidence — blockers, PRs, slices (§5, Status). With nothing: every open change ticket, from the change folders on the default branch, with its folder and its slices' statuses; every other issue that an open PR's `Ticket:` names, which is how in-flight quickfixes appear (§5, Issue kinds); and everything that needs attention. Its main use is supplying the ticket numbers the other skills take as input | None — read-only |
+| `list` | Nothing, or one issue number | With a number: that issue's kind and ADP status, with the evidence — blockers, PRs, slices (§5, Status). With nothing: every open change ticket, from the change folders on the default branch, with its folder and its slices' statuses; every other open issue that a PR's `ADP-Ticket:` names, which is how quickfixes appear (§5, Issue kinds); and everything that needs attention. Its main use is supplying the ticket numbers the other skills take as input | None — read-only |
 
 ### Interviewing (`spec`, `design` and `adr`)
 
@@ -542,7 +559,7 @@ On the fast path, `implement` works the same way from a quickfix ticket, with th
 
 ### Packaging
 
-ADP ships as a single bundle — e.g., a Claude Code plugin — installed as a whole, together with the `adp` command-line tool. Installing an individual skill on its own isn't supported, because the skills depend on each other's artifacts: `tickets` and `implement` read the slice format `design` writes, `closeout` relies on the ticket shape `ensure-ticket` guarantees, `spec`, `design` and `adr` share one interviewing discipline, and every PR-inspecting skill depends on the `Ticket:` field (§5).
+ADP ships as a single bundle — e.g., a Claude Code plugin — installed as a whole, together with the `adp` command-line tool. Installing an individual skill on its own isn't supported, because the skills depend on each other's artifacts: `tickets` and `implement` read the slice format `design` writes, `closeout` relies on the ticket shape `ensure-ticket` guarantees, `spec`, `design` and `adr` share one interviewing discipline, and every PR-inspecting skill depends on the `ADP-Ticket:` field (§5).
 
 ```text
 adp/
@@ -579,10 +596,10 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 - Confirm the monorepo's `<category>/<name>` scopes (§4) — e.g., `products/`, `libs/` — and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
 - Configure branch protection / required reviews on the default branch, consistent with Principle 4 (no self-merge).
 - Give agents least-privilege GitHub access. An agent runs with the developer's own `gh` credentials or a dedicated token. Either way, that identity needs write access to issues, PRs and branches, and nothing more. It has no admin rights, and it isn't on any branch-protection bypass list — otherwise branch protection doesn't stop an agent merging its own PR.
-- Install the PR template (`.github/pull_request_template.md`) with its `Ticket:` metadata field — how every skill finds a ticket's PRs (§5).
+- Install the PR template (`.github/pull_request_template.md`) with its `ADP-Ticket:` metadata field — how every skill finds a ticket's PRs (§5).
 - Leave GitHub's automatic closing of issues by merged PRs enabled. A standalone ADR's PR closes its ticket through `Closes #<ticket>` (§5); with that setting off, the ADR ticket stays open and needs attention.
 - When adopting ADP in a repository that already has history:
-    - Existing ADRs stay where they are, under their existing names, and are referred to by those names. They aren't renamed. New ADRs follow ADP's naming (§4). When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
+    - Existing ADRs stay where they are, under their existing names, and are referred to by those names. The one exception: a name that starts with a number with no leading zero, such as `7-use-kafka.md` or `2023-01-05-use-kafka.md`, gets one (`07-use-kafka.md`, `02023-01-05-use-kafka.md`), since ADP would otherwise read that number as an ADR ticket's (§5, Issue kinds); links to it are updated in the same PR. New ADRs follow ADP's naming (§4). When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
     - Existing glossaries, or glossary-like files such as `CONTEXT.md`, move to `<docs>/glossary.md` for their scope (§4).
     - Work already in flight finishes the way it started. Anything that needs tracking from here on gets a quickfix ticket, backfilled if necessary (§5, Tickets). Only new changes start with `spec`.
 - Confirm `CLAUDE.md`/`AGENTS.md` coverage per scope (or at the root), since `implement` sessions draw on it for context — and make sure it tells every agent to read the root `docs/glossary.md` and the glossary of each scope it works in (Principle 11). Without that instruction, a new agent or LLM starts without the vocabulary.
@@ -597,7 +614,7 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **Glossary.** New or changed terms are in the right glossary (§4), contain no implementation detail, and don't conflict with existing definitions.
 - **ADRs.** The decision passes `adr`'s three tests — hard to reverse, surprising without context, a real trade-off. Its "Revisit if" names conditions someone could actually observe. It sits in the scope the decision actually governs (§4), not just the change's scope by default; if not, move the file — its name doesn't change.
 - **ADR supersession.** `adr` proposes updates to the ADRs a new one supersedes, in any `<docs>/adr/`. Check them, and check for any it missed: a superseded ADR gets `status: superseded` and `superseded_by` naming the new ADR, in the same PR.
-- **`Ticket:` field.** Every PR has it, naming exactly one open issue — the right one for what the PR does (§5) — or `none` for untracked work, and targets the default branch. A PR that should name a ticket and doesn't is invisible to `closeout` and `abandon`. If `none` is covering work that should be tracked, ask for a quickfix ticket.
+- **`ADP-Ticket:` field.** Every PR has it, naming exactly one open issue — the right one for what the PR does (§5) — or `none` for untracked work, and targets the default branch. A PR that should name a ticket and doesn't is invisible to `closeout` and `abandon`. If `none` is covering work that should be tracked, ask for a quickfix ticket.
 - **`quickfix` eligibility.** Confirm the change is one ticket's worth of work — nothing that should be split into slices — and involves no decision that would warrant an ADR. If either doesn't hold, don't merge it. The developer runs `abandon` on the quickfix ticket and starts the full flow with `spec`, naming the old ticket (§5, Switching paths).
 
 ---
@@ -612,7 +629,7 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **Packaging per harness, and installing individual skills.** Deferred. ADP ships as one bundle with the `adp` CLI (§7, Packaging), but how skills are named, laid out and share `references/` differs between agent harnesses. Decide each harness's packaging when ADP first targets it; a build step that generates each harness's layout from one source is the likely shape. The same step could copy `references/` into each skill directory if single-skill installs become a real need, with a CI check that the copies match.
 - **GitHub Projects integration.** Deferred. Every ADP ticket status can be worked out from GitHub's own data (§5, Status), so a future Action can drive a Projects board's Status field from the same `adp` CLI `list` uses. Add labels or custom fields only if a Projects workflow turns out to need a signal that can't be worked out that way.
 - **Cross-change dependencies, ADP version markers, branch naming.** Deferred until real use needs them. Slice `Blocked by:` names only slices in the same change; a dependency on another change's slice can be added by hand as a native GitHub dependency, and ADP's skills treat it like any other blocker. Artifacts carry no ADP version, so a later format change will need a migration note rather than detection. Branch names are left to team convention.
-- **Founding documents.** A project may start from documents written outside of ADP. A map like `ARCHITECTURE.md` stays outside ADP: agents read it through `CLAUDE.md`/`AGENTS.md`, and a standalone edit to it carries `Ticket: none`. A founding *spec* is different, and ADP has one example so far, its own `tools/adp/docs/adp.md`. Decide how to treat founding specs if the pattern recurs.
+- **Founding documents.** A project may start from documents written outside of ADP. A map like `ARCHITECTURE.md` stays outside ADP: agents read it through `CLAUDE.md`/`AGENTS.md`, and a standalone edit to it carries `ADP-Ticket: none`. A founding *spec* is different, and ADP has one example so far, its own `tools/adp/docs/adp.md`. Decide how to treat founding specs if the pattern recurs.
 - **Multi-tracker adapters, formal verification-evidence schema, living/delta specs.** Explicitly out of scope until ADP has been run on real work and a concrete need appears.
 
 ---

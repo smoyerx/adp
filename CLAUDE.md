@@ -7,7 +7,7 @@ This repo is for designing, developing, and documenting the Agentic Development 
 - ADP is a minimalistic monorepo-native workflow for medium sized development teams.
 - ADP is implemented as a collection of Agent Skills.
 
-The high-level specification for the initial version of ADP is documented in specs/adp.md.
+The high-level specification for the initial version of ADP is documented in tools/adp/docs/adp.md.
 
 ## References
 

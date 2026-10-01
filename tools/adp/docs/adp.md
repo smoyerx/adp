@@ -20,7 +20,7 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 4. **Agents draft, humans decide.** Every artifact-producing step ends in a draft — a PR, or a proposed set of tracker changes — never a completed action. No skill merges its own PR, closes a ticket without a human's confirmation, or starts the next lifecycle step on its own. A skill may call a helper skill (e.g., `ensure-ticket`, `adr`) as part of its own step; the helper's writes are covered by that step's checkpoint. Git artifacts are gated by a human PR merge; tracker artifacts (which have no PR mechanism) are gated by an explicit human confirmation before the skill writes to GitHub. There are no exceptions: even the purely mechanical revert PRs `abandon` creates (§5) are merged by a human like any other. A human owns every outcome; "an agent did it" is never a complete explanation for anything that shipped. Admin-level actions (org/repo configuration) are never delegated to a skill at all — see §8.
 5. **Approve the what before the how.** A spec is approved (merged) before design starts. A design, including its slice breakdown, is approved before any tickets are created. Tickets exist before implementation starts. Each step is its own document and its own PR, so each approval has a clear scope and audience.
 6. **Work is broken into vertical slices, and a ticket is a slice.** A slice is a narrow but complete path through every layer the change touches — demoable or verifiable on its own, and sized so one agent session can implement it. The first slice is usually a walking skeleton or a foundation the others build on; later slices widen it. Slices cross scope boundaries whenever the work does: concurrency comes from the slice dependency graph, not from which directories the work touches. Horizontal work is the exception, used only where slicing is the wrong tool: a shared foundation every slice needs, or a wide mechanical refactor (sequenced expand → migrate → contract).
-7. **Documentation lives next to the code it documents.** Each scope's docs live in its own `<category>/<name>/docs/` (§4), not a central docs tree. The root `docs/` is reserved for the rare work that genuinely has no home scope.
+7. **Documentation lives next to the code it documents.** Each scope's docs live in its own `<scope>/docs/` (§4), not a central docs tree. The root `docs/` is reserved for the rare work that genuinely has no home scope.
 8. **Related artifacts for one change are colocated; permanent knowledge is not.** Everything specific to a single change (spec, design) lives together in one folder. ADRs and glossaries outlive any change, so they never sit inside a change folder.
 9. **ADP meets work already in flight.** A change or quickfix ticket doesn't have to originate from an ADP skill — a plain issue filed by a program manager or another function is a valid starting point. Any skill that would create a ticket checks for an existing one in that slot first and attaches to it rather than duplicating it. Where an ADP artifact might also have a counterpart in another system of record, ADP takes linkage as the minimum bar — every ADP artifact with an external counterpart references it, rather than requiring one system be declared the sole source of truth for everything.
 10. **Work that doesn't need the full flow gets a genuinely lighter path, not a shrunk version of the full one.** Ceremony that doesn't fit the size of a change is what pushes people to route around the protocol entirely. A small, single-ticket piece of work takes the fast path: one quickfix ticket and however many PRs the work takes — no spec, no design, no slices. It is either a code change with no decision worth an ADR, or the recording of one decision with no code of its own, whose only git artifact is the ADR. The fast path isn't the full flow with steps skipped; it's a different, deliberately minimal shape.
@@ -60,7 +60,7 @@ This section says where each artifact lives and what produces it. The rules for 
 
 ### Scope
 
-A **scope** is a `<category>/<name>` path in the monorepo — e.g., `products/app1`, `libs/compression_lib`. The categories are whatever top-level groupings the repo actually uses (§8, setup checklist). A scope is assumed to have a `<category>/<name>/docs/` directory, which is where that scope's ADP artifacts live. Scope is always a single path, never a list, and always exactly two levels deep.
+A **scope** is the directory path of a software artifact developed with ADP — a product, component, library, tool, script and so on — e.g., `products/app1`, `libs/compression_lib`. A scope can be at any depth, and one scope can sit inside another. A scope is assumed to have a `<scope>/docs/` directory, which is where that scope's ADP artifacts live. Scope is always a single path, never a list.
 
 The developer chooses the scope of each change. The rules:
 
@@ -68,13 +68,13 @@ The developer chooses the scope of each change. The rules:
 - **Work that touches several scopes** (e.g., `products/app1` and `libs/compression_lib`) uses the scope where the bulk of the work happens — here, `products/app1`. This is best practice, not something a skill enforces.
 - **Work with no meaningful home scope** — the rare repo-wide change, such as a global rename touching many scopes — specifies no scope. Its artifacts live in the repository's root `docs/`.
 
-Throughout this document, **`<docs>`** means the chosen scope's `<category>/<name>/docs/`, or the root `docs/` when no scope is specified.
+Throughout this document, **`<docs>`** means the chosen scope's `<scope>/docs/`, or the root `docs/` when no scope is specified.
 
 A change's scope decides only where its folder lives. Its slices, and so its tickets, cross scopes freely (Principle 6); tickets carry no scope of their own. A quickfix has no scope either; an ADR it records takes one by the ADR rule below.
 
 **Each ADR has its own scope,** chosen by the same rules as a change's: the scope the decision mainly governs, or the root `docs/` for a decision that is genuinely repo-wide. Within a change, it defaults to the change's scope; on the fast path there's no default, and `adr` proposes the scope the decision governs. Within a change, `adr` proposes a different one only when a decision clearly binds another scope — e.g., it constrains a library's public API — or the whole repo, and says so in the PR description. It never asks a question per ADR. The ADR's path is visible in the PR's diff, so the reviewer confirms or corrects the scope there. Because ADR names don't depend on their directory (below), correcting a scope is a plain file move.
 
-**Glossary terms follow the same rule:** a term goes in the glossary of the scope whose code it describes, or in the root `docs/glossary.md` if it's used across the repo. Where a scope's glossary and the root glossary define the same term, the scope's definition wins within that scope.
+**Glossary terms follow the same rule:** a term goes in the glossary of the scope whose code it describes, or in the root `docs/glossary.md` if it's used across the repo. Where several glossaries define the same term, the innermost scope's definition wins within that scope; the root glossary is the outermost.
 
 ### Layout
 
@@ -228,11 +228,11 @@ A `Reverts #<num>` line follows GitHub's own convention, but ADP counts it only 
 
 ADP labels nothing. An issue's kind comes from how ADP uses it, worked out in this order:
 
-1. **Change ticket** — its number `N` prefixes a change folder on the default branch: `<category>/<name>/docs/changes/<N>-<slug>/` or `docs/changes/<N>-<slug>/`.
+1. **Change ticket** — its number `N` prefixes a change folder on the default branch: `<scope>/docs/changes/<N>-<slug>/` or `docs/changes/<N>-<slug>/`.
 2. **Slice ticket** — a sub-issue of a change ticket with a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. Any other sub-issue of a change ticket, including a change ticket, is a finding about the change; one that isn't a change ticket has no kind. An issue with no kind isn't outside ADP: any skill given it reports the finding.
 3. **Quickfix ticket** — any other issue that a PR names (PRs and the `ADP-Ticket:` field, below). This includes the ticket of an ADR recorded on the fast path.
 
-`<N>` is written with no leading zeros, so `0104-` never matches issue 104. `<slug>` is not empty. `<category>/<name>` is any directory two levels deep: ADP keeps no list of scopes. A change folder must contain `spec.md`. A change folder without one, a number that prefixes more than one change folder, and a change folder whose number isn't an issue in this repository all need attention. ADR filenames never decide a kind.
+`<N>` is written with no leading zeros, so `0104-` never matches issue 104. `<slug>` is not empty. `<scope>` is any directory path: ADP keeps no list of scopes. A change folder must contain `spec.md`. A change folder without one, a number that prefixes more than one change folder, and a change folder whose number isn't an issue in this repository all need attention. ADR filenames never decide a kind.
 
 Any other issue is *outside ADP*; §7 says which skills take one. An issue becomes a change ticket only when its spec PR merges; until then its open PR makes it a quickfix ticket (see the second gap below).
 
@@ -580,7 +580,7 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 - Confirm GitHub as the tracker (already decided for this project).
 - Install the ADP bundle and the `adp` CLI (§7, Packaging), and confirm the GitHub CLI (`gh`) is installed at a version that supports issue types, sub-issues and dependencies.
 - Confirm the repository is owned by an organization, since GitHub offers issue types only to organizations, and that the org's issue types include `Task`, which ADP uses for every kind of ticket (§5).
-- Confirm the monorepo's `<category>/<name>` scopes (§4) — e.g., `products/`, `libs/` — and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
+- Confirm the repository's scopes (§4) and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
 - Configure branch protection / required reviews on the default branch, consistent with Principle 4 (no self-merge).
 - Give agents least-privilege GitHub access. An agent runs with the developer's own `gh` credentials or a dedicated token. Either way, that identity needs write access to issues, PRs and branches, and nothing more. It has no admin rights, and it isn't on any branch-protection bypass list — otherwise branch protection doesn't stop an agent merging its own PR.
 - Install the PR template (`.github/pull_request_template.md`) with its `ADP-Ticket:` metadata field — how every skill finds a ticket's PRs (§5).
@@ -589,7 +589,7 @@ Provisioning a repository or organization for this protocol needs admin-level ac
     - An existing folder under a `<docs>/changes/` whose name starts with a number with no leading zero, such as `2024-q1-release/`, gets one (`02024-q1-release/`), or moves out of `changes/`, since ADP would otherwise read that number as a change ticket's (§5, Issue kinds); links to it are updated in the same PR.
     - Existing glossaries, or glossary-like files such as `CONTEXT.md`, move to `<docs>/glossary.md` for their scope (§4).
     - Work already in flight finishes the way it started. Anything that needs tracking from here on gets a quickfix ticket, backfilled if necessary (§5, Tickets). Only new changes start with `spec`.
-- Confirm `CLAUDE.md`/`AGENTS.md` coverage per scope (or at the root), since `implement` sessions draw on it for context — and make sure it tells every agent to read the root `docs/glossary.md` and the glossary of each scope it works in (Principle 11). Without that instruction, a new agent or LLM starts without the vocabulary.
+- Confirm `CLAUDE.md`/`AGENTS.md` coverage per scope (or at the root), since `implement` sessions draw on it for context — and make sure it tells every agent to read the root `docs/glossary.md` and the glossary of each scope that encloses the code it works in (Principle 11). Without that instruction, a new agent or LLM starts without the vocabulary.
 - (Later, optional) Install a `verify` `gh-aw` workflow once one exists — needs Actions permissions.
 
 ### Review guide
@@ -616,6 +616,7 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **Packaging per harness, and installing individual skills.** Deferred. ADP ships as one bundle with the `adp` CLI (§7, Packaging), but how skills are named, laid out and share `references/` differs between agent harnesses. Decide each harness's packaging when ADP first targets it; a build step that generates each harness's layout from one source is the likely shape. The same step could copy `references/` into each skill directory if single-skill installs become a real need, with a CI check that the copies match.
 - **GitHub Projects integration.** Deferred. Every ADP ticket status can be worked out from GitHub's own data (§5, Status), so a future Action can drive a Projects board's Status field from the same `adp` CLI `list` uses. Add labels or custom fields only if a Projects workflow turns out to need a signal that can't be worked out that way.
 - **Cross-change dependencies, ADP version markers, branch naming.** Deferred until real use needs them. Slice `Blocked by:` names only slices in the same change; a dependency on another change's slice can be added by hand as a native GitHub dependency, and ADP's skills treat it like any other blocker. Artifacts carry no ADP version, so a later format change will need a migration note rather than detection. Branch names are left to team convention.
+- **Repository configuration.** Deferred. A root `.adp.yaml`, read by the `adp` CLI from the default branch, once real use needs one; the first expected setting is paths the CLI ignores when finding change folders. It may narrow where ADP looks, but never changes what the rules mean, so every repository shares one normal case.
 - **Founding documents.** A project may start from documents written outside of ADP. A map like `ARCHITECTURE.md` stays outside ADP: agents read it through `CLAUDE.md`/`AGENTS.md`, and a standalone edit to it carries `ADP-Ticket: none`. A founding *spec* is different, and ADP has one example so far, its own `tools/adp/docs/adp.md`. Decide how to treat founding specs if the pattern recurs.
 - **Multi-tracker adapters, formal verification-evidence schema, living/delta specs.** Explicitly out of scope until ADP has been run on real work and a concrete need appears.
 

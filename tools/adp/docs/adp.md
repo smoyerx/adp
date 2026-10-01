@@ -91,7 +91,7 @@ A change's scope decides only where its folder lives. Its slices, and so its tic
     212-retire-legacy-sessions.md     ← an ADR recorded on the fast path, from its quickfix ticket
 ```
 
-A change folder never moves. Whether a change is current is work state, so the tracker holds it: the change is current while its change ticket is open (Principle 3). `list` shows every current change and where its folder is (§7).
+A change folder never moves. Whether a change is current is work state, so the tracker holds it: the change is current while its change ticket is open (Principle 3). `list --changes` shows every current change and where its folder is (§7).
 
 **Numbering comes from tickets and is carried by names, not repeated in content.** The change folder is prefixed with the change ticket's number (one change, one folder); `spec.md` and `design.md` inherit it from the folder. An ADR's filename uses its change ticket's or quickfix ticket's number (below). Slice tickets' own issue numbers never appear in git: a slice is identified in `design.md` by its slice id (`S1`, `S2`, …), and its ticket points back to that id (§5).
 
@@ -105,7 +105,7 @@ A change folder never moves. Whether a change is current is work state, so the t
 
 An ADR is referred to as `ADR-<ticket>-<slug>` (e.g., `ADR-104-idempotency-key-strategy`), in prose, in PRs, in code comments, and in `superseded_by`. The slug can be reworded freely during review; once the ADR merges, the name is permanent.
 
-An ADR's filename carries no date, because the one date that matters — acceptance — is the merge, which no skill observes. Listing a directory groups ADRs by ticket, in roughly the order their tickets were filed. Exact acceptance order comes from git, e.g. `git log --diff-filter=A --format='%cs %s' -- <docs>/adr/`. Filesystem timestamps don't work for this: they reflect the local checkout, not the merge.
+An ADR's filename carries no date, because the one date that matters — acceptance — is the merge, which only git's history records. Listing a directory groups ADRs by ticket, in roughly the order their tickets were filed; `list --adrs` gives exact acceptance order (§7). Filesystem timestamps don't work for this: they reflect the local checkout, not the merge.
 
 ### Document structure
 
@@ -513,7 +513,7 @@ flowchart TD
 
 | Skill | Input | Output | Human checkpoint |
 |---|---|---|---|
-| `list` | Nothing, or one issue number | With a number: that issue's kind and ADP status, with the evidence — blockers, PRs, slices (§5, Status); for a change ticket, one line per slice, and for a slice ticket, its change's status too. With nothing: every open change ticket, from the change folders on the default branch, with its folder and its slices' statuses; every other open issue that a PR names, which is how quickfixes appear (§5, Issue kinds); and everything that needs attention among what it reads — every change folder on the default branch with its change ticket and that ticket's sub-issues, and every open PR with a line that starts with `ADP-Ticket:`. Its main use is supplying the ticket numbers the other skills take as input | None — read-only |
+| `list` | Nothing, `--changes`, `--adrs` with an optional scope, or one issue number | With a number: that issue's kind and ADP status, with the evidence — blockers, PRs, slices (§5, Status); for a change ticket, one line per slice, and for a slice ticket, its change's status too. With nothing: every open change ticket, from the change folders on the default branch, with its folder and its slices' statuses; every other open issue that a PR names, which is how quickfixes appear (§5, Issue kinds); and everything that needs attention among what it reads — every change folder on the default branch with its change ticket and that ticket's sub-issues, and every open PR with a line that starts with `ADP-Ticket:`. With `--changes`: only the open change tickets, each with its folder and status. With `--adrs`: every ADR in any `<docs>/adr/` on the default branch, in acceptance order — the order their PRs merged into it — with its name, scope, `status` and `superseded_by`; given a scope, only the ADRs in that scope's own `<docs>/adr/`. Its main use is supplying the ticket numbers the other skills take as input | None — read-only |
 
 ### Interviewing (`spec`, `design` and `adr`)
 
@@ -561,7 +561,7 @@ adp/
 Each skill stays focused on its own flow and points to shared material by relative path (e.g., `../../references/...`) rather than repeating it. What's shared:
 
 - **`references/`** — procedures and rules more than one skill follows, written once. For example: the interviewing discipline and glossary format; the slicing rules and slice format; the ADR template; the ADR tests; and the needs-attention findings with their hints (§5).
-- **The `adp` CLI** — the mechanical GitHub and git queries behind those procedures, as tested code rather than prose an agent must reproduce correctly each time: an issue's kind, a ticket's PRs, a design's slices, the normal statuses of tickets and changes, and the needs-attention findings (§5, Status and Needs attention). It is the single place ADP status is worked out, so anything else that needs it later, such as a GitHub Projects workflow (§9), calls it rather than reimplementing it. Its spec and tests are also where the exact grammar of the slice format (§4) and the metadata lines (§5) is defined. It uses the developer's existing `gh` login, and is released and versioned together with the bundle; each skill declares it as a requirement.
+- **The `adp` CLI** — the mechanical GitHub and git queries behind those procedures, as tested code rather than prose an agent must reproduce correctly each time: an issue's kind, a ticket's PRs, a design's slices, the normal statuses of tickets and changes, the needs-attention findings (§5, Status and Needs attention), and the ADRs in acceptance order. It is the single place ADP status is worked out, so anything else that needs it later, such as a GitHub Projects workflow (§9), calls it rather than reimplementing it. Its spec and tests are also where the exact grammar of the slice format (§4) and the metadata lines (§5) is defined. It uses the developer's existing `gh` login, and is released and versioned together with the bundle; each skill declares it as a requirement.
 
 **Packaging depends on the agent harness.** The layout above is one example. Harnesses — Claude Code, Codex, Pi and others — differ in how skills are installed and found: some don't support nested skill directories, so skills are flattened and prefixed (`adp-spec`, `adp-design`, …), and some may not resolve a relative path to shared `references/`. ADP defines the skills, the shared references and the CLI; how they're packaged for each harness is decided per harness (§9).
 

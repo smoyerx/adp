@@ -30,7 +30,7 @@ It is not an SDD methodology competing to be more thorough than Spec Kit or Open
 
 ## 3. Artifact model
 
-ADP has two paths. A **change** is the full lifecycle: a change ticket plus its change folder of spec and design, delivered through slice tickets. A **quickfix** is the fast path, which also records a decision that has no code of its own.
+ADP has two paths. A **change** is the full lifecycle: a change ticket plus its change folder of spec and design, delivered through slice tickets. A **quickfix** is the fast path, which also records a decision that has no code of its own. A change starts with `spec`; a quickfix starts with `quickfix`.
 
 ### Full lifecycle
 

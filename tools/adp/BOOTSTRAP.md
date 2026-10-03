@@ -1,0 +1,266 @@
+# ADP bootstrap notes
+
+*Temporary.* State, decisions and notes for ADP's bootstrap that don't yet have a home in git. Delete each section once its content does (the change ticket, the bootstrap change's `spec.md` and `design.md`, its ADRs), and delete this file when it's empty.
+
+## State
+
+- `tools/adp/docs/adp.md` was last changed by `d0037d5` **Move issue kinds to labels and simplify ADP** (2026-10-02). It applies `tools/adp/docs/changes/labels-update.md` (committed in `6eb3e39`), which records the reasons for each item. Read the commit message and that spec first. A full review then fixed what it found in `af25d9a` **Fix lost-label and abandon gaps from review** (2026-10-03; see Next steps 1). In short, the labels update:
+    - **Labels.** Issue kinds come from the `adp:change` and `adp:quickfix` labels, and slice tickets carry none (§5 Issue kinds).
+        - The change folder is now a consistency check, not what decides a kind.
+        - The two accepted gaps and the paragraph on how kinds change are gone.
+        - "Who writes labels" is stated once, in §5 Issue kinds: `spec`, `quickfix` and `implement`, each under its existing checkpoint.
+        - Open change tickets have a new first status, Specifying: no change folder yet.
+        - There are four new label findings in §5 Needs attention.
+        - §8 creates the labels and adds a procedure for recovering lost labels.
+    - **PRs.** GitHub data may find candidate PRs, but only the parsed `ADP-Ticket:` field decides whether a PR names a ticket (§5 PRs).
+    - **`abandon` never reverts.** It lists what merged, warns, and closes everything after one confirmation. Removing merged code is a quickfix.
+    - **Blockers** come only from `design.md`. `tickets` writes native edges only for the tickets it creates, and ADP never reads them.
+    - **Removed:**
+        - `ensure-ticket`, now part of `tickets`;
+        - the `Task` issue type, and with it the requirement that the repository be owned by an organization.
+    - **`closeout`** asks for one confirmation per run, in which the human deselects any ticket that isn't complete.
+    - **`spec`** adopts an issue outside ADP, or its own change ticket while it's Specifying. Any other ADP ticket gets one finding. The ticket it replaces appears only as a `Replaces #N` line.
+    - **`list --adrs`** no longer gives acceptance order.
+    - **`adp check`** is a read-only CLI command, run on every PR as a required status check (§7 Packaging, §8).
+- **Three changes the spec didn't ask for.** Each fixes a contradiction the spec would otherwise have created; check them in the review:
+    - `spec` takes its own Specifying change ticket, so §5 Status's "re-run `spec`" after a spec PR closes unmerged works. It warns on an open PR naming the ticket, as `design` does.
+    - `design` and `tickets` each have a Specifying row, and `tickets` is normal only past Designing.
+    - `abandon`'s hint for an issue outside ADP first suggests a lost label.
+- **Earlier structure still holds** (`ed33277`). Each rule lives in one place, and other sections point to it:
+    - §5 holds the ticket, PR, status, closing and abandoning rules;
+    - §4 holds the formats, naming and scope;
+    - §7 holds each skill's inputs and normal case.
+
+  §6's diagrams are illustrations: where they differ, §5 and §7 govern.
+- **History, briefly.**
+    - Three gap analyses of the original model each found about 15 gaps. `838a16f` rebuilt it around an exact normal case, in which everything else goes to a human with a hint (Principle 2).
+    - Five gap passes over the rebuild didn't bring the count down. `9875597` simplified the model instead.
+    - `ed33277` put each rule in one place.
+    - Three adversarial reviews after that found only hint problems.
+    - The labels update then gave each kind a second signal, so a wrong kind becomes a finding instead of looking normal. It also removed the machinery that cost more than it was worth: reverts, native blockers, `ensure-ticket`, the `Task` type, per-ticket confirmations and ADR ordering.
+- **Archive was considered and rejected** (2026-10-01). Moving closed change folders would break the links in slice tickets and cost a PR per move. `list --changes` gives the same view without moving anything.
+- **Working practices** (auto-memory `adp-impact-list-before-edits` and `adp-review-stopping-rule`):
+    - Before any `adp.md` edit, list every place the rule is stated or relied on, and what each becomes.
+    - A review acts only on findings that make a skill take a wrong action or get stuck, and on true contradictions. Grammar goes to the CLI spec. Wording nits are noted or dropped.
+- **Decisions git records only partly:**
+    - **Unknown slices** made by hand before a design merges aren't a normal case. The finding plus its hint (remove the sub-issue link, re-link later) is the whole answer.
+    - **ADP never reads PR file paths to work out kinds or status.** Labels removed the last reason to, which was telling apart a quickfix's cases in `adr`. Two places do read them, outside status: `adp check` (a PR's changed `design.md`) and §8's bulk recovery step 2 (open PRs that add a change folder), which a human runs.
+    - **Scope nesting** uses nearest-wins, and only for glossaries. Each change folder and each ADR lives in exactly one scope.
+    - **`.adp.yaml`**, if it's ever added, may narrow *where* ADP looks, such as paths to ignore, or rename the labels. It never changes *what* the rules mean.
+    - **Label names are fixed** until `.adp.yaml` exists.
+- **Earlier decisions still in force:**
+    - **Strict metadata lines.** An invalid line, or more than one line with the same key, needs attention.
+    - **PR template.** Its comment line is separate from the `ADP-Ticket:` line. An unfilled template needs attention, and a PR with no `ADP-Ticket:` line is outside ADP.
+    - **PR field findings** apply only to open PRs. A merged PR with an invalid field names nothing. `adp check` now keeps such PRs from merging.
+    - **PRs count only** when open or merged into the default branch.
+    - **Sub-issues of a change ticket.** Every one must be an unlabeled slice ticket with a valid, unique `ADP-Slice:` line.
+    - **Slice format.** A design with no slices, a stray `###` under `## Slices`, or a `Blocked by:` cycle needs attention. A dropped slice counts as finished.
+- **Not gaps, but noted:**
+    - Renaming the default branch probably drops earlier merged PRs from ADP, since merged PRs keep their old base name.
+    - **Measure these in real use** (labels-update.md §7):
+        - tickets closed by hand, or auto-closed by a `Fixes #N` in a squash commit, which still count as finished;
+        - skipped quickfix `closeout` runs;
+        - how long blocked slices wait for a `closeout` run on their blocker;
+        - how often a change has no status because one finding took it away, such as a bad PR field or a stacked PR to another branch. If that's common, the rule's blast radius is too big;
+        - drift in the checks only people enforce: quickfix eligibility, one agent session per slice, acceptance-criteria confirmation, and `ADP-Ticket: none` used to avoid tracking;
+        - lost or wrong labels. Labels made this failure loud, not rare.
+- **Notes for the CLI spec** (grammar and mechanics live there, not in `adp.md`):
+    - **Kept from the pre-rebuild draft spec** (deleted 2026-10-03; everything else in it was obsolete):
+        - **Version.** The CLI reports its version, and its machine-readable output changes only in step with it, so a skill checks the version before relying on the output.
+        - **Authentication.** It uses whatever host `gh` is logged into, including GitHub Enterprise Server. If `gh` isn't logged in, it says to run `gh auth login` and reports nothing else.
+        - **Output.** Every report comes in two forms: readable text for people, and a documented machine-readable form, documented well enough to write a skill against without reading the CLI's source.
+        - **Errors.** It never reports a guess. When it can't answer, it says what it couldn't do and why, and exits with a failure status.
+        - **Read-only acceptance test.** Every report works with a token that can only read, which shows the CLI never writes.
+        - **Where git facts come from.** The draft read them from the default branch on GitHub, since a local checkout may be stale. Finding change folders (below) uses a local `git ls-tree`, since GitHub's recursive tree API truncates. Both concerns hold; the likely answer is a local `git ls-tree` of a freshly fetched default branch.
+    - **The hint table is where the remaining fragility lives.** All four findings of the final review were hints or `adp check` conditions, and one rule (reopening) touched three hint rows. Make the spec's scenario table the source of truth for findings and hints, tested in the CLI, rather than keeping §5's table in sync by hand.
+    - **Untested GitHub assumptions** for the walking skeleton to check first: the timeline cross-reference on an edited PR description (below), `adp check` re-running on the `edited` event (below), and sub-issue and dependency support in `gh` and the API at the required version.
+    - **Scale.** `list` reads every open labeled issue, every change folder, their sub-issues and PR timelines. Design for GraphQL batching and rate limits.
+    - **Grammar moved out of `adp.md`:**
+        - CommonMark with no extensions, top-level blocks only;
+        - setext headings end sections;
+        - ids, keys and `none` are case-insensitive;
+        - the first colon separates a slice's id from its title;
+        - a list item is read from its first paragraph.
+    - **Finding PRs** (labels-update.md §3.5):
+        - open PRs come from one paged query;
+        - merged PRs for a ticket come from the cross-reference events on that issue's timeline, batched in GraphQL;
+        - each candidate's current field is then checked.
+
+      **The walking skeleton's first test** checks that GitHub records a timeline cross-reference when the field is added or corrected by *editing* a PR's description. If it doesn't, §3.5 needs another way to find merged PRs.
+    - **`adp check`** reuses the CLI's parsers. It needs a GitHub Actions workflow, which §8 installs.
+    - **Finding change folders** at any depth: use a local `git ls-tree -r` on the default branch, not GitHub's recursive tree API, which truncates on large repos.
+    - **Open PRs naming no ticket.** A finding about an open PR that names no ticket, or names an issue outside ADP, belongs to no change. It appears only in `list` and blocks nothing.
+    - **Off-branch PRs.** An open PR that targets another branch but names an ADP ticket belongs to that ticket's change or quickfix. Otherwise a stacked PR's slice could look closeable while its work is still open.
+    - **Change-folder lookalikes.** A committed copy of a change folder, such as a test fixture, is now a finding (a change folder whose issue lacks `adp:change`), not a silent kind change. Still, never commit CLI test fixtures as real directories: use txtar archives, or generate them at test time. Put this in `design.md`'s test seams.
+    - **`adp check` must re-run when a PR's description is edited** (the `pull_request` `edited` event), or an invalid field can be edited in after it passes.
+    - **Release and backport branches.** An open PR to a release branch that names its ticket is a finding while open, so backports say `none`. Measure in real use.
+    - **Which source wins once skills exist** (labels-update.md §7). The rules will also live in `references/`, the SKILL.md files and the CLI spec. Decide before writing the skills; the proposal is that the CLI spec wins for mechanics, `references/` for procedure, and `adp.md` holds the rationale.
+- **The change-ticket draft** at the end of this file fits the current model. It hasn't been filed yet.
+
+## Decisions not yet recorded in git
+
+- **The `adp` CLI.** ADP's shared logic ships as a standalone `adp` CLI, written in Go on GitHub's `cli/go-gh`, which reuses the `gh` login and host config and gives GraphQL access.
+    - Not a `gh` extension, which must live in its own repo named `gh-<name>`.
+    - Not bundle-relative scripts: the Agent Skills format can't share executables between skills.
+    - Rust was considered.
+    - `adp.md` §7 names the CLI; the Go choice and the rejected alternatives belong in an ADR.
+- **Location.** Everything ADP lives under `tools/adp/` (skills, references, CLI, docs), so moving repos is one subtree move.
+- **Bootstrap process.** The bootstrap change is done by hand, following ADP: change ticket (labeled `adp:change`), then spec, then design, then slice tickets filed by hand.
+- **Amending `adp.md` from a spec.** A spec PR may amend `adp.md`, but only to close the spec's own open questions, and the PR description must say so.
+- **Candidate ADRs.** Write these with `adp.md`'s ADR template (§4) once there's a ticket number to name them, most likely in the bootstrap change's `design.md`:
+    - The normal case is exact, and everything else goes to a human with a hint.
+    - Issue kinds come from two labels, checked against change folders and PR fields, so a wrong kind becomes a finding.
+    - Change folders never move (the user accepted this reluctantly), and how a change ended lives in the tracker.
+    - The CLI is standalone and written in Go (above).
+    - ADP reads only its two labels and two `ADP-` lines as metadata. Everything else it writes is for people and is never checked.
+    - Blockers come only from `design.md`. Native dependencies are written once for GitHub's views and never read.
+    - `abandon` never reverts. Removing merged code is a quickfix's reviewed PR.
+    - A finding takes away the status of everything in its change.
+    - A standalone decision is a quickfix with an ADR, not its own ticket kind or path.
+    - `design.md` is parsed as CommonMark, with slice headings as structure; GitHub `ADP-` lines are parsed line by line and strictly. `adp.md` defines the formats, and the CLI's spec defines the exact grammar.
+    - `adp check` is the one mechanism added before real use asked for it, because a merged PR with an invalid field can't be detected afterward.
+    - Scopes are paths at any depth, with nearest-wins for glossaries.
+
+## Next steps
+
+1. **Done:** full correctness and consistency review of `adp.md`, committed as `af25d9a`. It fixed:
+    - lost-label shapes, which now need attention instead of counting as outside ADP (§5 Issue kinds);
+    - `adp check` limited to change folders' `design.md`;
+    - `quickfix --adr` accepting its own unnamed quickfix ticket on retry;
+    - `abandon` stopping on open PRs whatever their base, and listing a quickfix's ADRs;
+    - bulk recovery labeling the tickets of open spec PRs as changes (§8);
+    - the `Replaces` line going in a comment on an adopted ticket;
+    - reopening a change ticket closed by mistake (§5 Status, the one exception to "a closed ticket stays closed");
+    - two new hint rows, and smaller hint fixes.
+
+   Wording-only items were deliberately left: the fast-path diagram's "not Blocked?", "roughly filing order" for ADR listings, "which skill ended the change" in a closed change's close reason, the "(Needs tickets, below)" pointer, `implement`'s "status other than Blocked" for issues outside ADP, §8 restating "no skill re-adds a label", and `list`'s reading of sub-issues of Specifying and Designing changes (CLI spec).
+2. **Done (`97a60f3`, 2026-10-03):** the final pass found four bar-meeting findings, all applied: `adp check` fails on duplicate `ADP-Ticket:` lines; closed-ticket hints mention the reopen exception; `abandon`'s outside-ADP row points to Issue kinds instead of restating it; the unknown-slice hint says re-link before running `tickets`. Smaller hint and wording fixes were also applied. The original instructions for this step follow.
+
+   **A final correctness and consistency pass over `adp.md`, before implementation starts.** The user runs it in a fresh context, using the method below over the whole document.
+    - Give `af25d9a`'s changes extra attention: they're the newest rules and haven't been reviewed since. In particular, the three shapes that need attention in §5 Issue kinds, against every skill that takes an issue outside ADP (`spec`, `quickfix`, `implement`, `abandon`'s hint), and the reopen exception, against everything that decides from a closed change ticket.
+    - Report the findings, ranked, with a recommendation for each. Don't edit until the user has reviewed them. For anything that meets the bar, fix it with an impact list per finding.
+    - This is the last `adp.md` pass. Anything below the bar goes to the CLI spec or the "measure in real use" notes, not into `adp.md`.
+3. **Then write the spec; no further `adp.md` passes after step 2.** Suggested order:
+    1. File the change ticket from the draft below, labeled `adp:change`.
+    2. Rewrite `spec.md` from the current `adp.md`, in `tools/adp/docs/changes/<N>-adp-cli-read-only-status-queries/`. The spec must define the exact grammar that was moved out of `adp.md`, and cover the CLI-spec notes above.
+    3. Make a **scenario table** part of the spec: a starting state, then the skill run or query, then the expected status, finding or action. It's the regression suite for later changes to `adp.md`, and the CLI's test fixtures.
+    4. Create `tools/adp/docs/glossary.md` in the same commit. Terms that need one definition each: scope, change, change ticket, slice ticket, quickfix ticket, outside ADP, ADP label, normal state, needs attention, finding, finished (slice), dropped, Specifying, ADR tests, `<docs>`, and metadata line.
+4. **Then `design.md`:** the ADRs above, test seams, and slices. A candidate walking skeleton: `adp list` with no arguments against a throwaway GitHub repo. It would:
+    - find change tickets by label and check them against the change folders on the default branch;
+    - list their slice tickets with their normal statuses;
+    - list open quickfix tickets and the issues that open PRs name.
+
+   Its first test is the timeline cross-reference check (CLI-spec notes, above).
+
+## Review method
+
+The review has two halves. Run both over the whole document.
+
+**Correctness.** The question is not "what's missing or unclear?" but "**what state makes a skill do the wrong thing, or get stuck with no way forward?**" Under Principle 2, edge cases fall to "needs attention". So a state that is merely unusual isn't a finding, if the default catches it and the hint leads somewhere.
+
+1. **Attack each skill's normal case (§7).** For each skill, build states that pass its normal case and then lead it to:
+    - close or create the wrong thing, or write the wrong label;
+    - skip a human confirmation;
+    - loop.
+
+   Also build states that fail its normal case and where no hint leads to a fix.
+2. **Attack the status tables (§5 Status).** Look for one set of facts that gives two statuses, or a status that contradicts what a skill then does. The facts are what ADP reads:
+    - the two labels;
+    - the §4 slice format;
+    - the `ADP-Ticket:` and `ADP-Slice:` lines;
+    - change folders at any depth;
+    - sub-issue links;
+    - PR state and close state.
+
+   Grammar precision isn't a finding.
+3. **Attack the edges between rules.** Look where two rules meet:
+    - a label against the change folder or PR field it should agree with, including a label lost or added by hand;
+    - Specifying against every skill that decides from a change's status;
+    - findings that take away a whole change's status, against each skill that decides from status;
+    - nested scopes against change folders and ADR paths;
+    - `abandon`, which decides from kinds, against everything that decides from status.
+4. **Walk the lifecycles.** For edge cases, check only that the default catches them and does no harm.
+    - the full path, including a spec PR closed without merging;
+    - a quickfix with code;
+    - `quickfix --adr`;
+    - `implement` taking an issue outside ADP;
+    - `abandon` of a change, a slice and a quickfix, including a quickfix whose ADR merged;
+    - a design amendment that adds a slice, drops one and changes a `Blocked by:`;
+    - a change in a nested scope;
+    - bulk label recovery (§8);
+    - a change ticket that loses `adp:change` after its spec merges, with skills given its slice tickets and the change ticket itself;
+    - a change ticket closed by mistake while its slices are open, then reopened.
+
+**Consistency.**
+
+5. **Leftovers from the labels update.** Look for any sentence that still assumes:
+    - kinds worked out from use;
+    - the accepted gaps;
+    - reverts, or keep-or-revert;
+    - native blockers;
+    - `ensure-ticket`, or the `Task` type;
+    - per-ticket `closeout` confirmations;
+    - Problem copied from a replaced ticket;
+    - ADR acceptance order.
+
+   Lines whose wording didn't change but whose meaning did count too.
+6. **Check that pointers resolve.** Check that every pointer (a `§`, or a section name such as "Switching paths, below") reaches a place that actually says what the pointing text relies on.
+7. **One rule, one place.** Check that no rule is restated, especially "who writes labels", the Specifying status, and `adp check`'s failure conditions. Where two places say the same thing, check that they agree, and recommend which one keeps it.
+8. **The diagrams (§6)** match §5 and §7, since they were edited for `abandon` and `closeout`.
+
+**Stopping rule:**
+- Act only on findings that make a skill take a wrong action or get stuck, and on true contradictions, which includes a broken pointer and a stale leftover that contradicts a rule.
+- Rank by consequence, and keep wording issues in a separate, clearly marked list.
+- If a finding seems to need a new rule, first check whether "needs attention" already covers it.
+- If findings that meet the bar suggest the model itself is wrong rather than a rule, say so plainly instead of patching.
+
+Known and intended, so don't report them:
+- A change ticket with no spec PR yet, and a quickfix that no PR names yet, can't be recovered by the §8 bulk procedure. Whoever is working on the issue re-adds its label.
+- A slice ticket detached from its change ticket to wait for its slice is reported by any skill given it until it's re-linked.
+- An open PR to a release or backport branch that names its ticket is a finding while open, so backports say `none`. This is to be measured in real use.
+
+---
+
+## Change ticket draft
+
+Title: adp CLI: read-only status queries
+
+Label: `adp:change`
+
+## Problem
+
+ADP's tracker skills (`list`, `closeout`, `abandon`, `tickets`, `implement`, `spec`, `adr`) all need the same mechanical facts: what kind of ADP issue a number is, which PRs name a ticket, what slices a `design.md` defines, what normal state a ticket or change is in, and what needs attention. The spec (tools/adp/docs/adp.md, §7 Packaging) puts that logic in the `adp` CLI, as tested code, so no agent re-derives it from prose on each run. None of that code exists yet, so none of the tracker skills can be built.
+
+## Proposed outcome
+
+One installable command-line tool, `adp`, that every ADP skill and any developer can call to answer ADP's read-only questions:
+
+- an issue's kind;
+- a ticket's PRs;
+- a design's slices, with any format problems;
+- a ticket's or change's status;
+- an overview of all open work, with everything that needs attention;
+- `adp check`, the CI check of a PR's `ADP-Ticket:` field and any `design.md` it changes.
+
+It is the single place ADP status is worked out (§5 Status, §5 Needs attention).
+
+This change covers read-only queries only. Creating, labeling and closing issues, and the confirmations `closeout` and `abandon` ask for, are later changes built on it.
+
+## Affected users and systems
+
+- ADP skills, which call the tool and read its machine-readable output.
+- Developers, who can run it directly to see where work stands.
+- CI, which runs `adp check` on every PR.
+- GitHub Issues and PRs, and the repository's default branch, which it reads but never writes.
+
+## Constraints
+
+- Uses the developer's existing `gh` login and host; no separate credentials.
+- Does not depend on the name or location of the repository it's developed in. ADP will move from this experimental repo to the team monorepo or a tools repo.
+- Read-only: never writes to GitHub or git.
+- Released and versioned together with the ADP skill bundle.
+- Runs on Linux and macOS. Windows is not required.
+
+## Open questions
+
+None.

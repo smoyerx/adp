@@ -310,7 +310,7 @@ After a design amendment, re-running `tickets` brings the tracker back in line w
 A slice with no ticket yet is a normal state (Needs tickets, below). The mirrored dependencies may go stale; that's cosmetic, since status reads `design.md`. Two ways the tracker can disagree with the merged design need attention, and `tickets` and `list` report them. Like any finding in a change, either one stops `tickets` creating anything in that change (Status, below):
 
 - **Open dropped slice** — a slice marked `Dropped:` whose ticket is still open. Run `abandon` on the ticket.
-- **Unknown slice** — a slice ticket whose `ADP-Slice:` id isn't in the merged `design.md`, or whose change has no `design.md` yet. Fix the ticket's `ADP-Slice:` line, or remove its sub-issue link (it can be re-linked once a merged design defines its slice, and until then a skill given it reports it (Issue kinds)); if its work won't be done and the ticket is open, run `abandon` on it.
+- **Unknown slice** — a slice ticket whose `ADP-Slice:` id isn't in the merged `design.md`, or whose change has no `design.md` yet. Fix the ticket's `ADP-Slice:` line, or remove its sub-issue link (it can be re-linked once a merged design defines its slice, before running `tickets`, and until then a skill given it reports it (Issue kinds)); if its work won't be done and the ticket is open, run `abandon` on it.
 
 ### Status
 
@@ -341,7 +341,7 @@ GitHub gives an issue only two states, open and closed, plus a close reason. Bey
 
 **Closed change ticket:** its close reason, which says which skill ended the change: `closeout` closes as *completed*, because something was delivered, and `abandon` as *not planned*. The closing comment says the rest for people — the slices finished and dropped, and the change's ADRs. No skill reads it.
 
-**Blocked tickets wait for `closeout`.** Slices build on each other — a walking skeleton blocks the slices that widen it — so most changes have a dependency chain, with parallel branches where slices are independent. A blocked ticket's work starts once no blocker remains (above). Because only `closeout` closes slice tickets, a blocking slice that has a ticket stays a blocker until someone runs it, not just until its PRs merge. That wait is kept short by making it visible rather than by loosening the rule: `list` shows which open tickets are ready to close, `implement` reminds the developer to run `closeout` once they believe a slice is finished, and `implement` stops on a ticket that is Blocked. Usually the same developer implements a chain's consecutive slices, so the person asked to confirm a blocker is complete is usually the one who did it.
+**Blocked tickets wait for `closeout`.** Slices build on each other — a walking skeleton blocks the slices that widen it — so most changes have a dependency chain, with parallel branches where slices are independent. A blocked ticket's work starts once no blocker remains (above). Because only `closeout` closes a slice ticket as *completed*, a blocking slice that has a ticket stays a blocker until someone runs it, not just until its PRs merge. That wait is kept short by making it visible rather than by loosening the rule: `list` shows which open tickets are ready to close, `implement` reminds the developer to run `closeout` once they believe a slice is finished, and `implement` stops on a ticket that is Blocked. Usually the same developer implements a chain's consecutive slices, so the person asked to confirm a blocker is complete is usually the one who did it.
 
 **A closed ticket stays closed.** A defect found after a ticket closed — or after its change closed — is new work. It becomes a quickfix, or a new change if it's bigger, and its issue mentions the old ticket so GitHub cross-links them. Reopening would put an open ticket under a closed change ticket, which no skill expects. An open slice ticket under a closed change ticket needs attention. The one exception is a change ticket closed by mistake — by hand, or by a closing keyword — while its work continues: it is reopened, since nothing has ended.
 
@@ -362,10 +362,10 @@ These are the common findings and reports, with their hints. The list is deliber
 | `design` | The change is Specifying | Merge the spec PR, then re-run. |
 | `design` | The change is past Designing | Amend `design.md` by a normal PR naming the change ticket; once it merges, re-run `tickets`. |
 | `tickets` | The change is Specifying or Designing | Merge the spec and design PRs, then re-run. |
-| `tickets` | The change ticket is closed | Nothing to create. New work becomes a quickfix or a new change. |
+| `tickets` | The change ticket is closed | If it was closed by mistake while its work continues, reopen it (Status, above). Otherwise there is nothing to create, and new work becomes a quickfix or a new change. |
 | `implement` | A change ticket | Pick a slice ticket that is Ready to start (`list <change>`). |
 | `implement` | The ticket is Blocked | Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped. |
-| `implement`, `adr` | The ticket is closed | File a quickfix, or a new change, that mentions it. |
+| `implement`, `adr` | The ticket is closed | If it's a change ticket closed by mistake while its work continues, reopen it (Status, above). Otherwise file a quickfix, or a new change, that mentions it. |
 | `closeout` | A slice ticket | Re-run on its change ticket. |
 | `closeout` | A ticket is In progress | Merge or close its open PR, then re-run. |
 | `closeout` | A ticket is Ready to start | Implement it (`implement`), or drop it (`abandon` on the ticket). |
@@ -373,20 +373,20 @@ These are the common findings and reports, with their hints. The list is deliber
 | `closeout` | The change Needs tickets | Run `tickets`; or mark the slice dropped in a design amendment PR (§4). |
 | `closeout` | The human says the acceptance criteria aren't met | Add a slice for the gap in a design amendment PR, run `tickets`, implement it, then re-run. Or, if the criteria asked for more than the change should deliver, amend them in `spec.md` by a normal PR, then re-run. |
 | `closeout` | The human says nothing of the change remains | Run `abandon` on the change ticket. |
-| `abandon` | The target is open and outside ADP: it has no label and isn't a slice ticket | If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*. |
+| `abandon` | The target is open and outside ADP (Issue kinds) | If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*. |
 | `abandon` | The target is closed | Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`). |
 | `abandon` | An open PR names the target or one of its tickets | Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket. |
 | `abandon` | The human declines the plan | Nothing was changed. Re-run whenever ready. |
 | any | An open PR whose field names an issue targets another branch | Retarget it to the default branch, or set its `ADP-Ticket:` to `none` if it's outside ADP. |
 | any | An open dropped slice or an unknown slice (above) | As above. |
-| any | An open PR names a closed ticket | Set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix. |
+| any | An open PR names a closed ticket | If it's a change ticket closed by mistake while its work continues, reopen it (Status, above). Otherwise set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix. |
 | any | A line that starts with an `ADP-` key but isn't valid, or an `ADP-Ticket:` number that isn't an issue in this repository | Correct the line to the key's form (Metadata lines); in a PR, set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP. |
 | any | An issue with both labels | Remove the label that's wrong. |
 | any | An issue with no label that isn't a slice ticket but has an `ADP-Slice:` line | If its change ticket lost `adp:change`, re-add it (§8). If it was detached to wait for its slice, re-link it once a merged design defines the slice. Otherwise remove the line. |
 | any | An open slice ticket under a closed change ticket | If the change ticket was closed by mistake, reopen it (Status, above). Otherwise run `abandon` on the slice ticket. |
 | any | A change folder whose issue doesn't have `adp:change`, including one labeled `adp:quickfix` | Add `adp:change` if the folder belongs to that ticket. Otherwise, rename the folder that doesn't belong, or give its number a leading zero (§8). |
 | any | An open PR names an issue with no label that isn't a slice ticket | Add the label for the issue's kind; otherwise, set the PR's `ADP-Ticket:` to the right ticket, or `none`. |
-| any | Two change folders with the same number, a change folder without `spec.md`, a change folder whose number isn't an issue, a sub-issue of a change ticket that is labeled or has no valid `ADP-Slice:` line, or two with the same id | Fix by hand: rename the folder that doesn't belong to the ticket, or give its number a leading zero (§8); add the missing `spec.md` by a normal PR; remove a sub-issue's wrong label, add its `ADP-Slice:` line by hand, or remove its sub-issue link; for a duplicate, remove the extra ticket's sub-issue link and close it. |
+| any | Two change folders with the same number, a change folder without `spec.md`, a change folder whose number isn't an issue, a sub-issue of a change ticket that is labeled or has no valid `ADP-Slice:` line, or two with the same id | Fix by hand: rename the folder that doesn't belong to the ticket, or give its number a leading zero (§8); add the missing `spec.md` by a normal PR; remove a sub-issue's wrong label, add its `ADP-Slice:` line by hand, or remove its sub-issue link; for a duplicate, remove the extra ticket's sub-issue link and its `ADP-Slice:` line, and close it. |
 
 The normal states and these findings are also the test cases for the `adp` CLI (§7, Packaging), which keeps the decision logic in tested code rather than in prose an agent re-interprets on every run.
 
@@ -471,7 +471,7 @@ flowchart TD
 flowchart TD
     Drop(["Work that won't be finished:<br/>a change ticket, one<br/>slice ticket, or a quickfix"]) --> Abandon["`**abandon**<br/>any open PR naming<br/>the target or, for a change,<br/>one of its tickets?`"]
     Abandon -->|yes| Stop["Lists them and stops —<br/>human merges, closes or salvages<br/>them, then re-runs"]
-    Abandon -->|no| List["Lists the merged PRs,<br/>the ADRs and,<br/>for a change, its tickets"]
+    Abandon -->|no| List["Lists the merged PRs and,<br/>for a change or quickfix, its ADRs;<br/>for a change, its tickets"]
     List --> Confirm[/"Human confirms the plan:<br/>each issue's closing,<br/>with any warnings"/]
     Confirm --> Close["Closes issues directly as<br/><i>not planned</i>"]
     Close --> Done(["Done"])
@@ -557,7 +557,7 @@ Each skill stays focused on its own flow and points to shared material by relati
 
 - **`references/`** — procedures and rules more than one skill follows, written once. For example: the interviewing discipline and glossary format; the slicing rules and slice format; the ADR template; the ADR tests; and the needs-attention findings with their hints (§5).
 - **The `adp` CLI** — the mechanical GitHub and git queries behind those procedures, as tested code rather than prose an agent must reproduce correctly each time: an issue's kind, a ticket's PRs, a design's slices, the normal statuses of tickets and changes, the needs-attention findings (§5, Status and Needs attention), and the list of ADRs. It is the single place ADP status is worked out, so anything else that needs it later, such as a GitHub Projects workflow (§9), calls it rather than reimplementing it. Its spec and tests are also where the exact grammar of the slice format (§4) and the metadata lines (§5) is defined. It uses the developer's existing `gh` login, and is released and versioned together with the bundle; each skill declares it as a requirement.
-- **`adp check`** — the CLI's one command for CI: read-only, run on every PR as a required status check (§8). It reuses the CLI's parsers and fails when the PR's description has an `ADP-Ticket:` line that isn't valid or names a number that isn't an issue in this repository, or when the PR changes the `design.md` of a change folder (§5, Issue kinds) and the new version's slices don't parse (§4). A PR with no `ADP-Ticket:` line passes, so bot PRs are unaffected. It's the one mechanism added before real use asked for it (Principle 1), because the failure it prevents — a merged PR with an invalid field, which names no ticket (§5, PRs) — can't be detected afterward.
+- **`adp check`** — the CLI's one command for CI: read-only, run on every PR as a required status check (§8). It reuses the CLI's parsers and fails when the PR's description has an `ADP-Ticket:` line that isn't valid, more than one such line, or a line that names a number that isn't an issue in this repository, or when the PR changes the `design.md` of a change folder (§5, Issue kinds) and the new version's slices don't parse (§4). A PR with no `ADP-Ticket:` line passes, so bot PRs are unaffected. It's the one mechanism added before real use asked for it (Principle 1), because the failure it prevents — a merged PR with an invalid field, which names no ticket (§5, PRs) — can't be detected afterward.
 
 **Packaging depends on the agent harness.** The layout above is one example. Harnesses — Claude Code, Codex, Pi and others — differ in how skills are installed and found: some don't support nested skill directories, so skills are flattened and prefixed (`adp-spec`, `adp-design`, …), and some may not resolve a relative path to shared `references/`. ADP defines the skills, the shared references and the CLI; how they're packaged for each harness is decided per harness (§9).
 
@@ -582,7 +582,7 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 - Create the labels `adp:change` and `adp:quickfix` (§5, Issue kinds), and never rename or delete them.
 - Install the PR template (`.github/pull_request_template.md`) with its `ADP-Ticket:` metadata field — how every skill finds a ticket's PRs (§5).
 - When adopting ADP in a repository that already has history:
-    - Existing ADRs stay where they are, under their existing names, and are referred to by those names. New ADRs follow ADP's naming (§4). An existing ADR whose name starts with a bare number, such as `104-use-x.md`, isn't covered by ADP's naming guarantees, and `abandon` may list it among change 104's ADRs; that list is only a warning. When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
+    - Existing ADRs stay where they are, under their existing names, and are referred to by those names. New ADRs follow ADP's naming (§4). An existing ADR whose name starts with a bare number, such as `104-use-x.md`, isn't covered by ADP's naming guarantees, and `abandon` may list it among the ADRs of change or quickfix 104; that list is only a warning. When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
     - An existing folder under a `<docs>/changes/` whose name starts with a number with no leading zero, such as `2024-q1-release/`, gets one (`02024-q1-release/`), or moves out of `changes/`, since ADP would otherwise read it as a change folder and report its issue (§5, Issue kinds); links to it are updated in the same PR.
     - Existing glossaries, or glossary-like files such as `CONTEXT.md`, move to `<docs>/glossary.md` for their scope (§4).
     - Work already in flight finishes the way it started. Anything that needs tracking from here on gets a quickfix ticket, backfilled if necessary (§5, Tickets). Only new changes start with `spec`.

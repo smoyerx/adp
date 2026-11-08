@@ -6,8 +6,8 @@
 
 - **Progress** (2026-11-08):
     - The change ticket is smoyerx/adp#1, "adp CLI: read-only status queries", labeled `adp:change`. The labels `adp:change` and `adp:quickfix` were created with it.
-    - Its spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, and the `tools/adp` glossary are in PR #2. adp.md wasn't amended.
-    - Next is review and merge of PR #2, then `design.md` (Next steps).
+    - Its spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, and the `tools/adp` glossary, `tools/adp/docs/glossary.md`, merged in PR #2 (`20a0607`). adp.md wasn't amended.
+    - By ADP's own rules, change #1 is now Designing. Next is `design.md` (Next steps).
 - **`adp.md` is final for the bootstrap.** Its last large change was `d0037d5` **Move issue kinds to labels and simplify ADP**, which applies `tools/adp/docs/changes/labels-update.md`; read both for the reasons behind the current model. The review fixes are `af25d9a` and `97a60f3`. A spec PR may amend adp.md only to close the spec's own open questions (Decisions not yet recorded in git).
 - **Structure.** Each rule lives in one place, and other sections point to it: §5 holds the ticket, PR, status, closing and abandoning rules; §4 the formats, naming and scope; §7 each skill's inputs and normal case. §6's diagrams are illustrations: where they differ, §5 and §7 govern. The CLI's spec holds the exact grammar, the finding catalogue and how PRs are found.
 - **History, briefly.** Three gap analyses of the original model each found about 15 gaps, so `838a16f` rebuilt it around an exact normal case, with everything else going to a human with a hint (Principle 2). Gap passes over the rebuild didn't bring the count down, so `9875597` simplified the model instead, and `ed33277` put each rule in one place. The labels update then gave each kind a second signal and removed machinery that cost more than it was worth. The review method used for adp.md's last two passes is in this file's history at `bd0e235`.
@@ -82,12 +82,31 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
 
 ## Next steps
 
-1. **Done:** two review passes over `adp.md` (`af25d9a`, `97a60f3`), the GitHub behavior tests (2026-11-08), the change ticket (#1), and the spec and glossary (PR #2, 2026-11-08).
-2. **Review and merge PR #2.** Check in particular:
-    - which change a finding belongs to (spec §2.5), which generalizes adp.md §5's rule to every subject of a finding;
-    - the three hints marked *new* in spec §2.5;
-    - the skill rows (spec §3.10), which are reviewed rather than tested until the skills exist.
-3. **Then `design.md`,** covering spec §2.13: the candidate ADRs above, test seams, and slices. A candidate walking skeleton is `adp list` with no arguments against a throwaway GitHub repo. It would:
-    - find change tickets by label and check them against the change folders on the default branch;
-    - list their slice tickets with their normal statuses;
-    - list open quickfix tickets and the issues that open PRs name.
+1. **Done:** two review passes over `adp.md` (`af25d9a`, `97a60f3`), the GitHub behavior tests (2026-11-08), the change ticket (#1), and the spec and glossary (PR #2, merged 2026-11-08).
+2. **Write `design.md`, by hand, following ADP's `design` step** (adp.md §7). To start in a fresh context:
+    1. **Read, in order:** this file; `tools/adp/docs/adp.md`; the spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`; `tools/adp/docs/glossary.md`; ticket #1 (`gh issue view 1`); and `tools/adp/bootstrap-prototypes/github-contract/README.md` and its scripts, for the GitHub queries and procedures already worked out.
+    2. **Check the input** as `design` would: #1 is open and Designing, and warn if an open PR already names it.
+    3. **Interview first** (adp.md §7 Interviewing, `design`'s part): the approach, its alternatives, the test seams, what each slice delivers and what blocks what. List the open points the sources don't settle, ranked, with a recommendation for each, and ask about them one at a time. Write no files until the interview is done.
+    4. **Write `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/design.md`** with the three sections of adp.md §4 Document structure: Design, Test seams, and Slices, in the exact slice format of spec §2.6.2.
+    5. **Write the ADRs in the same PR,** by hand as `adr` would, from adp.md §4's template, starting from the candidate ADRs above and keeping only those that pass the ADR tests (adp.md §7 Interviewing). Each is named `1-<slug>.md`, in the `docs/adr/` of the scope it governs: `tools/adp/docs/adr/` for most of them, which then needs creating. Add any settled terms to the glossary in the same PR.
+    6. **The design PR may amend `spec.md`** (adp.md §4), visibly in its diff, but not adp.md. If the design shows adp.md must change, stop and ask.
+    7. **Show the draft before committing.** The PR names the change ticket: `ADP-Ticket: #1`.
+3. **What `design.md` must cover:**
+    - **Everything in spec §2.13:**
+        - the Go module on `cli/go-gh`;
+        - GraphQL batching and rate limits;
+        - how the fetch of the default branch's head commit and the reads at it are done, writing no ref, not even `FETCH_HEAD` (spec §2.9);
+        - the fixture format, which never commits a change folder as a real directory;
+        - the test seams for the scenario table and the contract suite;
+        - where the JSON reference document and the shared version value live.
+    - **Location-independence** (ticket #1's constraints). Everything lives under `tools/adp/`, so moving ADP is one subtree move. Two things don't fit that by default:
+        - the Go module path, which mustn't name this repository while nothing installs the CLI remotely;
+        - the `adp-check` workflow, which GitHub runs only from `.github/workflows/` at the repository root. Decide where its source lives, and what the move does to it.
+    - **How each acceptance criterion in spec §4 is met,** including the read-only tests E6 and E7 against live GitHub, and running the contract suite by hand against `smoyerx/adp-scratch`.
+    - **The slices.** A candidate walking skeleton is `adp list` with no arguments against a throwaway GitHub repo. It would:
+        - find change tickets by label and check them against the change folders on the default branch;
+        - list their slice tickets with their normal statuses;
+        - list open quickfix tickets and the issues that open PRs name.
+
+      Later slices widen it: `adp list <N>`, `--changes`, `--adrs`, the full finding catalogue, `adp check` and its workflow, `--json` and its reference document, and the contract suite.
+4. **Then the slice tickets, filed by hand** once the design merges, as `tickets` would (adp.md §5 Tickets): one unlabeled sub-issue of #1 per slice, with the `ADP-Slice:` body, created with `gh issue create --parent 1`. Never attach an existing issue with `gh issue edit --add-sub-issue`, which silently re-parents (Notes for the write-side change, above).

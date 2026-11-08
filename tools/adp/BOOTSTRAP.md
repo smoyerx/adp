@@ -73,7 +73,16 @@
         - **Read-only acceptance test.** Every report works with a token that can only read, which shows the CLI never writes.
         - **Where git facts come from.** The draft read them from the default branch on GitHub, since a local checkout may be stale. Finding change folders (below) uses a local `git ls-tree`, since GitHub's recursive tree API truncates. Both concerns hold; the likely answer is a local `git ls-tree` of a freshly fetched default branch.
     - **The hint table is where the remaining fragility lives.** All four findings of the final review were hints or `adp check` conditions, and one rule (reopening) touched three hint rows. Make the spec's scenario table the source of truth for findings and hints, tested in the CLI, rather than keeping §5's table in sync by hand.
-    - **Untested GitHub assumptions** for the walking skeleton to check first: the timeline cross-reference on an edited PR description (below), `adp check` re-running on the `edited` event (below), and sub-issue and dependency support in `gh` and the API at the required version.
+    - **GitHub assumptions, tested 2026-11-08** in the private scratch repo `smoyerx/adp-scratch` with `gh` 2.103.3. Scripts were run by hand; nothing is in git.
+        - **Timeline cross-references: confirmed.** Editing a PR's description to add `ADP-Ticket: #N`, or to correct it from another issue to `#N`, records a cross-reference on `#N`, timestamped at the edit. The old cross-reference stays on the issue the field used to name, and it reports the PR's current state and body. Only re-parsing each candidate's current field rules it out, so that step is required, not a precaution. Merged PRs report `MERGED`. A plain `ADP-Ticket:` line closes nothing.
+        - **`edited` re-runs the check: confirmed.** Each description edit started a new `pull_request` run on the same head SHA, and its result followed the edited body: invalid, then valid, then a duplicate line. A title-only edit also re-runs. `statusCheckRollup` lists every run for the SHA, not de-duplicated and not in time order. The CLI never reads check results, so this matters only to GitHub's merge gate.
+        - **Not tested: a required check gates on the latest run.** Rulesets and branch protection need GitHub Pro or a public repo. GitHub documents that the latest run of a check counts. The account is on GitHub Free, so testing it means making `smoyerx/adp-scratch` public, which is fine because it holds only test data.
+        - **Sub-issues and dependencies: supported.**
+            - `gh issue create` takes `--parent` and `--blocked-by`. `gh issue edit` takes `--add-sub-issue`, `--parent`, `--add-blocked-by` and their removals. Its JSON fields `subIssues`, `parent` and `blockedBy` come back as `{nodes, totalCount}`.
+            - One GraphQL query returns the open `adp:change` issues with each sub-issue's state, `stateReason`, body, labels, `parent` and `blockedBy`, which is enough to batch `list`.
+            - Closed sub-issues stay listed under their parent, and `blockedBy` keeps a closed blocker with state `CLOSED`.
+            - `subIssuesSummary.completed` read 0 right after a sub-issue was closed. ADP doesn't read the summary, and shouldn't.
+        - **`gh` silently re-parents a sub-issue.** The API allows one parent. GraphQL `addSubIssue` fails with "Sub issue may only have one parent", and REST returns 422, unless `replaceParent` is set. But `gh issue edit <parent> --add-sub-issue <n>` moved an issue that already had a parent to the new one without a warning. For the write-side change: `tickets` must use `addSubIssue` with `replaceParent: false`, or check `parent` first, so it can never take a slice ticket from another change.
     - **Scale.** `list` reads every open labeled issue, every change folder, their sub-issues and PR timelines. Design for GraphQL batching and rate limits.
     - **Grammar moved out of `adp.md`:**
         - CommonMark with no extensions, top-level blocks only;
@@ -86,13 +95,15 @@
         - merged PRs for a ticket come from the cross-reference events on that issue's timeline, batched in GraphQL;
         - each candidate's current field is then checked.
 
-      **The walking skeleton's first test** checks that GitHub records a timeline cross-reference when the field is added or corrected by *editing* a PR's description. If it doesn't, §3.5 needs another way to find merged PRs.
+      GitHub records a timeline cross-reference when the field is added or corrected by *editing* a PR's description (tested 2026-11-08, above), so this works as written.
     - **`adp check`** reuses the CLI's parsers. It needs a GitHub Actions workflow, which §8 installs.
+    - **Prerequisites, not feature detection.** The spec states what ADP needs: GitHub.com on any plan, or GHES at or above the version that has sub-issues and dependencies, plus a minimum `gh` version. Everything the CLI reads is available on every plan, private repos included. The CLI never probes the plan or the repo's visibility: reading rulesets itself needs admin rights or a paid plan, and a list of plan features would go stale. Under the existing error rule, it reports a GraphQL "field doesn't exist" or "feature not available" error as an unmet requirement, naming the feature (e.g. "this GitHub host doesn't support sub-issues").
+    - **Enforcing `adp check`** as a required check needs a public repo or a plan with rulesets (GitHub Pro, Team or Enterprise for private repos). §8 or the usage guide says so. Without one, the check is advisory. That makes ADP less strict but never makes a skill act wrongly: a merged PR with an invalid field names nothing, so its work looks unfinished until someone corrects the PR's description. Editing a merged PR's description wasn't tested.
     - **Finding change folders** at any depth: use a local `git ls-tree -r` on the default branch, not GitHub's recursive tree API, which truncates on large repos.
     - **Open PRs naming no ticket.** A finding about an open PR that names no ticket, or names an issue outside ADP, belongs to no change. It appears only in `list` and blocks nothing.
     - **Off-branch PRs.** An open PR that targets another branch but names an ADP ticket belongs to that ticket's change or quickfix. Otherwise a stacked PR's slice could look closeable while its work is still open.
     - **Change-folder lookalikes.** A committed copy of a change folder, such as a test fixture, is now a finding (a change folder whose issue lacks `adp:change`), not a silent kind change. Still, never commit CLI test fixtures as real directories: use txtar archives, or generate them at test time. Put this in `design.md`'s test seams.
-    - **`adp check` must re-run when a PR's description is edited** (the `pull_request` `edited` event), or an invalid field can be edited in after it passes.
+    - **`adp check` must re-run when a PR's description is edited** (the `pull_request` `edited` event), or an invalid field can be edited in after it passes. Its workflow lists `types: [opened, edited, synchronize, reopened]`, which was tested 2026-11-08 (above).
     - **Release and backport branches.** An open PR to a release branch that names its ticket is a finding while open, so backports say `none`. Measure in real use.
     - **Which source wins once skills exist** (labels-update.md §7). The rules will also live in `references/`, the SKILL.md files and the CLI spec. Decide before writing the skills; the proposal is that the CLI spec wins for mechanics, `references/` for procedure, and `adp.md` holds the rationale.
 - **Notes for writing the skills:**
@@ -179,7 +190,7 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
     - list their slice tickets with their normal statuses;
     - list open quickfix tickets and the issues that open PRs name.
 
-   Its first test is the timeline cross-reference check (CLI-spec notes, above).
+   The GitHub behavior it relies on was tested on 2026-11-08 (CLI-spec notes, above).
 
 ## Review method
 

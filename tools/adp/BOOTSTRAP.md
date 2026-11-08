@@ -288,9 +288,12 @@ One installable command-line tool, `adp`, that every ADP skill and any developer
 - a design's slices, with any format problems;
 - a ticket's or change's status;
 - an overview of all open work, with everything that needs attention;
+- every ADR, with its scope, status and `superseded_by`;
 - `adp check`, the CI check of a PR's `ADP-Ticket:` field and any `design.md` it changes.
 
 It is the single place ADP status is worked out (§5 Status, §5 Needs attention).
+
+It comes with a GitHub contract test suite, run on a schedule, that alerts when a GitHub or `gh` behavior the tool relies on changes.
 
 This change covers read-only queries only. Creating, labeling and closing issues, and the confirmations `closeout` and `abandon` ask for, are later changes built on it.
 
@@ -300,12 +303,14 @@ This change covers read-only queries only. Creating, labeling and closing issues
 - Developers, who can run it directly to see where work stands.
 - CI, which runs `adp check` on every PR.
 - GitHub Issues and PRs, and the repository's default branch, which it reads but never writes.
+- A dedicated scratch repository, the only place the contract tests write to.
 
 ## Constraints
 
 - Uses the developer's existing `gh` login and host; no separate credentials.
 - Does not depend on the name or location of the repository it's developed in. ADP will move from this experimental repo to the team monorepo or a tools repo.
-- Read-only: never writes to GitHub or git.
+- Read-only: never writes to GitHub, and never changes the working tree, index or local branches.
+- Works on GitHub.com on any plan, private repositories included, and on GitHub Enterprise Server versions that have sub-issues and dependencies. A missing feature is reported as an unmet requirement; the tool doesn't probe for features.
 - Released and versioned together with the ADP skill bundle.
 - Runs on Linux and macOS. Windows is not required.
 

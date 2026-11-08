@@ -123,7 +123,7 @@
         5. Open the PR naming the change ticket.
 
       `spec` isn't overloaded: its judgment work is the interview and the spec, like other SDD tools' specify step; the ticket part is mechanical and has to come first, since the change folder's name needs the ticket number. If adoption rules crowd out the interview in practice, move more of them into the CLI rather than adding a skill.
-- **The change-ticket draft** at the end of this file fits the current model. It hasn't been filed yet.
+- **The change ticket is filed** as smoyerx/adp#1, "adp CLI: read-only status queries", labeled `adp:change` (2026-11-08). The labels `adp:change` and `adp:quickfix` were created with it. The ticket is the source for Problem, Proposed outcome and Constraints from now on.
 
 ## Decisions not yet recorded in git
 
@@ -189,8 +189,8 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
     - Report the findings, ranked, with a recommendation for each. Don't edit until the user has reviewed them. For anything that meets the bar, fix it with an impact list per finding.
     - This is the last `adp.md` pass. Anything below the bar goes to the CLI spec or the "measure in real use" notes, not into `adp.md`.
 3. **Then write the spec; no further `adp.md` passes after step 2.** Suggested order:
-    1. File the change ticket from the draft below, labeled `adp:change`.
-    2. Rewrite `spec.md` from the current `adp.md`, in `tools/adp/docs/changes/<N>-adp-cli-read-only-status-queries/`. The spec must define the exact grammar that was moved out of `adp.md`, and cover the CLI-spec notes above.
+    1. **Done:** the change ticket is smoyerx/adp#1, labeled `adp:change`.
+    2. Rewrite `spec.md` from the current `adp.md`, in `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/`. The spec must define the exact grammar that was moved out of `adp.md`, and cover the CLI-spec notes above.
     3. Make a **scenario table** part of the spec: a starting state, then the skill run or query, then the expected status, finding or action. It's the regression suite for later changes to `adp.md`, and the CLI's test fixtures.
     4. Create `tools/adp/docs/glossary.md` in the same commit. Terms that need one definition each: scope, change, change ticket, slice ticket, quickfix ticket, outside ADP, ADP label, normal state, needs attention, finding, finished (slice), dropped, Specifying, ADR tests, `<docs>`, and metadata line.
 4. **Then `design.md`:** the ADRs above, test seams, and slices. A candidate walking skeleton: `adp list` with no arguments against a throwaway GitHub repo. It would:
@@ -267,53 +267,3 @@ Known and intended, so don't report them:
 - A slice ticket detached from its change ticket to wait for its slice is reported by any skill given it until it's re-linked.
 - An open PR to a release or backport branch that names its ticket is a finding while open, so backports say `none`. This is to be measured in real use.
 
----
-
-## Change ticket draft
-
-Title: adp CLI: read-only status queries
-
-Label: `adp:change`
-
-## Problem
-
-ADP's tracker skills (`list`, `closeout`, `abandon`, `tickets`, `implement`, `spec`, `adr`) all need the same mechanical facts: what kind of ADP issue a number is, which PRs name a ticket, what slices a `design.md` defines, what normal state a ticket or change is in, and what needs attention. The spec (tools/adp/docs/adp.md, §7 Packaging) puts that logic in the `adp` CLI, as tested code, so no agent re-derives it from prose on each run. None of that code exists yet, so none of the tracker skills can be built.
-
-## Proposed outcome
-
-One installable command-line tool, `adp`, that every ADP skill and any developer can call to answer ADP's read-only questions:
-
-- an issue's kind;
-- a ticket's PRs;
-- a design's slices, with any format problems;
-- a ticket's or change's status;
-- an overview of all open work, with everything that needs attention;
-- every ADR, with its scope, status and `superseded_by`;
-- `adp check`, the CI check of a PR's `ADP-Ticket:` field and any `design.md` it changes.
-
-It is the single place ADP status is worked out (§5 Status, §5 Needs attention).
-
-It comes with a GitHub contract test suite, run on a schedule, that alerts when a GitHub or `gh` behavior the tool relies on changes.
-
-This change covers read-only queries only. Creating, labeling and closing issues, and the confirmations `closeout` and `abandon` ask for, are later changes built on it.
-
-## Affected users and systems
-
-- ADP skills, which call the tool and read its machine-readable output.
-- Developers, who can run it directly to see where work stands.
-- CI, which runs `adp check` on every PR.
-- GitHub Issues and PRs, and the repository's default branch, which it reads but never writes.
-- A dedicated scratch repository, the only place the contract tests write to.
-
-## Constraints
-
-- Uses the developer's existing `gh` login and host; no separate credentials.
-- Does not depend on the name or location of the repository it's developed in. ADP will move from this experimental repo to the team monorepo or a tools repo.
-- Read-only: never writes to GitHub, and never changes the working tree, index or local branches.
-- Works on GitHub.com on any plan, private repositories included, and on GitHub Enterprise Server versions that have sub-issues and dependencies. A missing feature is reported as an unmet requirement; the tool doesn't probe for features.
-- Released and versioned together with the ADP skill bundle.
-- Runs on Linux and macOS. Windows is not required.
-
-## Open questions
-
-None.

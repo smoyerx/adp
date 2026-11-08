@@ -102,6 +102,7 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
     - **Location-independence** (ticket #1's constraints). Everything lives under `tools/adp/`, so moving ADP is one subtree move. Two things don't fit that by default:
         - the Go module path, which mustn't name this repository while nothing installs the CLI remotely;
         - the `adp-check` workflow, which GitHub runs only from `.github/workflows/` at the repository root. Decide where its source lives, and what the move does to it.
+    - **The `adp-check` workflow builds `adp` from the default branch, never from the PR** (2026-11-08). Built from the PR's own code, a PR could change the checker that checks it. Building from the default branch also avoids the PR's merge ref, which is gone once the PR has merged, when an `edited` event re-runs the check (spec §2.8). The PR's `design.md` is still read at the PR's head commit, through the API.
     - **How each acceptance criterion in spec §4 is met,** including the read-only tests E6 and E7 against live GitHub, and running the contract suite by hand against `smoyerx/adp-scratch`.
     - **The slices.** A candidate walking skeleton is `adp list` with no arguments against a throwaway GitHub repo. It would:
         - find change tickets by label and check them against the change folders on the default branch;

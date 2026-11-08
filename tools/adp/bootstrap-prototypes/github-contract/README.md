@@ -2,8 +2,11 @@
 
 *Temporary.* These are throwaway bash scripts that tested, on 2026-11-08, the GitHub and `gh` behavior ADP depends on. They are inputs to the real GitHub contract test suite, not part of it.
 
-- **The behaviors and results** are recorded in `tools/adp/BOOTSTRAP.md`, in the CLI-spec notes under "GitHub assumptions, tested 2026-11-08".
-- **The plan for the suite** is the "GitHub contract tests" note in the same section.
+- **The behaviors the suite must cover, and the plan for it,** are in the CLI's spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md` §2.11.
+- **Results not in the spec,** from the 2026-11-08 runs in `smoyerx/adp-scratch` with `gh` 2.103.3:
+    - `statusCheckRollup` lists every run for a SHA, not de-duplicated and not in time order. The CLI never reads check results, so this matters only to GitHub's merge gate.
+    - `gh pr merge` on a PR blocked by the ruleset is refused by "the base branch policy". `gh` still offers `--admin`, so the repo admin can probably override the ruleset; that wasn't tested.
+    - `subIssuesSummary.completed` read 0 right after a sub-issue was closed. ADP doesn't read the summary, and shouldn't.
 - **The real suite** is defined by the CLI design's test seams and written in the same form as the CLI's other tests.
 
 Use these scripts for their procedures: the step sequences, the GraphQL queries, the `addSubIssue` call with `replaceParent`, the ruleset JSON, and the waiting for Actions runs. Delete this directory once the real suite covers every case in it.

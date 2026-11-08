@@ -4,7 +4,7 @@
 
 ## State
 
-- `tools/adp/docs/adp.md` was last changed by `d0037d5` **Move issue kinds to labels and simplify ADP** (2026-10-02). It applies `tools/adp/docs/changes/labels-update.md` (committed in `6eb3e39`), which records the reasons for each item. Read the commit message and that spec first. A full review then fixed what it found in `af25d9a` **Fix lost-label and abandon gaps from review** (2026-10-03; see Next steps 1). In short, the labels update:
+- `tools/adp/docs/adp.md`'s last large change was `d0037d5` **Move issue kinds to labels and simplify ADP** (2026-10-02). It applies `tools/adp/docs/changes/labels-update.md` (committed in `6eb3e39`), which records the reasons for each item. Read the commit message and that spec first. A full review then fixed what it found in `af25d9a` **Fix lost-label and abandon gaps from review** (2026-10-03; see Next steps 1). In short, the labels update:
     - **Labels.** Issue kinds come from the `adp:change` and `adp:quickfix` labels, and slice tickets carry none (§5 Issue kinds).
         - The change folder is now a consistency check, not what decides a kind.
         - The two accepted gaps and the paragraph on how kinds change are gone.
@@ -22,6 +22,13 @@
     - **`spec`** adopts an issue outside ADP, or its own change ticket while it's Specifying. Any other ADP ticket gets one finding. The ticket it replaces appears only as a `Replaces #N` line.
     - **`list --adrs`** no longer gives acceptance order.
     - **`adp check`** is a read-only CLI command, run on every PR as a required status check (§7 Packaging, §8).
+- **Later `adp.md` commits**, all small:
+    - `af25d9a` and `97a60f3`: the review fixes (Next steps 1 and 2);
+    - `a1a9f86`: §3 states which skill starts each path (`spec` or `quickfix`);
+    - `c6cd36d`: §9 records the stacked-PR scratch-repo test (still deferred; adding stacked PRs later would change two rules and needs no migration).
+
+  `adp.md` is now final for the bootstrap. A spec PR may amend it only to close the spec's own open questions (Decisions not yet recorded in git).
+- **Bootstrap progress** (2026-11-08): the GitHub behavior the CLI relies on is tested (CLI-spec notes, below), and the change ticket is filed as smoyerx/adp#1. Next is the spec (Next steps 3).
 - **Three changes the spec didn't ask for.** Each fixes a contradiction the spec would otherwise have created; check them in the review:
     - `spec` takes its own Specifying change ticket, so §5 Status's "re-run `spec`" after a spec PR closes unmerged works. It warns on an open PR naming the ticket, as `design` does.
     - `design` and `tickets` each have a Specifying row, and `tickets` is normal only past Designing.

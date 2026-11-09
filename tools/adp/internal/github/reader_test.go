@@ -119,26 +119,32 @@ func TestIssuesOtherErrorFails(t *testing.T) {
 	}
 }
 
-func TestIssuesBatchesOf50(t *testing.T) {
+func TestIssuesBatchesOf20(t *testing.T) {
+	const total = 45
 	var responses []fakeResponse
-	for _, first := range []int{1, 51} {
+	for _, first := range []int{1, 21, 41} {
 		var parts []string
-		for n := first; n < first+50 && n <= 60; n++ {
+		for n := first; n < first+20 && n <= total; n++ {
 			parts = append(parts, `"i`+itoa(n)+`":{"__typename":"Issue",`+node("I", n, "", labels())+`,"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]}}`)
 		}
 		responses = append(responses, fakeResponse{match: "i" + itoa(first) + ": ", data: `{"repository":{` + strings.Join(parts, ",") + `}}`})
 	}
 	c := &fakeClient{t: t, responses: responses}
 	var numbers []int
-	for n := 1; n <= 60; n++ {
+	for n := 1; n <= total; n++ {
 		numbers = append(numbers, n)
 	}
 	got, err := NewReader(c, "o", "r").Issues(context.Background(), numbers)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 60 || len(c.queries) != 2 {
-		t.Errorf("read %d issues in %d queries, want 60 in 2", len(got), len(c.queries))
+	if len(got) != total || len(c.queries) != 3 {
+		t.Errorf("read %d issues in %d queries, want %d in 3", len(got), len(c.queries), total)
+	}
+	for _, q := range c.queries {
+		if n := strings.Count(q, "issueOrPullRequest("); n > 20 {
+			t.Errorf("a query reads %d issues, want at most 20", n)
+		}
 	}
 }
 

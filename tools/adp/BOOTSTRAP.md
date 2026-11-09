@@ -4,12 +4,12 @@
 
 ## State
 
-- **Progress** (2026-11-08):
+- **Progress** (2026-11-09):
     - The change ticket is smoyerx/adp#1, "adp CLI: read-only status queries", labeled `adp:change`. The labels `adp:change` and `adp:quickfix` were created with it.
     - Its spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, and the `tools/adp` glossary, `tools/adp/docs/glossary.md`, merged in PR #2 (`20a0607`). adp.md wasn't amended.
-    - Its design, `design.md` in the same folder, nine ADRs in `tools/adp/docs/adr/`, and three glossary terms are in the design PR, #6 (2026-11-09). adp.md and `spec.md` weren't amended.
-    - By ADP's own rules, change #1 is Designing until that PR merges, then Needs tickets (Next steps).
-- **`adp.md` is final for the bootstrap.** Its last large change was `d0037d5` **Move issue kinds to labels and simplify ADP**, which applied the labels spec, `tools/adp/docs/changes/labels-update.md`, removed in the design PR (#6) and kept in git at `6eb3e39`. The reasons behind the current model are now in the ADRs in `tools/adp/docs/adr/`. The review fixes are `af25d9a` and `97a60f3`. A spec PR may amend adp.md only to close the spec's own open questions (Decisions not yet recorded in git).
+    - Its design, `design.md` in the same folder, nine ADRs in `tools/adp/docs/adr/`, and three glossary terms merged in PR #6 (`d4f5116`). adp.md and `spec.md` weren't amended.
+    - By ADP's own rules, change #1 is now Needs tickets: its design defines S1–S9, and #1 has no sub-issues yet (Next steps).
+- **`adp.md` is final for the bootstrap.** Its last large change was `d0037d5` **Move issue kinds to labels and simplify ADP**, which applied the labels spec, `tools/adp/docs/changes/labels-update.md`, removed in PR #6 and kept in git at `6eb3e39`. The reasons behind the current model are now in the ADRs in `tools/adp/docs/adr/`. The review fixes are `af25d9a` and `97a60f3`. A spec PR may amend adp.md only to close the spec's own open questions (Decisions not yet recorded in git).
 - **Structure.** Each rule lives in one place, and other sections point to it: §5 holds the ticket, PR, status, closing and abandoning rules; §4 the formats, naming and scope; §7 each skill's inputs and normal case. §6's diagrams are illustrations: where they differ, §5 and §7 govern. The CLI's spec holds the exact grammar, the finding catalogue and how PRs are found.
 - **History, briefly.** Three gap analyses of the original model each found about 15 gaps, so `838a16f` rebuilt it around an exact normal case, with everything else going to a human with a hint (Principle 2). Gap passes over the rebuild didn't bring the count down, so `9875597` simplified the model instead, and `ed33277` put each rule in one place. The labels update then gave each kind a second signal and removed machinery that cost more than it was worth. The review method used for adp.md's last two passes is in this file's history at `bd0e235`.
 - **Working practices** (auto-memory `adp-impact-list-before-edits` and `adp-review-stopping-rule`):
@@ -69,7 +69,11 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
 
 ## Next steps
 
-1. **Done:** two review passes over `adp.md` (`af25d9a`, `97a60f3`), the GitHub behavior tests (2026-11-08), the change ticket (#1), the spec and glossary (PR #2, merged 2026-11-08), and the design, ADRs and glossary terms (PR #6, opened 2026-11-09).
-2. **Merge the design PR, #6.** Review notes for it: the ADRs record the model's main decisions, named for #1 since they were recorded during the bootstrap change; two candidates were dropped (`adp check` as the one early mechanism, which is easy to reverse and explained in adp.md §7 Packaging; and scopes at any depth, which adp.md §4 states and which isn't surprising), and two were merged (kinds from labels, and reading only two labels and two `ADP-` lines).
-3. **Then the slice tickets, filed by hand** once the design merges, as `tickets` would (adp.md §5 Tickets): one unlabeled sub-issue of #1 per slice, with the `ADP-Slice:` body, created with `gh issue create --parent 1`, plus `--blocked-by` for each `Blocked by:` slice's ticket. Never attach an existing issue with `gh issue edit --add-sub-issue`, which silently re-parents (Notes for the write-side change, above).
-4. **Then implement S1**, the walking skeleton, following `implement` by hand.
+1. **Done:** two review passes over `adp.md` (`af25d9a`, `97a60f3`), the GitHub behavior tests (2026-11-08), the change ticket (#1), the spec and glossary (PR #2, merged 2026-11-08), and the design, ADRs and glossary terms (PR #6, merged 2026-11-09). Notes on #6: the ADRs record the model's main decisions, named for #1 since they were recorded during the bootstrap change; two candidates were dropped (`adp check` as the one early mechanism, which is easy to reverse and explained in adp.md §7 Packaging; and scopes at any depth, which adp.md §4 states and which isn't surprising), and two were merged (kinds from labels, and reading only two labels and two `ADP-` lines).
+2. **File the slice tickets by hand,** as `tickets` would (adp.md §5 Tickets, Keeping the tracker in sync; §7 `tickets`):
+    1. **Check the input:** #1 is open and Needs tickets, and has no sub-issues (`gh issue view 1 --json subIssues`). If any exist, adopt the one with each `ADP-Slice:` id instead of creating it.
+    2. **Draft all nine** from the merged `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/design.md`: one unlabeled issue per slice, titled with the slice's title, with the body in adp.md §5 Tickets (`ADP-Slice: S<n>`, a blank line, then links to the spec and to the design's slice anchor on `main`).
+    3. **One confirmation** of the whole set, shown to the human before anything is created.
+    4. **Create them in slice order** (S1 to S9), so each blocker's ticket exists first: `gh issue create --parent 1`, plus `--blocked-by <ticket>` for each `Blocked by:` slice. Never attach an existing issue with `gh issue edit --add-sub-issue`, which silently re-parents (Notes for the write-side change, above).
+    5. **Check the result:** #1's sub-issues list S1–S9 with the right bodies and parent. #1 is then In progress, with S1 Ready to start.
+3. **Then implement S1**, the walking skeleton, following `implement` by hand.

@@ -1,0 +1,66 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+
+	"github.com/cli/go-gh/v2/pkg/api"
+	"github.com/cli/go-gh/v2/pkg/auth"
+	"github.com/cli/go-gh/v2/pkg/repository"
+
+	"adp/internal/github"
+	"adp/internal/gitsnap"
+	"adp/internal/model"
+)
+
+// source is the real Source: GitHub through go-gh, and git in dir. It
+// resolves the repository and login on first use, so --version and --help
+// need neither.
+type source struct {
+	dir    string
+	reader *github.Reader
+}
+
+// NewSource returns the real Source for a process whose working directory
+// is dir.
+func NewSource(dir string) model.Source { return &source{dir: dir} }
+
+func (s *source) RequireClone(ctx context.Context) error { return gitsnap.RequireClone(ctx, s.dir) }
+
+// Repo resolves the repository as gh does: GH_REPO, then the remote
+// `gh repo set-default` marked, then the clone's remotes. go-gh's
+// repository.Current does all three.
+func (s *source) Repo(ctx context.Context) (model.Repo, error) {
+	// With no login and no token, go-gh knows no GitHub host, so it can't
+	// match any remote. Say what's actually wrong.
+	if os.Getenv("GH_REPO") == "" && len(auth.KnownHosts()) == 0 {
+		return model.Repo{}, &model.NoLoginError{}
+	}
+	r, err := repository.Current()
+	if err != nil {
+		return model.Repo{}, fmt.Errorf("can't tell which GitHub repository this is: %w", err)
+	}
+	token, _ := auth.TokenForHost(r.Host)
+	if token == "" {
+		return model.Repo{}, &model.NoLoginError{Host: r.Host}
+	}
+	client, err := api.NewGraphQLClient(api.ClientOptions{Host: r.Host, AuthToken: token})
+	if err != nil {
+		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
+	}
+	s.reader = github.NewReader(client, r.Owner, r.Name)
+	branch, oid, err := s.reader.Repo(ctx)
+	if err != nil {
+		return model.Repo{}, err
+	}
+	return model.Repo{Host: r.Host, Owner: r.Owner, Name: r.Name, DefaultBranch: branch, HeadOID: oid}, nil
+}
+
+func (s *source) Issues(ctx context.Context, _ model.Repo, numbers []int) (map[int]*model.Issue, error) {
+	return s.reader.Issues(ctx, numbers)
+}
+
+func (s *source) Tree(ctx context.Context, repo model.Repo) ([]string, error) {
+	return gitsnap.Paths(ctx, s.dir, repo)
+}

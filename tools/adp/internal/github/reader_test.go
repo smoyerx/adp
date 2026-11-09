@@ -1,0 +1,158 @@
+package github
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/cli/go-gh/v2/pkg/api"
+
+	"adp/internal/model"
+)
+
+// fakeClient answers each query with the first response whose key the query
+// contains, decoding its data as go-gh does before returning any error.
+type fakeClient struct {
+	t         *testing.T
+	responses []fakeResponse
+	queries   []string
+}
+
+type fakeResponse struct {
+	match string // a substring of the query, or of its variables' JSON
+	data  string
+	err   error
+}
+
+func (c *fakeClient) DoWithContext(_ context.Context, query string, vars map[string]any, resp any) error {
+	v, _ := json.Marshal(vars)
+	c.queries = append(c.queries, query)
+	if strings.Contains(query, "mutation") {
+		c.t.Fatalf("the reader sent a mutation: %s", query)
+	}
+	for i, r := range c.responses {
+		if strings.Contains(query, r.match) || strings.Contains(string(v), r.match) {
+			c.responses = append(c.responses[:i], c.responses[i+1:]...)
+			if err := json.Unmarshal([]byte(r.data), resp); err != nil {
+				c.t.Fatalf("bad fixture %q: %v", r.match, err)
+			}
+			return r.err
+		}
+	}
+	c.t.Fatalf("unexpected query %s with %s", query, v)
+	return nil
+}
+
+func labels(names ...string) string {
+	var nodes []string
+	for _, n := range names {
+		nodes = append(nodes, `{"name":"`+n+`"}`)
+	}
+	return `{"pageInfo":{"hasNextPage":false},"nodes":[` + strings.Join(nodes, ",") + `]}`
+}
+
+func node(id string, n int, body, labelConn string) string {
+	b, _ := json.Marshal(body)
+	return `"id":"` + id + `","number":` + itoa(n) + `,"state":"OPEN","stateReason":null,"body":` + string(b) + `,"labels":` + labelConn
+}
+
+func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
+
+func TestIssuesWithPaging(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: "i8: issueOrPullRequest", data: `{"repository":{"i8":{"__typename":"Issue",` +
+			node("I8", 8, "ADP-Slice: S1", labels()) +
+			`,"parent":{` + node("I1", 1, "", labels("adp:change")) +
+			`,"subIssues":{"pageInfo":{"hasNextPage":true,"endCursor":"c1"},"nodes":[{` + node("I8", 8, "ADP-Slice: S1", labels()) + `}]}}` +
+			`,"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}`},
+		{match: `"after":"c1"`, data: `{"node":{"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[{` +
+			node("I9", 9, "ADP-Slice: S2", `{"pageInfo":{"hasNextPage":true,"endCursor":"l1"},"nodes":[{"name":"a"}]}`) + `}]}}}`},
+		{match: `"after":"l1"`, data: `{"node":{"labels":` + labels("b") + `}}`},
+	}}
+	got, err := NewReader(c, "o", "r").Issues(context.Background(), []int{8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]*model.Issue{
+		1: {Number: 1, State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{8, 9}},
+		8: {Number: 8, State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
+		9: {Number: 9, State: "OPEN", Body: "ADP-Slice: S2", Parent: 1, Labels: []string{"a", "b"}},
+	}
+	if !reflect.DeepEqual(got, want) {
+		for n, i := range got {
+			t.Logf("#%d %+v", n, *i)
+		}
+		t.Errorf("Issues didn't build the expected facts")
+	}
+}
+
+func TestIssuesNotAnIssue(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "i99"}}}}
+	for _, tt := range []struct {
+		name string
+		resp fakeResponse
+		want model.NotIssueError
+	}{
+		{"missing", fakeResponse{match: "i99", data: `{"repository":{"i99":null}}`, err: notFound}, model.NotIssueError{Number: 99}},
+		{"pull request", fakeResponse{match: "i5", data: `{"repository":{"i5":{"__typename":"PullRequest"}}}`}, model.NotIssueError{Number: 5, IsPR: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &fakeClient{t: t, responses: []fakeResponse{tt.resp}}
+			_, err := NewReader(c, "o", "r").Issues(context.Background(), []int{tt.want.Number})
+			var ni *model.NotIssueError
+			if !errors.As(err, &ni) || *ni != tt.want {
+				t.Errorf("err = %v, want %+v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestIssuesOtherErrorFails(t *testing.T) {
+	other := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "RATE_LIMITED", Message: "slow down"}}}
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "i8", data: `{"repository":{"i8":null}}`, err: other}}}
+	_, err := NewReader(c, "o", "r").Issues(context.Background(), []int{8})
+	if err == nil || !strings.Contains(err.Error(), "slow down") {
+		t.Errorf("err = %v, want the GraphQL error", err)
+	}
+}
+
+func TestIssuesBatchesOf50(t *testing.T) {
+	var responses []fakeResponse
+	for _, first := range []int{1, 51} {
+		var parts []string
+		for n := first; n < first+50 && n <= 60; n++ {
+			parts = append(parts, `"i`+itoa(n)+`":{"__typename":"Issue",`+node("I", n, "", labels())+`,"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]}}`)
+		}
+		responses = append(responses, fakeResponse{match: "i" + itoa(first) + ": ", data: `{"repository":{` + strings.Join(parts, ",") + `}}`})
+	}
+	c := &fakeClient{t: t, responses: responses}
+	var numbers []int
+	for n := 1; n <= 60; n++ {
+		numbers = append(numbers, n)
+	}
+	got, err := NewReader(c, "o", "r").Issues(context.Background(), numbers)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 60 || len(c.queries) != 2 {
+		t.Errorf("read %d issues in %d queries, want 60 in 2", len(got), len(c.queries))
+	}
+}
+
+func TestRepo(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "defaultBranchRef",
+		data: `{"repository":{"defaultBranchRef":{"name":"main","target":{"oid":"abc"}}}}`}}}
+	name, oid, err := NewReader(c, "o", "r").Repo(context.Background())
+	if err != nil || name != "main" || oid != "abc" {
+		t.Errorf("Repo = %q, %q, %v", name, oid, err)
+	}
+
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository"}}}}
+	c = &fakeClient{t: t, responses: []fakeResponse{{match: "defaultBranchRef", data: `{"repository":null}`, err: notFound}}}
+	if _, _, err := NewReader(c, "o", "r").Repo(context.Background()); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("err = %v, want not found", err)
+	}
+}

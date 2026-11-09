@@ -33,8 +33,12 @@ func NewReader(client Client, owner, name string) *Reader {
 
 const pageSize = 100
 
-// issuesPerQuery is how many issues one query reads by number.
-const issuesPerQuery = 50
+// IssuesPerQuery is how many issues one query reads by number. GitHub
+// refuses a query that could return more than 500,000 nodes, and each
+// number, with its own and its parent's sub-issues and their labels, could
+// return about 20,400 (design.md, The GitHub reader, Paging). The contract
+// suite sends a batch of this size.
+const IssuesPerQuery = 20
 
 func (r *Reader) vars() map[string]any {
 	return map[string]any{"owner": r.owner, "name": r.name}
@@ -126,8 +130,8 @@ type numberedNode struct {
 // *model.NotIssueError.
 func (r *Reader) Issues(ctx context.Context, numbers []int) (map[int]*model.Issue, error) {
 	b := newBuilder()
-	for start := 0; start < len(numbers); start += issuesPerQuery {
-		end := min(start+issuesPerQuery, len(numbers))
+	for start := 0; start < len(numbers); start += IssuesPerQuery {
+		end := min(start+IssuesPerQuery, len(numbers))
 		if err := r.issueBatch(ctx, numbers[start:end], b); err != nil {
 			return nil, err
 		}

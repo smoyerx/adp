@@ -174,7 +174,7 @@ Each slice adds its own `--json` output, its part of `references/adp-json.yaml`,
 ### S4: `adp list <N>` works out ticket and change statuses
 
 - **Delivers:** open PRs, merged PRs found through the timeline, and the `ADP-Ticket:` grammar give every normal status of tickets and changes (adp.md §5 Status), with the evidence, and a finding takes away the status of everything in its change. Contract tests for the timeline behaviors (spec §2.11, the first three).
-- **Acceptance:** rows S1–S16, S18, P1, P9, P10, P14, P15, P17, P18, M1–M3, M7, C2, C13, C16, L7 and L8 pass; the new contract tests pass.
+- **Acceptance:** rows S1–S16, S18, P1, P9, P10, P14, P15, P17, P18, M1–M3, M7, C2, C13, C16, L7 and L8 pass, and C6–C8 pass in full, as Specifying (S1 checked only that no folder is found); the new contract tests pass.
 - **Blocked by:** S2, S3
 
 ### S5: `adp list` reports every finding with its hint
@@ -198,7 +198,7 @@ Each slice adds its own `--json` output, its part of `references/adp-json.yaml`,
 ### S8: `adp check` and the `adp-check` workflow
 
 - **Delivers:** in a first PR, `adp check`. In a second PR, once the first has merged, the `adp-check` workflow on this repository, and contract tests for re-running on `edited` and for a ruleset gating on the latest run (spec §2.11, the fourth and fifth behaviors).
-- **Acceptance:** rows X1–X9 pass; the workflow passes a test PR with a valid field and fails one with an invalid field (spec §4, criterion 5); the new contract tests pass.
+- **Acceptance:** rows X1–X9 pass, and E10 passes in full, with `adp check --help` (S1 covered the other two forms); the workflow passes a test PR with a valid field and fails one with an invalid field (spec §4, criterion 5); the new contract tests pass.
 - **Blocked by:** S2, S4
 
 ### S9: Live acceptance against this repository

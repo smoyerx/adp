@@ -153,55 +153,55 @@ The scenario table (spec §3) runs offline through the real command entry point,
 
 Each slice adds its own `--json` output, its part of `references/adp-json.yaml`, and its scenario rows, each tested under its id. A GitHub behavior gets its contract test in the slice that first relies on it.
 
-### S1: Walking skeleton: an issue's kind
+### S1: Walking skeleton: `adp list <N>` shows an issue's kind
 
 - **Delivers:** in a clone, `adp list <N>` prints an issue's kind and, for a change ticket, its folder, read from live GitHub and the default branch's head commit. It lays the whole path: the module and `VERSION`, go-gh login and repository resolution, the snapshot's fetch and reads, change folders, labels and sub-issues, the `ADP-Slice:` grammar, `Source` and its fake, the scenario harness, `--json` with error documents, `--version`, `--help`, the reference document with its field and catalogue tests, and the `adp-test.yml` workflow.
 - **Acceptance:** rows K1–K4, K15, K16, C1, C6–C8, C14, M10, E1, E2, E5, E8–E10 and the git half of E7 pass; `adp list 1` in this repository prints a change ticket and its folder.
 - **Blocked by:** none
 
-### S2: GitHub contract suite harness
+### S2: Contract suite harness with sub-issue and label tests
 
 - **Delivers:** the `contract` suite, run by hand against the scratch repository: its setup check, its hygiene, the written setup steps, and the tests for the sub-issue and label behaviors S1 reads (spec §2.11, the last four behaviors).
 - **Acceptance:** the suite passes against smoyerx/adp-scratch, and stops with a clear message when the ruleset is missing.
 - **Blocked by:** S1
 
-### S3: Slice format
+### S3: `adp list <N>` reads the slices in `design.md`
 
 - **Delivers:** the slice-format parser (spec §2.6.2). `adp list <N>` on a change ticket lists one line per slice in `design.md`, including dropped slices and slices with no ticket, and a design that doesn't fit gives `design-invalid` with every problem and its line.
 - **Acceptance:** rows D1–D29 (through `adp list 10`), C3 and C15 pass.
 - **Blocked by:** S1
 
-### S4: Statuses
+### S4: `adp list <N>` works out ticket and change statuses
 
 - **Delivers:** open PRs, merged PRs found through the timeline, and the `ADP-Ticket:` grammar give every normal status of tickets and changes (adp.md §5 Status), with the evidence, and a finding takes away the status of everything in its change. Contract tests for the timeline behaviors (spec §2.11, the first three).
 - **Acceptance:** rows S1–S16, S18, P1, P9, P10, P14, P15, P17, P18, M1–M3, M7, C2, C13, C16, L7 and L8 pass; the new contract tests pass.
 - **Blocked by:** S2, S3
 
-### S5: The finding catalogue
+### S5: `adp list` reports every finding with its hint
 
 - **Delivers:** every finding in spec §2.5, with its hint, its subjects and the changes and quickfixes it belongs to.
 - **Acceptance:** rows K5–K14, K17, C4, C5, C9–C12, S17, S19–S23, P2–P7, P11–P13, P16, M4–M6, M8, M9 and M11 pass.
 - **Blocked by:** S4
 
-### S6: The overview
+### S6: `adp list` and `--changes` overview of open work
 
 - **Delivers:** `adp list` and `adp list --changes`, reading what spec §2.4 lists, in batched queries.
 - **Acceptance:** rows L1–L6, E3 and E4 pass.
 - **Blocked by:** S5
 
-### S7: ADRs
+### S7: `adp list --adrs` and a ticket's ADRs
 
 - **Delivers:** `adp list --adrs [<scope>]` (spec §2.7), and the ADRs named for a change or quickfix ticket in `adp list <N>`.
 - **Acceptance:** rows A1–A11 pass.
 - **Blocked by:** S1
 
-### S8: `adp check`
+### S8: `adp check` and the `adp-check` workflow
 
 - **Delivers:** in a first PR, `adp check`. In a second PR, once the first has merged, the `adp-check` workflow on this repository, and contract tests for re-running on `edited` and for a ruleset gating on the latest run (spec §2.11, the fourth and fifth behaviors).
 - **Acceptance:** rows X1–X9 pass; the workflow passes a test PR with a valid field and fails one with an invalid field (spec §4, criterion 5); the new contract tests pass.
 - **Blocked by:** S2, S4
 
-### S9: Live acceptance
+### S9: Live acceptance against this repository
 
 - **Delivers:** the `live` tests, E6 and E7 against this repository with a read-only token; a full contract-suite run; `adp list 1` in this repository; the review of the skill rows (spec §3.10) and of the reference document; and removal of `tools/adp/bootstrap-prototypes/`, once the contract suite covers every case in it.
 - **Acceptance:** spec §4's criteria 2, 4, 6 and 7 are met, and a reviewer confirms a skill could be written from `references/adp-json.yaml` alone (criterion 3).

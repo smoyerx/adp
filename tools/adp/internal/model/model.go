@@ -1,0 +1,93 @@
+// Package model holds the facts a command reads and the Source it reads
+// them from.
+package model
+
+import (
+	"context"
+	"fmt"
+)
+
+// Labels ADP reads (adp.md §5 Issue kinds).
+const (
+	LabelChange   = "adp:change"
+	LabelQuickfix = "adp:quickfix"
+)
+
+// Repo is the repository and its default branch's head commit.
+type Repo struct {
+	Host          string
+	Owner         string
+	Name          string
+	DefaultBranch string
+	HeadOID       string
+}
+
+// Issue is one issue as read from GitHub. Parent and SubIssues are issue
+// numbers; the issues they name are in the same Facts when they were read.
+type Issue struct {
+	Number      int
+	State       string // "OPEN" or "CLOSED"
+	StateReason string // GitHub's stateReason, e.g. "COMPLETED"; empty while open
+	Labels      []string
+	Body        string
+	Parent      int // 0 when it has none
+	SubIssues   []int
+}
+
+// HasLabel reports whether the issue has the label, matched by exact name.
+func (i *Issue) HasLabel(name string) bool {
+	for _, l := range i.Labels {
+		if l == name {
+			return true
+		}
+	}
+	return false
+}
+
+// Facts is everything a command decides from.
+type Facts struct {
+	Repo   Repo
+	Issues map[int]*Issue
+	Paths  []string // every file path in the default branch's head commit
+}
+
+// Source reads facts. The real one reads GitHub and the local clone; tests
+// use a fake.
+type Source interface {
+	// RequireClone fails unless the working directory is in a full clone.
+	RequireClone(ctx context.Context) error
+	// Repo resolves the repository and reads its default branch's head.
+	Repo(ctx context.Context) (Repo, error)
+	// Issues reads the given issues, each with its parent and its parent's
+	// sub-issues, and its own sub-issues. A number that isn't an issue is a
+	// *NotIssueError.
+	Issues(ctx context.Context, repo Repo, numbers []int) (map[int]*Issue, error)
+	// Tree lists every file path in repo.HeadOID.
+	Tree(ctx context.Context, repo Repo) ([]string, error)
+}
+
+// NoLoginError says there's no GitHub login or token to use.
+type NoLoginError struct {
+	Host string // empty when no host could be worked out
+}
+
+func (e *NoLoginError) Error() string {
+	host := e.Host
+	if host == "" {
+		host = "GitHub"
+	}
+	return fmt.Sprintf("not logged in to %s: run `gh auth login`", host)
+}
+
+// NotIssueError says a number isn't an issue in the repository.
+type NotIssueError struct {
+	Number int
+	IsPR   bool
+}
+
+func (e *NotIssueError) Error() string {
+	if e.IsPR {
+		return fmt.Sprintf("#%d is a pull request, not an issue", e.Number)
+	}
+	return fmt.Sprintf("#%d isn't an issue in this repository", e.Number)
+}

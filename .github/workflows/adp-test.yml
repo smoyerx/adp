@@ -1,0 +1,32 @@
+# ADP's own CI: the adp CLI's tests, offline, on Linux and macOS.
+name: adp-test
+
+on:
+  pull_request:
+    paths:
+      - "tools/adp/**"
+      - ".github/workflows/adp-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/adp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/adp/go.mod
+          cache-dependency-path: tools/adp/go.sum
+      - run: go vet ./...
+      - run: go test ./...

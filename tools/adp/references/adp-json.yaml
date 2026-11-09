@@ -1,0 +1,129 @@
+# The JSON reference document for the `adp` CLI.
+#
+# Every `adp` command given `--json` prints one JSON document on stdout. This
+# file documents each field of those documents, so a skill can be written
+# against the CLI's output without reading its source. It ships with the
+# skills at the same version as the CLI (spec §2.2), and the CLI's tests
+# check the CLI's real output against it.
+#
+# Layout:
+#   envelope:  the fields every document has.
+#   commands:  one entry per command form. `command` is the envelope's
+#              `command` value; `result` documents the `result` object.
+#   findings:  each finding code, the kinds of subject it concerns, and its
+#              hint. Section names in hints (Status, Metadata lines, §8)
+#              refer to adp.md.
+#
+# Each field gives:
+#   type:        string, integer, boolean, object or array.
+#   nullable:    "true" when the value may be null.
+#   always:      "true" when the field is present in every document of its
+#                form; "false" when the description says when it is.
+#   description: what it means.
+#   fields:      an object's fields; items: an array's elements.
+#
+# Every scalar is quoted, so YAML reads values such as "#11" or "none" as
+# text.
+
+envelope:
+  version:
+    type: "string"
+    always: "true"
+    description: "The CLI's version, a bare semantic version such as 0.1.0. A skill requires the exact version it was released with."
+  command:
+    type: "string"
+    always: "true"
+    description: "The command run, such as \"list\"."
+  result:
+    type: "object"
+    always: "false"
+    description: "The command's answer, present when it answered (exit status 0). Its fields depend on the command form; see commands."
+  error:
+    type: "object"
+    always: "false"
+    description: "Present instead of result when the command couldn't answer (exit status 1). Nothing else is reported: never a partial result."
+    fields:
+      message:
+        type: "string"
+        always: "true"
+        description: "What the command couldn't do, and why, for people. With no login, it says to run `gh auth login`."
+
+commands:
+  "list <N>":
+    command: "list"
+    description: "`adp list <N>`: one issue's kind, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
+    result:
+      number:
+        type: "integer"
+        always: "true"
+        description: "The issue's number."
+      kind:
+        type: "string"
+        always: "true"
+        description: "The issue's kind (adp.md §5 Issue kinds): \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
+      folder:
+        type: "string"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"change\": the change folder's path on the default branch, with a trailing slash, such as \"docs/changes/10-pay/\"; null when no single change folder has the issue's number."
+      change:
+        type: "integer"
+        always: "false"
+        description: "Present when kind is \"slice\": the change ticket's number."
+      slice_id:
+        type: "string"
+        always: "false"
+        description: "Present when kind is \"slice\": the slice id from the ticket's ADP-Slice: line, normalized to \"S<n>\"."
+
+findings:
+  - code: "both-labels"
+    subjects: ["issue"]
+    hint: "Remove the label that's wrong."
+  - code: "not-a-slice-ticket"
+    subjects: ["issue"]
+    hint: "Remove the sub-issue's wrong label, add or correct its `ADP-Slice:` line by hand, or remove its sub-issue link."
+  - code: "duplicate-slice-id"
+    subjects: ["issue", "slice"]
+    hint: "Remove the extra ticket's sub-issue link and its `ADP-Slice:` line, and close it."
+  - code: "stray-slice-line"
+    subjects: ["issue"]
+    hint: "If its change ticket lost `adp:change`, re-add it (§8). If it was detached to wait for its slice, re-link it once a merged design defines the slice. Otherwise remove the line."
+  - code: "open-slice-under-closed-change"
+    subjects: ["issue"]
+    hint: "If the change ticket was closed by mistake, reopen it (Status). Otherwise run `abandon` on the slice ticket."
+  - code: "open-dropped-slice"
+    subjects: ["issue", "slice"]
+    hint: "Run `abandon` on the ticket."
+  - code: "unknown-slice"
+    subjects: ["issue", "slice"]
+    hint: "Fix the ticket's `ADP-Slice:` line, or remove its sub-issue link (it can be re-linked once a merged design defines its slice, before running `tickets`, and until then a skill given it reports it); if its work won't be done and the ticket is open, run `abandon` on it."
+  - code: "folder-without-spec"
+    subjects: ["folder"]
+    hint: "Add the missing `spec.md` by a normal PR."
+  - code: "folder-number-reused"
+    subjects: ["folder"]
+    hint: "Rename the folder that doesn't belong to the ticket, or give its number a leading zero (§8)."
+  - code: "folder-number-not-issue"
+    subjects: ["folder"]
+    hint: "Rename the folder, or give its number a leading zero (§8)."
+  - code: "folder-issue-not-change"
+    subjects: ["folder", "issue"]
+    hint: "Add `adp:change` if the folder belongs to that ticket. Otherwise, rename the folder that doesn't belong, or give its number a leading zero (§8)."
+  - code: "design-invalid"
+    subjects: ["folder"]
+    hint: "Fix `design.md` by a design amendment PR naming the change ticket; `adp check` on that PR shows whether the fix parses."
+  - code: "pr-field-invalid"
+    subjects: ["pr"]
+    hint: "Correct the line to the key's form (Metadata lines), and keep exactly one `ADP-Ticket:` line; set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
+  - code: "pr-names-non-issue"
+    subjects: ["pr"]
+    hint: "Set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
+  - code: "pr-off-branch"
+    subjects: ["pr"]
+    hint: "Retarget it to the default branch, or set its `ADP-Ticket:` to `none` if it's outside ADP."
+  - code: "pr-names-closed"
+    subjects: ["pr", "issue"]
+    hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix."
+  - code: "pr-names-outside-adp"
+    subjects: ["pr", "issue"]
+    hint: "Add the label for the issue's kind; otherwise, set the PR's `ADP-Ticket:` to the right ticket, or `none`."

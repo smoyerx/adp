@@ -127,7 +127,7 @@ An ADR's filename carries no date, because the one date that matters — accepta
     - **Acceptance:** paying with the test card returns 200 and a paid order; the order page shows "Paid".
     - **Blocked by:** none
 
-    ### S2: Declined cards
+    ### S2: Declined cards show an error
     - **Delivers:** a declined card shows an error and leaves the order unpaid.
     - **Acceptance:** ...
     - **Blocked by:** S1
@@ -261,7 +261,7 @@ A kind changes only when someone edits a label or a sub-issue link by hand; swit
     ```markdown
     ADP-Slice: S2
 
-    [Spec](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/spec.md) · [Design, S2](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/design.md#s2-declined-cards)
+    [Spec](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/spec.md) · [Design, S2](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/design.md#s2-declined-cards-show-an-error)
     ```
 
     The links point at the change's files on the default branch. The `ADP-Slice:` line is the only part ADP reads; skills find the change through the sub-issue link. The ticket's title — the slice's title when created — and the links are for people, written once and never checked. No skill edits an existing ticket's title or body. People often edit ticket titles, and that's fine: a ticket keeps whatever title it's given, even if a later amendment renames its slice. A quickfix ticket's body is free-form — whatever describes the change or the decision.
@@ -530,6 +530,7 @@ flowchart TD
 - **Foundation first.** The first slice is usually a walking skeleton — the thinnest end-to-end path — or a foundation every other slice needs; the rest widen it.
 - **Wide refactors are the exception.** A mechanical change whose blast radius spans the codebase is sequenced expand → migrate (in batches, each its own slice) → contract, not forced into vertical slices.
 - **Real dependencies only.** A slice is blocked only by slices that genuinely gate it, so independent slices can run in parallel.
+- **Titles that stand alone.** A slice's title becomes its ticket's title, which is read in issue lists and boards away from the design. It says what the slice delivers, in a few words, not a one-word topic.
 
 The slice breakdown is part of the design, not an afterthought on the tracker: it's reviewed line by line in the PR, and `tickets` only maps it onto issues.
 

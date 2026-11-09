@@ -9,7 +9,7 @@
     - Its spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, and the `tools/adp` glossary, `tools/adp/docs/glossary.md`, merged in PR #2 (`20a0607`). adp.md wasn't amended.
     - Its design, `design.md` in the same folder, nine ADRs in `tools/adp/docs/adr/`, and three glossary terms merged in PR #6 (`d4f5116`). adp.md and `spec.md` weren't amended.
     - A design amendment, PR #7 (`f105eaf`), gave S1–S9 descriptive titles, since a slice's title becomes its ticket's title, and added the "Titles that stand alone" rule to adp.md §7 Slicing (Decisions not yet recorded in git).
-    - The slice tickets were filed by hand, as `tickets` would: #8–#16 for S1–S9, sub-issues of #1, unlabeled, with native blocked-by edges mirroring `Blocked by:`. By ADP's own rules, #1 is now In progress, #8 (S1) is Ready to start, and #9–#16 are Blocked.
+    - The slice tickets were filed by hand, as `tickets` would: #8–#16 for S1–S9, sub-issues of #1, unlabeled, with native blocked-by edges mirroring `Blocked by:`. The tracker is the record of their status; this file doesn't repeat it.
 - **`adp.md` is final for the bootstrap.** Its last large change was `d0037d5` **Move issue kinds to labels and simplify ADP**, which applied the labels spec, `tools/adp/docs/changes/labels-update.md`, removed in PR #6 and kept in git at `6eb3e39`. The reasons behind the current model are now in the ADRs in `tools/adp/docs/adr/`. The review fixes are `af25d9a` and `97a60f3`. A spec or design PR may amend adp.md only as Decisions not yet recorded in git says.
 - **Structure.** Each rule lives in one place, and other sections point to it: §5 holds the ticket, PR, status, closing and abandoning rules; §4 the formats, naming and scope; §7 each skill's inputs and normal case. §6's diagrams are illustrations: where they differ, §5 and §7 govern. The CLI's spec holds the exact grammar, the finding catalogue and how PRs are found.
 - **History, briefly.** Three gap analyses of the original model each found about 15 gaps, so `838a16f` rebuilt it around an exact normal case, with everything else going to a human with a hint (Principle 2). Gap passes over the rebuild didn't bring the count down, so `9875597` simplified the model instead, and `ed33277` put each rule in one place. The labels update then gave each kind a second signal and removed machinery that cost more than it was worth. The review method used for adp.md's last two passes is in this file's history at `bd0e235`.
@@ -72,4 +72,13 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
 ## Next steps
 
 1. **Done:** two review passes over `adp.md` (`af25d9a`, `97a60f3`), the GitHub behavior tests (2026-11-08), the change ticket (#1), the spec and glossary (PR #2, merged 2026-11-08), the design, ADRs and glossary terms (PR #6, merged 2026-11-09), the slice-title amendment (PR #7, merged 2026-11-09), and the slice tickets #8–#16 (filed 2026-11-09). Notes on #6: the ADRs record the model's main decisions, named for #1 since they were recorded during the bootstrap change; two candidates were dropped (`adp check` as the one early mechanism, which is easy to reverse and explained in adp.md §7 Packaging; and scopes at any depth, which adp.md §4 states and which isn't surprising), and two were merged (kinds from labels, and reading only two labels and two `ADP-` lines).
-2. **Implement S1** (#8), the walking skeleton, following `implement` by hand.
+2. **Implement the slices of #1, one per session,** clearing context between them. Suggested order: S1 to S9; S7 can go anywhere after S1. Each session:
+    1. **Close the previous slice** once its PR has merged, as `closeout` would: confirm with the human, then close it as *completed*. A slice blocks its dependents until it's closed, not just merged.
+    2. **Implement the next Ready to start slice,** following `implement` by hand: plan, approval, test-first, a PR naming the slice ticket.
+    3. **After the merge, record what has no home in git yet** (a rough edge in `implement` or `closeout`, a note for writing the skills, something to measure, a decision) and commit this file to main. Not progress: the tracker holds that. Skip it if there's nothing, or do it at the start of the next session, alongside step 1.
+
+    Prompt for each session:
+
+    > Read tools/adp/BOOTSTRAP.md. Close any slice of #1 whose PRs have merged, as `closeout` would, after confirming with me. Then implement the next Ready to start slice, following `implement` by hand. Record in BOOTSTRAP.md only decisions or notes that have no home in git.
+
+    Once S1 merges, `adp list 1` reports #1's kind and folder, and from S4 its slices' statuses; from then on, use it to find the next slice.

@@ -35,6 +35,7 @@
 
       `spec` isn't overloaded: its judgment work is the interview and the spec, like other SDD tools' specify step; the ticket part is mechanical and has to come first, since the change folder's name needs the ticket number. If adoption rules crowd out the interview in practice, move more of them into the CLI rather than adding a skill.
     - **Each skill checks `adp --version`** against the version it was released with, and stops on a mismatch (spec §2.2).
+    - **`spec`'s interview offers to file deferred work** (2026-11-09). When the interview defers something, `spec` offers to file a plain, unlabeled issue for it that mentions the change ticket, after confirmation, since it writes to the tracker (Principle 4). Unlabeled, because a labeled change ticket with no folder would show as Specifying. Later work adopts the issue through `spec` or `quickfix` (Principle 9). The spec's out-of-scope list still records what was deferred and why. Change #1's deferrals were filed this way by hand: #3 (release and installation) and #4 (scheduled contract-suite runs). Whether to offer it or leave it to engineers is for real use to show; `design` and `adr` interviews may want the same.
 
 ## Decisions not yet recorded in git
 

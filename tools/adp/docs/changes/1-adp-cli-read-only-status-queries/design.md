@@ -168,13 +168,13 @@ Each slice adds its own `--json` output, its part of `references/adp-json.yaml`,
 ### S3: `adp list <N>` reads the slices in `design.md`
 
 - **Delivers:** the slice-format parser (spec §2.6.2). `adp list <N>` on a change ticket lists one line per slice in `design.md`, including dropped slices and slices with no ticket, and a design that doesn't fit gives `design-invalid` with every problem and its line.
-- **Acceptance:** rows D1–D29 (through `adp list 10`), C3 and C15 pass.
+- **Acceptance:** rows D1–D29 (through `adp list 10`) pass, D28 apart from its status; C3 and C15 show no slices.
 - **Blocked by:** S1
 
 ### S4: `adp list <N>` works out ticket and change statuses
 
 - **Delivers:** open PRs, merged PRs found through the timeline, and the `ADP-Ticket:` grammar give every normal status of tickets and changes (adp.md §5 Status), with the evidence, and a finding takes away the status of everything in its change. Contract tests for the timeline behaviors (spec §2.11, the first three).
-- **Acceptance:** rows S1–S16, S18, P1, P9, P10, P14, P15, P17, P18, M1–M3, M7, C2, C13, C16, L7 and L8 pass, and C6–C8 pass in full, as Specifying (S1 checked only that no folder is found); the new contract tests pass.
+- **Acceptance:** rows S1–S16, S18, P1, P9, P10, P14, P15, P17, P18, M1–M3, M7, C2, C13, C16, L7 and L8 pass, C6–C8 pass in full, as Specifying (S1 checked only that no folder is found), and C3, C15 and D28 pass in full: C3 and C15 as Designing, and D28 with its `S3` not blocked (this design's S3 shows only the slices); the new contract tests pass.
 - **Blocked by:** S2, S3
 
 ### S5: `adp list` reports every finding with its hint

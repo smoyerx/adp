@@ -30,7 +30,8 @@ func (f Finding) Hint() string {
 // SliceRow is one slice of a change's design, with its slice ticket.
 type SliceRow struct {
 	grammar.Slice
-	Ticket int // 0 when no slice ticket has the slice's id
+	Ticket int     // 0 when no slice ticket has the slice's id
+	Status *Status // the ticket's status; nil with no ticket, or when the change has none
 }
 
 // DesignPath is the path of change ticket n's design.md on the default

@@ -113,8 +113,8 @@ func newRoot(src model.Source, asJSON *bool) *cobra.Command {
 func newList(src model.Source, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "list <N>",
-		Short: "Show an issue's kind",
-		Long:  "adp list <N> shows issue #N's kind and, for a change ticket, its change folder on the default branch.\nRun it inside a clone of the repository. <N> may have a leading #.",
+		Short: "Show an issue's kind and status",
+		Long:  "adp list <N> shows issue #N's kind and status, with the PRs that name it. For a change ticket,\nit shows the change folder on the default branch and each slice with its ticket and status; for a\nslice ticket, its change's status too. Run it inside a clone of the repository. <N> may have a leading #.",
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) != 1 {
 				return errors.New("adp list takes one issue number")
@@ -141,10 +141,12 @@ func newList(src model.Source, asJSON *bool) *cobra.Command {
 }
 
 type issueReport struct {
-	number   int
-	kind     rules.Kind
-	folder   string           // change tickets only; "" when none
-	slices   []rules.SliceRow // change tickets only; nil when no design is read
+	number int
+	kind   rules.Kind
+	status *rules.Status // nil when the issue has no status
+	// change is the change report for a change ticket, or a slice ticket's
+	// change; nil otherwise.
+	change   *rules.ChangeReport
 	findings []rules.Finding
 }
 
@@ -167,47 +169,118 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	facts := &model.Facts{Repo: repo, Issues: issues, Paths: paths}
 	r := &issueReport{number: n, kind: rules.KindOf(facts, n), findings: []rules.Finding{}}
 
-	// The change the issue is in, if any: its design gives the slices and
-	// may give a finding about the change.
+	// The tickets whose PRs give the status: a quickfix ticket, or the
+	// change ticket the issue is or is in, with its sub-issues.
+	var tickets []int
 	change := 0
 	switch r.kind.Name {
+	case rules.KindQuickfix:
+		tickets = []int{n}
 	case rules.KindChange:
 		change = n
-		if f, ok := rules.FolderOf(paths, n); ok {
-			r.folder = f.Path
-		}
 	case rules.KindSlice:
 		change = r.kind.Change
-	}
-	if change == 0 {
+	default:
 		return r, nil
 	}
-	if path := rules.DesignPath(paths, change); path != "" {
-		if facts.Files, err = src.Contents(ctx, repo, []string{path}); err != nil {
-			return nil, err
+	if change != 0 {
+		tickets = append([]int{change}, issues[change].SubIssues...)
+		if path := rules.DesignPath(paths, change); path != "" {
+			if facts.Files, err = src.Contents(ctx, repo, []string{path}); err != nil {
+				return nil, err
+			}
 		}
 	}
-	slices, findings := rules.ChangeSlices(facts, change)
-	r.findings = append(r.findings, findings...)
+	if facts.OpenPRs, err = src.OpenPRs(ctx, repo); err != nil {
+		return nil, err
+	}
+	if facts.Referencing, err = src.Timeline(ctx, repo, tickets); err != nil {
+		return nil, err
+	}
+
+	if change == 0 {
+		r.status = rules.QuickfixStatus(facts, n)
+		return r, nil
+	}
+	c := rules.Change(facts, change)
+	r.change = &c
+	r.findings = c.Findings
 	if change == n {
-		r.slices = slices
+		r.status = c.Status
+	} else {
+		r.status = c.SliceStatus(n)
 	}
 	return r, nil
 }
 
+// statusJSON is a status object, or null for no status. A change ticket's
+// status has no blockers, since a change is never Blocked.
+func statusJSON(s *rules.Status, change bool) any {
+	if s == nil {
+		return nil
+	}
+	var reason any
+	if s.CloseReason != "" {
+		reason = s.CloseReason
+	}
+	out := map[string]any{"value": string(s.Value), "close_reason": reason, "open_prs": s.OpenPRs, "merged_prs": s.MergedPRs}
+	if !change {
+		out["blockers"] = s.Blockers
+	}
+	return out
+}
+
+// statusText is a status for people, with its PRs.
+func statusText(s *rules.Status) string {
+	if s == nil {
+		return "none; see the findings"
+	}
+	var out string
+	switch s.Value {
+	case rules.StatusBlocked:
+		out = "Blocked by " + strings.Join(s.Blockers, ", ")
+	case rules.StatusClosed:
+		out = "Closed"
+		if s.CloseReason != "" {
+			out += ", " + strings.ReplaceAll(s.CloseReason, "_", " ")
+		}
+	default:
+		out = strings.ReplaceAll(string(s.Value), "_", " ")
+		out = strings.ToUpper(out[:1]) + out[1:]
+	}
+	var prs []string
+	for _, l := range []struct {
+		name string
+		ns   []int
+	}{{"open PRs", s.OpenPRs}, {"merged PRs", s.MergedPRs}} {
+		if len(l.ns) > 0 {
+			var refs []string
+			for _, n := range l.ns {
+				refs = append(refs, fmt.Sprintf("#%d", n))
+			}
+			prs = append(prs, l.name+": "+strings.Join(refs, ", "))
+		}
+	}
+	if len(prs) > 0 {
+		out += " (" + strings.Join(prs, "; ") + ")"
+	}
+	return out
+}
+
 func (r *issueReport) json() map[string]any {
-	out := map[string]any{"number": r.number, "kind": string(r.kind.Name)}
+	out := map[string]any{"number": r.number, "kind": string(r.kind.Name), "status": statusJSON(r.status, r.kind.Name == rules.KindChange)}
 	switch r.kind.Name {
 	case rules.KindChange:
 		out["folder"] = nil
-		if r.folder != "" {
-			out["folder"] = r.folder
+		if r.change.Folder != "" {
+			out["folder"] = r.change.Folder
 		}
 		out["slices"] = nil
-		if r.slices != nil {
+		if r.change.Slices != nil {
 			slices := []map[string]any{}
-			for _, s := range r.slices {
-				row := map[string]any{"id": s.ID, "title": s.Title, "blocked_by": s.BlockedBy, "dropped": nil, "ticket": nil}
+			for _, s := range r.change.Slices {
+				row := map[string]any{"id": s.ID, "title": s.Title, "blocked_by": s.BlockedBy, "dropped": nil, "ticket": nil,
+					"status": statusJSON(s.Status, false)}
 				if s.Dropped != nil {
 					row["dropped"] = *s.Dropped
 				}
@@ -221,6 +294,7 @@ func (r *issueReport) json() map[string]any {
 	case rules.KindSlice:
 		out["change"] = r.kind.Change
 		out["slice_id"] = r.kind.SliceID
+		out["change_status"] = statusJSON(r.change.Status, true)
 	}
 	findings := []map[string]any{}
 	for _, f := range r.findings {
@@ -246,15 +320,16 @@ func (r *issueReport) text(w io.Writer) {
 	switch r.kind.Name {
 	case rules.KindChange:
 		fmt.Fprintf(w, "#%d: change ticket\n", r.number)
-		folder := r.folder
+		folder := r.change.Folder
 		if folder == "" {
 			folder = "none on the default branch"
 		}
 		fmt.Fprintf(w, "folder: %s\n", folder)
+		fmt.Fprintf(w, "status: %s\n", statusText(r.status))
 		switch {
-		case r.slices != nil:
+		case r.change.Slices != nil:
 			fmt.Fprintln(w, "slices:")
-			for _, s := range r.slices {
+			for _, s := range r.change.Slices {
 				ticket := "no ticket"
 				if s.Ticket != 0 {
 					ticket = fmt.Sprintf("#%d", s.Ticket)
@@ -267,17 +342,23 @@ func (r *issueReport) text(w io.Writer) {
 				if s.Dropped != nil {
 					fmt.Fprintf(w, "; dropped: %s", *s.Dropped)
 				}
+				if s.Ticket != 0 {
+					fmt.Fprintf(w, "; status: %s", statusText(s.Status))
+				}
 				fmt.Fprintln(w)
 			}
-		case r.folder != "" && len(r.findings) == 0:
+		case r.change.Folder != "" && len(r.findings) == 0:
 			fmt.Fprintln(w, "slices: none; the folder has no design.md")
-		case r.folder != "":
+		case r.change.Folder != "":
 			fmt.Fprintln(w, "slices: none; see the findings")
 		}
 	case rules.KindSlice:
 		fmt.Fprintf(w, "#%d: slice ticket %s of change #%d\n", r.number, r.kind.SliceID, r.kind.Change)
+		fmt.Fprintf(w, "status: %s\n", statusText(r.status))
+		fmt.Fprintf(w, "change #%d: %s\n", r.kind.Change, statusText(r.change.Status))
 	case rules.KindQuickfix:
 		fmt.Fprintf(w, "#%d: quickfix ticket\n", r.number)
+		fmt.Fprintf(w, "status: %s\n", statusText(r.status))
 	case rules.KindOutside:
 		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
 	default:

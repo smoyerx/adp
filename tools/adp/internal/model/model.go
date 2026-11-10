@@ -44,12 +44,28 @@ func (i *Issue) HasLabel(name string) bool {
 	return false
 }
 
+// PR is one pull request as read from GitHub, with its current description.
+type PR struct {
+	Number int
+	State  string // "OPEN", "MERGED" or "CLOSED"
+	Base   string // the base branch's name
+	Body   string
+}
+
 // Facts is everything a command decides from.
 type Facts struct {
 	Repo   Repo
 	Issues map[int]*Issue
 	Paths  []string          // every file path in the default branch's head commit
 	Files  map[string][]byte // contents of the files read, such as design.md, by path
+
+	// OpenPRs is every open PR in the repository, whatever its base.
+	OpenPRs []PR
+	// Referencing holds, for each ticket whose timeline was read, the PRs
+	// in this repository that cross-reference it, each once. They are
+	// candidates: only a PR's current ADP-Ticket: field decides whether it
+	// names the ticket (spec §2.3).
+	Referencing map[int][]PR
 }
 
 // Source reads facts. The real one reads GitHub and the local clone; tests
@@ -68,6 +84,11 @@ type Source interface {
 	// Contents reads files in repo.HeadOID, after Tree. A path that isn't
 	// a file there is left out.
 	Contents(ctx context.Context, repo Repo, paths []string) (map[string][]byte, error)
+	// OpenPRs reads every open PR, whatever its base.
+	OpenPRs(ctx context.Context, repo Repo) ([]PR, error)
+	// Timeline reads, for each ticket, the PRs in this repository that
+	// cross-reference it on its timeline, each PR once, in any state.
+	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)
 }
 
 // NoLoginError says there's no GitHub login or token to use.

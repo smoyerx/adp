@@ -298,3 +298,147 @@ func containsInt(s []int, v int) bool {
 	}
 	return false
 }
+
+type prNode struct {
+	Number      int
+	State       string
+	BaseRefName string
+	Body        string
+}
+
+func (p *prNode) pr() model.PR {
+	return model.PR{Number: p.Number, State: p.State, Base: p.BaseRefName, Body: p.Body}
+}
+
+// OpenPRs reads every open PR in the repository, whatever its base.
+func (r *Reader) OpenPRs(ctx context.Context) ([]model.PR, error) {
+	const q = `query($owner: String!, $name: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    pullRequests(states: OPEN, first: 100, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { number state baseRefName body }
+    }
+  }
+}`
+	out := []model.PR{}
+	var after any // null for the first page
+	for {
+		var resp struct {
+			Repository struct {
+				PullRequests struct {
+					PageInfo pageInfo
+					Nodes    []prNode
+				}
+			}
+		}
+		vars := r.vars()
+		vars["after"] = after
+		if err := r.do(ctx, "open pull requests", q, vars, &resp); err != nil {
+			return nil, err
+		}
+		for _, n := range resp.Repository.PullRequests.Nodes {
+			out = append(out, n.pr())
+		}
+		pi := resp.Repository.PullRequests.PageInfo
+		if !pi.HasNextPage {
+			return out, nil
+		}
+		after = pi.EndCursor
+	}
+}
+
+// TimelinesPerQuery is how many tickets' timelines one query reads. Each
+// could return 100 events, far under GitHub's node limit (design.md, The
+// GitHub reader).
+const TimelinesPerQuery = 50
+
+const timelineConn = `timelineItems(first: 100, after: $after, itemTypes: [CROSS_REFERENCED_EVENT]) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ... on CrossReferencedEvent { isCrossRepository source { __typename ... on PullRequest { number state baseRefName body } } } }
+    }`
+
+type timelineConnNode struct {
+	PageInfo pageInfo
+	Nodes    []struct {
+		IsCrossRepository bool
+		Source            struct {
+			TypeName string `json:"__typename"`
+			prNode
+		}
+	}
+}
+
+// Timeline reads, for each ticket, the PRs in this repository that
+// cross-reference it on its timeline, each PR once, in any state. Whether
+// a PR names the ticket is for its current ADP-Ticket: field to say.
+func (r *Reader) Timeline(ctx context.Context, tickets []int) (map[int][]model.PR, error) {
+	out := map[int][]model.PR{}
+	type more struct {
+		number int
+		id     string
+		after  string
+	}
+	var pendingPages []more
+	add := func(n int, c timelineConnNode) {
+		for _, e := range c.Nodes {
+			if e.IsCrossRepository || e.Source.TypeName != "PullRequest" {
+				continue
+			}
+			dup := false
+			for _, p := range out[n] {
+				dup = dup || p.Number == e.Source.Number
+			}
+			if !dup {
+				out[n] = append(out[n], e.Source.pr())
+			}
+		}
+	}
+	for start := 0; start < len(tickets); start += TimelinesPerQuery {
+		batch := tickets[start:min(start+TimelinesPerQuery, len(tickets))]
+		var q strings.Builder
+		q.WriteString("query($owner: String!, $name: String!, $after: String) {\n  repository(owner: $owner, name: $name) {\n")
+		for _, n := range batch {
+			fmt.Fprintf(&q, "    %s: issue(number: %d) { id %s }\n", alias(n), n, timelineConn)
+		}
+		q.WriteString("  }\n}")
+		var resp struct {
+			Repository map[string]*struct {
+				ID            string
+				TimelineItems timelineConnNode
+			}
+		}
+		vars := r.vars()
+		vars["after"] = nil
+		if err := r.do(ctx, "pull requests that reference tickets", q.String(), vars, &resp); err != nil {
+			return nil, err
+		}
+		for _, n := range batch {
+			node := resp.Repository[alias(n)]
+			if node == nil {
+				return nil, &model.NotIssueError{Number: n}
+			}
+			add(n, node.TimelineItems)
+			if pi := node.TimelineItems.PageInfo; pi.HasNextPage {
+				pendingPages = append(pendingPages, more{n, node.ID, pi.EndCursor})
+			}
+		}
+	}
+	for len(pendingPages) > 0 {
+		p := pendingPages[0]
+		pendingPages = pendingPages[1:]
+		q := `query($id: ID!, $after: String) {
+  node(id: $id) { ... on Issue { ` + timelineConn + ` } }
+}`
+		var resp struct {
+			Node struct{ TimelineItems timelineConnNode }
+		}
+		if err := r.do(ctx, fmt.Sprintf("the timeline of #%d", p.number), q, map[string]any{"id": p.id, "after": p.after}, &resp); err != nil {
+			return nil, err
+		}
+		add(p.number, resp.Node.TimelineItems)
+		if pi := resp.Node.TimelineItems.PageInfo; pi.HasNextPage {
+			pendingPages = append(pendingPages, more{p.number, p.id, pi.EndCursor})
+		}
+	}
+	return out, nil
+}

@@ -66,6 +66,39 @@ func ParseSliceLine(body string) SliceLine {
 	}
 }
 
+// TicketLine is what a PR description's ADP-Ticket: lines give.
+type TicketLine struct {
+	Status LineStatus
+	None   bool // the value is `none`; set only when Status is LineValid
+	Number int  // the issue named; set only when Status is LineValid and not None
+}
+
+var ticketRe = regexp.MustCompile(`^#(` + positiveInt + `)$`)
+
+// ParseTicketLine reads a PR description's ADP-Ticket: line.
+func ParseTicketLine(body string) TicketLine {
+	values := keyValues(body, "ADP-Ticket:")
+	switch len(values) {
+	case 0:
+		return TicketLine{Status: LineMissing}
+	case 1:
+		if strings.EqualFold(values[0], "none") {
+			return TicketLine{Status: LineValid, None: true}
+		}
+		if m := ticketRe.FindStringSubmatch(values[0]); m != nil {
+			if n, err := strconv.Atoi(m[1]); err == nil {
+				return TicketLine{Status: LineValid, Number: n}
+			}
+		}
+		return TicketLine{Status: LineInvalid}
+	default:
+		return TicketLine{Status: LineMultiple}
+	}
+}
+
+// Names reports whether the line validly names issue n.
+func (l TicketLine) Names(n int) bool { return l.Status == LineValid && !l.None && l.Number == n }
+
 // ParseSliceID reads a slice id, `S` or `s` and a positive integer with no
 // leading zeros, and returns it as `S<n>`.
 func ParseSliceID(s string) (string, bool) {

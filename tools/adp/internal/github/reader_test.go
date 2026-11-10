@@ -162,3 +162,100 @@ func TestRepo(t *testing.T) {
 		t.Errorf("err = %v, want not found", err)
 	}
 }
+
+func prJSON(n int, state, base, body string) string {
+	b, _ := json.Marshal(body)
+	return `{"number":` + itoa(n) + `,"state":"` + state + `","baseRefName":"` + base + `","body":` + string(b) + `}`
+}
+
+func TestOpenPRsWithPaging(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: `"after":null`, data: `{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"p1"},"nodes":[` +
+			prJSON(40, "OPEN", "main", "ADP-Ticket: #11") + `]}}}`},
+		{match: `"after":"p1"`, data: `{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false},"nodes":[` +
+			prJSON(41, "OPEN", "release-1", "") + `]}}}`},
+	}}
+	got, err := NewReader(c, "o", "r").OpenPRs(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11"}, {Number: 41, State: "OPEN", Base: "release-1"}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("OpenPRs = %+v, want %+v", got, want)
+	}
+	if !strings.Contains(c.queries[0], "states: OPEN") {
+		t.Errorf("query doesn't ask for open PRs only: %s", c.queries[0])
+	}
+}
+
+func TestOpenPRsError(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "pullRequests", data: `{}`, err: errors.New("rate limited")}}}
+	if _, err := NewReader(c, "o", "r").OpenPRs(context.Background()); err == nil || !strings.Contains(err.Error(), "rate limited") {
+		t.Errorf("err = %v, want the error", err)
+	}
+}
+
+func event(cross bool, source string) string {
+	c, _ := json.Marshal(cross)
+	return `{"isCrossRepository":` + string(c) + `,"source":` + source + `}`
+}
+
+func pr(n int, state, base, body string) string {
+	return `{"__typename":"PullRequest",` + prJSON(n, state, base, body)[1:]
+}
+
+func TestTimeline(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: "i11: issue(number: 11)", data: `{"repository":{` +
+			`"i11":{"id":"I11","timelineItems":{"pageInfo":{"hasNextPage":true,"endCursor":"t1"},"nodes":[` +
+			event(false, pr(41, "MERGED", "main", "ADP-Ticket: #11")) + `,` +
+			event(true, pr(7, "MERGED", "main", "ADP-Ticket: #11")) + `,` + // another repository's PR
+			event(false, `{"__typename":"Issue"}`) + `,` + // an issue that mentions it
+			event(false, pr(41, "MERGED", "main", "ADP-Ticket: #11")) + `]}},` + // the same PR again
+			`"i12":{"id":"I12","timelineItems":{"pageInfo":{"hasNextPage":false},"nodes":[]}}}}`},
+		{match: `"after":"t1"`, data: `{"node":{"timelineItems":{"pageInfo":{"hasNextPage":false},"nodes":[` +
+			event(false, pr(42, "CLOSED", "main", "ADP-Ticket: #11")) + `]}}}`},
+	}}
+	got, err := NewReader(c, "o", "r").Timeline(context.Background(), []int{11, 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int][]model.PR{11: {
+		{Number: 41, State: "MERGED", Base: "main", Body: "ADP-Ticket: #11"},
+		{Number: 42, State: "CLOSED", Base: "main", Body: "ADP-Ticket: #11"},
+	}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("Timeline = %+v, want %+v", got, want)
+	}
+	if !strings.Contains(c.queries[0], "itemTypes: [CROSS_REFERENCED_EVENT]") {
+		t.Errorf("query doesn't ask for cross-references only: %s", c.queries[0])
+	}
+}
+
+func TestTimelineBatchesOf50(t *testing.T) {
+	const total = 120
+	var responses []fakeResponse
+	for _, first := range []int{1, 51, 101} {
+		var parts []string
+		for n := first; n < first+50 && n <= total; n++ {
+			parts = append(parts, `"i`+itoa(n)+`":{"id":"I","timelineItems":{"pageInfo":{"hasNextPage":false},"nodes":[]}}`)
+		}
+		responses = append(responses, fakeResponse{match: "i" + itoa(first) + ": ", data: `{"repository":{` + strings.Join(parts, ",") + `}}`})
+	}
+	c := &fakeClient{t: t, responses: responses}
+	var tickets []int
+	for n := 1; n <= total; n++ {
+		tickets = append(tickets, n)
+	}
+	if _, err := NewReader(c, "o", "r").Timeline(context.Background(), tickets); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.queries) != 3 {
+		t.Errorf("sent %d queries for %d tickets, want 3", len(c.queries), total)
+	}
+	for _, q := range c.queries {
+		if n := strings.Count(q, "timelineItems("); n > TimelinesPerQuery {
+			t.Errorf("a query reads %d timelines, want at most %d", n, TimelinesPerQuery)
+		}
+	}
+}

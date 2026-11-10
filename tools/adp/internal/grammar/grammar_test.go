@@ -78,3 +78,39 @@ func TestIssueNumber(t *testing.T) {
 		}
 	}
 }
+
+func TestTicketLine(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want TicketLine
+	}{
+		{"plain", "ADP-Ticket: #11", TicketLine{Status: LineValid, Number: 11}},
+		{"M1 lower-case key", "adp-ticket: #11", TicketLine{Status: LineValid, Number: 11}},
+		{"M2 padded, no space, CRLF", "## Metadata\r\n  ADP-Ticket:#11  \r\n\r\n## Description\r\n", TicketLine{Status: LineValid, Number: 11}},
+		{"M3 NONE", "ADP-Ticket: NONE", TicketLine{Status: LineValid, None: true}},
+		{"none", "ADP-Ticket: none", TicketLine{Status: LineValid, None: true}},
+		{"M7 inside a fenced code block", "```\nADP-Ticket: #11\n```", TicketLine{Status: LineValid, Number: 11}},
+		{"no line", "Fixes #11", TicketLine{Status: LineMissing}},
+		{"M5 something before the key", "- ADP-Ticket: #11", TicketLine{Status: LineMissing}},
+		{"M6 template comment", "<!-- ADP-Ticket: an issue number, or none -->", TicketLine{Status: LineMissing}},
+		{"M8 typo in the key", "ADP-Tikcet: #11", TicketLine{Status: LineMissing}},
+		{"M4 space after #", "ADP-Ticket: # 11", TicketLine{Status: LineInvalid}},
+		{"M4 trailing dot", "ADP-Ticket: #11.", TicketLine{Status: LineInvalid}},
+		{"M4 leading zero", "ADP-Ticket: #011", TicketLine{Status: LineInvalid}},
+		{"M4 two numbers", "ADP-Ticket: #11 12", TicketLine{Status: LineInvalid}},
+		{"M4 none for now", "ADP-Ticket: none for now", TicketLine{Status: LineInvalid}},
+		{"M4 empty", "ADP-Ticket:", TicketLine{Status: LineInvalid}},
+		{"no #", "ADP-Ticket: 11", TicketLine{Status: LineInvalid}},
+		{"unfilled template", "ADP-Ticket: #<num>", TicketLine{Status: LineInvalid}},
+		{"M9 two lines", "ADP-Ticket: #11\nADP-Ticket: #12", TicketLine{Status: LineMultiple}},
+		{"two lines that agree", "ADP-Ticket: #11\nADP-Ticket: #11", TicketLine{Status: LineMultiple}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ParseTicketLine(tt.body); got != tt.want {
+				t.Errorf("ParseTicketLine(%q) = %+v, want %+v", tt.body, got, tt.want)
+			}
+		})
+	}
+}

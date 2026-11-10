@@ -38,8 +38,6 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (§7). (§5 Issue kinds, §5 PRs)
 
-**Plan** — What a write command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. (§7 Packaging, #32's spec §2.3)
-
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (§5 Issue kinds, Principle 10)
 
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*. (CLI spec §3)
@@ -54,4 +52,6 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Warning** — Something a skill names, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (§5 Tickets)
 
-**Write command** — An `adp` command named for an ADP action that writes to GitHub: `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4)
+**Write command** — An `adp` command named for an ADP action that writes to GitHub: `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4)
+
+**Write plan** — What a write command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan. (§7 Packaging, #32's spec §2.3)

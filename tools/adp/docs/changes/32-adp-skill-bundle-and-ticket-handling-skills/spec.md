@@ -12,7 +12,7 @@ The `adp` CLI (#1) answers every read-only status question, but ADP has no skill
 
 - **A skill bundle.** One source tree in `tools/adp/`, written to the Agent Skills spec and naming no harness, and a build that turns it into self-contained skills.
 - **Five skills:** `adp-list`, `adp-quickfix`, `adp-implement`, `adp-closeout` and `adp-abandon`, as adp.md §7 describes them, with no `--adr` for `adp-quickfix` yet (§2.12).
-- **Four CLI write commands named for ADP's actions:** `adp quickfix`, `adp implement`, `adp closeout` and `adp abandon`. Each prints its plan, read-only, and, given `--apply` with the writes a human confirmed, works the plan out again and makes those writes only if they still hold.
+- **Four CLI write commands named for ADP's actions:** `adp quickfix`, `adp implement`, `adp closeout` and `adp abandon`. Each prints its write plan, read-only, and, given `--apply` with the writes a human confirmed, works the write plan out again and makes those writes only if they still hold.
 - **`adp pr`,** which opens a PR with a valid `ADP-Ticket:` line and refuses a closing-keyword phrase.
 - **`adp check` also fails a PR with an `ADP-Ticket:` line whose title or description has a closing-keyword phrase,** matched more broadly than GitHub matches.
 - **A PR template** in this repository, so human PRs use the same field.
@@ -40,7 +40,7 @@ Once this lands, the fast path runs through ADP's own skills, and the next chang
 
 ### Open questions
 
-None. The three #32 listed are settled here: where `adp implement`'s apply step fits into plan mode (§2.2, `adp-implement`), what each plan reports and how the apply step takes back what was confirmed (§2.3, §2.4), and acceptance by real use (§4).
+None. The three #32 listed are settled here: where `adp implement`'s apply step fits into plan mode (§2.2, `adp-implement`), what each write plan reports and how the apply step takes back what was confirmed (§2.3, §2.4), and acceptance by real use (§4).
 
 ## 2. Specification
 
@@ -49,7 +49,7 @@ None. The three #32 listed are settled here: where `adp implement`'s apply step 
 - **Source.** One tree in `tools/adp/`: `skills/adp-<name>/SKILL.md` for each skill, and one shared `references/`. Written strictly to the Agent Skills spec: each skill's directory name is its `name`, and every SKILL.md has the spec's required frontmatter. Neither the source nor the built skills name a harness.
 - **Names.** Every skill is named `adp-<name>`, in the source and in every harness, so ADP's skills don't clash with others in a flat skill directory. adp.md, the glossary and the CLI's hints keep the short names (`closeout`), and adp.md §7 Packaging maps one to the other (§2.13).
 - **Build.** One command builds the bundle into an output directory: one directory per skill, each holding its SKILL.md and its own `references/`, a copy of the whole shared `references/` plus `tools/adp/docs/glossary.md` as `references/glossary.md`. So every built skill is self-contained and works however a harness installs it. The build output is never committed. Shared paths outside a skill's directory, such as `../../references/`, aren't used.
-- **What `references/` holds** in this change: the JSON reference document, `adp-json.yaml` (#1's spec §2.2), and the procedures more than one of this change's skills follows, each written once. At least: the version check; plan, confirm and apply (§2.3); opening a PR through `adp pr` and keeping a closing-keyword phrase out of it (§2.6); and how a skill reports a finding, a warning and a hint. A skill reads the glossary with the JSON reference, since the reference's descriptions use glossary terms.
+- **What `references/` holds** in this change: the JSON reference document, `adp-json.yaml` (#1's spec §2.2), and the procedures more than one of this change's skills follows, each written once. At least: the version check; write plan, confirm and apply (§2.3); opening a PR through `adp pr` and keeping a closing-keyword phrase out of it (§2.6); and how a skill reports a finding, a warning and a hint. A skill reads the glossary with the JSON reference, since the reference's descriptions use glossary terms.
 - **Version.** The bundle and the CLI share one version value, as #1's spec §1 requires. Every built skill carries that version and, before relying on any CLI output, checks `adp --version` against it. On a mismatch it stops with a hint to install the matching CLI (#1's spec §2.2).
 - **Dogfooding.** Copying the build output into this repository's `.claude/skills/`, which is gitignored, loads the skills into Claude Code. That copy is the only install this change provides.
 
@@ -62,37 +62,37 @@ Each skill does what adp.md §7 says for its short name. This section adds only 
 | `adp-list` | `adp list` in any of its forms | Read-only. Presents the CLI's answer and, for each finding, its hint. |
 | `adp-quickfix` | `adp quickfix` | The eligibility interview is short: one ticket's worth, and no ADR-worthy decision (the ADR tests). If the work doesn't fit, it suggests the full flow and the developer decides; until change B ships `spec`, the full flow starts by hand. `--adr` is refused with a message that it arrives with `adr` (§2.12). After the apply, it says that implementation is ad hoc or through `adp-implement`, and that `adp-closeout` closes the ticket. |
 | `adp-implement` | `adp implement`, `adp pr` | Below. |
-| `adp-closeout` | `adp closeout` | Shows the tickets the plan would close, each with the PRs that name it, and the human deselects any whose work isn't complete. If the change would then be Ready to close, it shows the acceptance criteria from the plan and asks the human to confirm them. Both answers come before one apply run. It ends by showing the reports, each with its next step. |
-| `adp-abandon` | `adp abandon` | Shows the whole plan, with the merged PRs, the ADRs and the warnings, and asks for one confirmation. If the plan stops on open PRs, it lists them with the hint and asks nothing. |
+| `adp-closeout` | `adp closeout` | Shows the tickets the write plan would close, each with the PRs that name it, and the human deselects any whose work isn't complete. If the change would then be Ready to close, it shows the acceptance criteria from the write plan and asks the human to confirm them. Both answers come before one apply run. It ends by showing the reports, each with its next step. |
+| `adp-abandon` | `adp abandon` | Shows the whole write plan, with the merged PRs, the ADRs and the warnings, and asks for one confirmation. If the write plan stops on open PRs, it lists them with the hint and asks nothing. |
 
 **`adp-implement`,** in order:
 
 1. **Check the input.** Run `adp implement <N>`. A hint or a finding ends the run with it. Warnings are named, and the human is asked whether to continue (adp.md §5 Tickets).
-2. **Read.** For a slice ticket, the spec, the design and the slice, from the default branch's commit the plan gives, never the working tree; for a quickfix ticket, its body. For any ticket, the glossaries, ADRs and `CLAUDE.md`/`AGENTS.md` that cover the touched code.
-3. **Plan.** Work out the implementation in the agent's plan mode, or whatever the harness offers for a plan the human approves before any code is written. The plan includes the CLI plan's writes: adding the current user as an assignee, and `adp:quickfix` for an issue outside ADP. For a slice, it checks each row of the slice's Acceptance against what the slice delivers, and if a row needs a later slice, it proposes a design amendment as part of the plan.
-4. **Apply.** The first step after approval, before any code, is `adp implement <N> --apply` naming those writes. If it refuses, the skill stops, says what changed and plans again from step 1.
+2. **Read.** For a slice ticket, the spec, the design and the slice, from the default branch's commit the write plan gives, never the working tree; for a quickfix ticket, its body. For any ticket, the glossaries, ADRs and `CLAUDE.md`/`AGENTS.md` that cover the touched code.
+3. **Implementation plan.** Work out the implementation in the agent's plan mode, or whatever the harness offers for a plan the human approves before any code is written. The implementation plan includes the write plan's writes: adding the current user as an assignee, and `adp:quickfix` for an issue outside ADP. For a slice, it checks each row of the slice's Acceptance against what the slice delivers, and if a row needs a later slice, it proposes a design amendment as part of the implementation plan.
+4. **Apply.** The first step after approval, before any code, is `adp implement <N> --apply` naming those writes. If it refuses, the skill stops, says what changed and works out the implementation plan again from step 1.
 5. **Build** test-first at the design's seams. A design amendment the work needs is opened first, as its own PR naming the change ticket, and the slice's PR says to merge it first.
 6. **Open the PR** with `adp pr`, after pushing the branch. More PRs if review splits the work.
 7. **Remind** the developer to run `adp-closeout` on the ticket's change, or on the quickfix ticket, once they believe its work is complete.
 
-### 2.3 Plan, confirm, apply
+### 2.3 Write plan, confirm, apply
 
 Every write command works the same way:
 
-- **Plan.** Without `--apply`, the command is read-only, reads what `adp list <N>` reads for its target (#1's spec §2.4), and prints its plan: the target's kind and status, the *writes* it would make, each with its evidence, and any *warnings*, *reports*, *stops* and findings (§2.4). The plan carries the default branch's commit it read. A plan is never stored.
-- **Confirm.** The skill shows the plan, and the human confirms all of it or, for `adp closeout`, deselects tickets. Nothing is written before that.
-- **Apply.** With `--apply`, the command takes the confirmed writes as arguments (§2.4), works the plan out again from current state, and checks every named write against it before writing anything. If any named write isn't in the new plan, or the arguments name a write the command doesn't make, it refuses: it writes nothing, says which writes no longer hold and why, and exits 1. Otherwise it makes exactly the named writes, in a fixed order, the change ticket last. Evidence that changed without changing the writes, such as another merged PR or a new warning, doesn't refuse.
-- **What counts as no longer holding** is per command (§2.4). Deselection is only `adp closeout`'s: every other command refuses unless the named writes are exactly the plan's.
-- **A write that fails partway** stops the run. The CLI says which writes were made and which weren't, and exits 1. Since every plan comes from current state, re-running the plan is safe and shows only what's left.
-- **Never more than the plan.** No write command removes an assignee or a label, reopens an issue, or edits an existing issue's title or body. The writes use the developer's `gh` login.
+- **Write plan.** Without `--apply`, the command is read-only, reads what `adp list <N>` reads for its target (#1's spec §2.4), and prints its write plan: the target's kind and status, the *writes* it would make, each with its evidence, and any *warnings*, *reports*, *stops* and findings (§2.4). The write plan carries the default branch's commit it read. A write plan is never stored.
+- **Confirm.** The skill shows the write plan, and the human confirms all of it or, for `adp closeout`, deselects tickets. Nothing is written before that.
+- **Apply.** With `--apply`, the command takes the confirmed writes as arguments (§2.4), works the write plan out again from current state, and checks every named write against it before writing anything. If any named write isn't in the new write plan, or the arguments name a write the command doesn't make, it refuses: it writes nothing, says which writes no longer hold and why, and exits 1. Otherwise it makes exactly the named writes, in a fixed order, the change ticket last. Evidence that changed without changing the writes, such as another merged PR or a new warning, doesn't refuse.
+- **What counts as no longer holding** is per command (§2.4). Deselection is only `adp closeout`'s: every other command refuses unless the named writes are exactly the write plan's.
+- **A write that fails partway** stops the run. The CLI says which writes were made and which weren't, and exits 1. Since every write plan comes from current state, re-running the write plan is safe and shows only what's left.
+- **Never more than the write plan.** No write command removes an assignee or a label, reopens an issue, or edits an existing issue's title or body. The writes use the developer's `gh` login.
 
 ### 2.4 Write commands
 
-`<N>` is an issue number, as in #1's spec §2.1. A number that isn't an issue is an error. Each command's hints for an input it doesn't take are adp.md §5's rows for its skill; *new* marks a hint §5 doesn't have, and the JSON reference holds each as a stable code, as findings are. A finding in the target's change or quickfix gives a plan with no writes (adp.md §5 Status), except for `adp abandon` (below).
+`<N>` is an issue number, as in #1's spec §2.1. A number that isn't an issue is an error. Each command's hints for an input it doesn't take are adp.md §5's rows for its skill; *new* marks a hint §5 doesn't have, and the JSON reference holds each as a stable code, as findings are. A finding in the target's change or quickfix gives a write plan with no writes (adp.md §5 Status), except for `adp abandon` (below).
 
 #### `adp quickfix [<N>] [--adr]`
 
-| Input | Plan |
+| Input | Write plan |
 |---|---|
 | No `<N>` | Write: create an issue labeled `adp:quickfix`. |
 | An open issue outside ADP | Write: add `adp:quickfix`. |
@@ -101,38 +101,38 @@ Every write command works the same way:
 
 Apply: `--apply --create --title <title> --body-file <file>` creates the issue with that title and body and the label, in one request, and reports its number. `--apply --adopt` adds the label. It refuses `--adopt` if the issue is no longer open and outside ADP, and `--create` never refuses.
 
-`--adr` changes only which quickfix tickets the plan takes. The skill doesn't offer it in this change (§2.12).
+`--adr` changes only which quickfix tickets the write plan takes. The skill doesn't offer it in this change (§2.12).
 
 #### `adp implement <N>`
 
-| Input | Plan |
+| Input | Write plan |
 |---|---|
 | An open slice or quickfix ticket with a status other than Blocked | Write: add the current user as an assignee, unless already assigned. Evidence: for a slice ticket, its change folder, the paths of `spec.md` and `design.md`, and the slice's id and title. |
 | An open issue outside ADP | Writes: add `adp:quickfix`, and add the current user as an assignee. |
 | A change ticket, a Blocked ticket, or a closed issue | No writes; adp.md §5's hint. |
 
-Warnings: assigned to anyone else, naming them; an open PR names it, listing them. Neither is a finding, and neither stops the plan.
+Warnings: assigned to anyone else, naming them; an open PR names it, listing them. Neither is a finding, and neither stops the write plan.
 
-Apply: `--apply --assign`, with `--label` when the plan adds the label. It refuses if the ticket is now closed or Blocked, if its kind changed, or if the named writes aren't exactly the plan's.
+Apply: `--apply --assign`, with `--label` when the write plan adds the label. It refuses if the ticket is now closed or Blocked, if its kind changed, or if the named writes aren't exactly the write plan's.
 
 #### `adp closeout <N>`
 
-| Input | Plan |
+| Input | Write plan |
 |---|---|
 | An open change ticket | Writes: close each slice ticket that is Ready to close, as *completed*; then, if the change would be Ready to close once those close, close the change ticket as *completed* with its closing comment. Reports: every other open slice ticket, and Needs tickets, each with its state and adp.md §5's hint. |
 | An open quickfix ticket | Write: close it as *completed*, if it's Ready to close. Otherwise a report with its hint. |
 | A slice ticket | No writes; adp.md §5's hint. |
 | A closed ticket | No writes. *New hint:* "Nothing to close." |
 
-Evidence: each ticket's merged PRs, and, when the plan closes the change, the text of the acceptance criteria. That text is `spec.md`'s top-level section headed `Acceptance criteria`, found the way #1's spec §2.6.2 finds the Slices section, or the whole `spec.md` if it has no such section.
+Evidence: each ticket's merged PRs, and, when the write plan closes the change, the text of the acceptance criteria. That text is `spec.md`'s top-level section headed `Acceptance criteria`, found the way #1's spec §2.6.2 finds the Slices section, or the whole `spec.md` if it has no such section.
 
-*New:* when every slice is dropped or closed as *not planned*, the plan doesn't close the change. It reports that nothing was delivered, with the hint to run `abandon` on the change ticket (adp.md §5 Closing).
+*New:* when every slice is dropped or closed as *not planned*, the write plan doesn't close the change. It reports that nothing was delivered, with the hint to run `abandon` on the change ticket (adp.md §5 Closing).
 
-Apply: `--apply --close <N>[,<N>…]`, with `--close-change` to close the change ticket. Each named ticket must still be Ready to close, and `--close-change` needs the change to be Ready to close once the named tickets close. The named tickets may be fewer than the plan's: that is how deselection reaches the CLI.
+Apply: `--apply --close <N>[,<N>…]`, with `--close-change` to close the change ticket. Each named ticket must still be Ready to close, and `--close-change` needs the change to be Ready to close once the named tickets close. The named tickets may be fewer than the write plan's: that is how deselection reaches the CLI.
 
 #### `adp abandon <N>`
 
-| Input | Plan |
+| Input | Write plan |
 |---|---|
 | An open change ticket | Writes: close each open slice ticket as *not planned*, then the change ticket as *not planned* with its closing comment. |
 | An open slice ticket | Write: close it as *not planned*. Warnings: each slice it blocks that isn't finished will look unblocked; and the spec and design may now promise more than will be delivered. |
@@ -141,11 +141,11 @@ Apply: `--apply --close <N>[,<N>…]`, with `--close-change` to close the change
 
 Evidence: the merged PRs that name the target and, for a change, each of its tickets, open or closed; and, for a change or quickfix ticket, the ADRs named for it (#1's spec §2.7), which stay `accepted`.
 
-Stops: an open PR naming the target or, for a change, any of its tickets, whatever its base. The plan then has no writes, lists the PRs and gives adp.md §5's hint.
+Stops: an open PR naming the target or, for a change, any of its tickets, whatever its base. The write plan then has no writes, lists the PRs and gives adp.md §5's hint.
 
-`adp abandon` decides from kinds and PRs, not status (adp.md §7). So only the findings that leave a kind unsure give a plan with no writes: `both-labels` on the target, and, for a change, `not-a-slice-ticket` or `duplicate-slice-id`. Any other finding is listed in the plan and doesn't stop it.
+`adp abandon` decides from kinds and PRs, not status (adp.md §7). So only the findings that leave a kind unsure give a write plan with no writes: `both-labels` on the target, and, for a change, `not-a-slice-ticket` or `duplicate-slice-id`. Any other finding is listed in the write plan and doesn't stop it.
 
-Apply: `--apply --close <N>[,<N>…]`, naming exactly the plan's issues, the change ticket included. It refuses if any open PR now names the target or one of its tickets, or if the set differs.
+Apply: `--apply --close <N>[,<N>…]`, naming exactly the write plan's issues, the change ticket included. It refuses if any open PR now names the target or one of its tickets, or if the set differs.
 
 #### Closing comments
 
@@ -161,7 +161,7 @@ The CLI writes the closing comment on a change ticket, for people (adp.md §5 St
     - the file already has a line that starts with `ADP-Ticket:`;
     - the PR would be a field finding as soon as it opened: `<N>` isn't an issue, or is closed, or is outside ADP (#1's spec §2.5: `pr-names-non-issue`, `pr-names-closed`, `pr-names-outside-adp`);
     - the current branch is the default branch, or isn't on the remote at the local head commit. It never pushes; the hint says to push first.
-- **No plan step.** A PR is a draft that a human merges (Principle 4), so opening one needs no confirmation of its own.
+- **No write plan.** A PR is a draft that a human merges (Principle 4), so opening one needs no confirmation of its own.
 - **Output.** The PR's number and URL.
 
 ### 2.6 Closing-keyword phrases
@@ -189,9 +189,9 @@ A PR with no `ADP-Ticket:` line is outside ADP and isn't checked for phrases, so
 
 As #1's spec §2.2 and §2.10, plus:
 
-- **Plans and apply results** are documented field by field in the JSON reference document, and tests validate the CLI's real output against it. An apply result lists each write made, with the issue or PR it made or changed.
-- **The error object gains a stable `code`** for the cases a skill acts on: `plan-changed` (apply refused; with each named write that no longer holds and why), `write-failed` (a write failed partway; with the writes made and not made), and `pr-refused` (`adp pr` refused; with each reason). Other errors keep only a message, as before.
-- **Exit status.** A plan exits 0 whenever it answered, including one with no writes, with findings or that stops on open PRs. An apply run, or `adp pr`, exits 0 once every write is made, and 1 otherwise.
+- **Write plans and apply results** are documented field by field in the JSON reference document, and tests validate the CLI's real output against it. An apply result lists each write made, with the issue or PR it made or changed.
+- **The error object gains a stable `code`** for the cases a skill acts on: `write-plan-changed` (apply refused; with each named write that no longer holds and why), `write-failed` (a write failed partway; with the writes made and not made), and `pr-refused` (`adp pr` refused; with each reason). Other errors keep only a message, as before.
+- **Exit status.** A write plan exits 0 whenever it answered, including one with no writes, with findings or that stops on open PRs. An apply run, or `adp pr`, exits 0 once every write is made, and 1 otherwise.
 
 ### 2.10 The PR template
 
@@ -231,13 +231,13 @@ This spec PR amends adp.md for the decisions this change rests on, as #32 lists 
 
 ### 2.14 Left to `design.md`
 
-The build's command and output directory; how the version reaches each built skill; how `references/` is split into files; the GraphQL or REST requests each write uses; how a plan is computed and re-checked in code; the write commands' argument parsing; the test seams, including a fake GitHub that records writes for the scenario tests; and the ADR recording that writes go in the CLI, which ends #1's read-only constraint for the CLI as a whole.
+The build's command and output directory; how the version reaches each built skill; how `references/` is split into files; the GraphQL or REST requests each write uses; how a write plan is computed and re-checked in code; the write commands' argument parsing; the test seams, including a fake GitHub that records writes for the scenario tests; and the ADR recording that writes go in the CLI, which ends #1's read-only constraint for the CLI as a whole.
 
 ## 3. Scenarios
 
 As in #1's spec §3: **CLI** rows are automated tests named by their ids, run offline against fixtures, with GitHub's writes recorded rather than made. **Skill** rows are checked by review until real use (§4).
 
-**Base state:** #1's spec §3's, plus: the current user is `@me`; `@ann` is another user; `#11`, `#12` and `#20` have no assignees; the default branch's `docs/changes/10-pay/spec.md` has a `## Acceptance criteria` section; `docs/adr/10-a.md` exists. "Refuses" means exit 1 with `plan-changed` and nothing written.
+**Base state:** #1's spec §3's, plus: the current user is `@me`; `@ann` is another user; `#11`, `#12` and `#20` have no assignees; the default branch's `docs/changes/10-pay/spec.md` has a `## Acceptance criteria` section; `docs/adr/10-a.md` exists. "Refuses" means exit 1 with `write-plan-changed` and nothing written.
 
 ### 3.1 `adp quickfix`
 
@@ -252,7 +252,7 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | Q7 | Base | `adp quickfix 20 --adr` | No writes; `#20` is the ticket |
 | Q8 | `#30` has both labels | `adp quickfix 30` | No writes; `both-labels` |
 | Q9 | Base | `adp quickfix --apply --create --title T --body-file F` | One issue created with title `T`, `F`'s body and `adp:quickfix`; its number reported |
-| Q10 | Plan as Q2; then `#30` is labeled `adp:change` | `adp quickfix 30 --apply --adopt` | Refuses |
+| Q10 | Write plan as Q2; then `#30` is labeled `adp:change` | `adp quickfix 30 --apply --adopt` | Refuses |
 | Q11 | — | `adp quickfix 5`, `adp quickfix 99` | Error: not an issue; exit 1 |
 
 ### 3.2 `adp implement`
@@ -270,8 +270,8 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | I9 | As K10 | `adp implement 11` | No writes; `duplicate-slice-id` |
 | I10 | Base | `adp implement 11 --apply --assign` | `@me` added as assignee |
 | I11 | As I3 | `adp implement 11 --apply --assign` | `@me` added; `@ann` kept |
-| I12 | Plan as I1; then `#11` is closed | `adp implement 11 --apply --assign` | Refuses |
-| I13 | Base | `adp implement 30 --apply --assign` | Refuses: the plan's label write isn't named |
+| I12 | Write plan as I1; then `#11` is closed | `adp implement 11 --apply --assign` | Refuses |
+| I13 | Base | `adp implement 30 --apply --assign` | Refuses: the write plan's label write isn't named |
 
 ### 3.3 `adp closeout`
 
@@ -283,16 +283,16 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | CL4 | `#11`, `#12` closed *completed*; no open PR names `#10` | `adp closeout 10` | Write: close `#10` only |
 | CL5 | As CL3 | `adp closeout 10 --apply --close 12 --close-change` | `#12`, then `#10`, closed *completed*; `#10`'s comment lists `S1` `#11` and `S2` `#12` *completed*, and `ADR-10-a` |
 | CL6 | As CL3 | `adp closeout 10 --apply --close-change` | Refuses: the change isn't Ready to close without `#12` |
-| CL7 | Plan as CL1; then an open PR names `#11` | `adp closeout 10 --apply --close 11` | Refuses |
+| CL7 | Write plan as CL1; then an open PR names `#11` | `adp closeout 10 --apply --close 11` | Refuses |
 | CL8 | Merged PRs name `#11` and `#12`; none open | `adp closeout 10 --apply --close 11` | `#11` closed; `#12` and `#10` left open |
-| CL9 | Merged PR names `#20` | `adp closeout 20`, then `--apply --close 20` | Plan: close `#20`; apply closes it *completed*, with no comment |
+| CL9 | Merged PR names `#20` | `adp closeout 20`, then `--apply --close 20` | Write plan: close `#20`; apply closes it *completed*, with no comment |
 | CL10 | As K10 | `adp closeout 10` | No writes; the findings |
 | CL11 | As S7; merged PR names `#11` | `adp closeout 10` | Write: close `#11`; report Needs tickets with its hint |
 | CL12 | Base | `adp closeout 10` | No writes; reports `#11` Ready to start and `#12` Blocked, each with its hint |
 | CL13 | `#10` closed | `adp closeout 10` | No writes; hint: nothing to close |
 | CL14 | `S1` dropped, `#11` closed *not planned*; `#12` closed *not planned*; no open PR names `#10` | `adp closeout 10` | No writes; report: nothing was delivered, run `abandon` |
 | CL15 | As CL3; `spec.md` has no `Acceptance criteria` section | `adp closeout 10` | Evidence is the whole `spec.md` |
-| CL16 | As CL1 | `adp closeout 10 --apply --close 11,30` | Refuses: `#30` isn't in the plan |
+| CL16 | As CL1 | `adp closeout 10 --apply --close 11,30` | Refuses: `#30` isn't in the write plan |
 
 ### 3.4 `adp abandon`
 
@@ -308,7 +308,7 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | AB8 | As AB1 | `adp abandon 10 --apply --close 11,12,10` | `#11`, `#12`, `#10` closed *not planned*; `#10`'s comment lists both slices and `ADR-10-a` |
 | AB9 | As AB1 | `adp abandon 10 --apply --close 12,10` | Refuses: the set differs |
 | AB10 | `#11` closed *completed* | `adp abandon 10` | Writes: close `#12`, then `#10` |
-| AB11 | Plan as AB1; then an open PR names `#11` | `adp abandon 10 --apply --close 11,12,10` | Refuses |
+| AB11 | Write plan as AB1; then an open PR names `#11` | `adp abandon 10 --apply --close 11,12,10` | Refuses |
 
 ### 3.5 `adp pr`
 
@@ -349,10 +349,10 @@ Each row runs `adp pr --title T --body-file F` on branch `work`, pushed at its l
 |---|---|---|---|
 | W1 | A token that can only read | Every write command without `--apply` | Works |
 | W2 | A token that can only read | `adp implement 11 --apply --assign` | Error saying the write was refused by GitHub; nothing written; exit 1 |
-| W3 | As CL8 with both named; closing `#12` fails | `adp closeout 10 --apply --close 11,12` | `write-failed`: `#11` closed, `#12` not; exit 1. A new plan shows only `#12` |
+| W3 | As CL8 with both named; closing `#12` fails | `adp closeout 10 --apply --close 11,12` | `write-failed`: `#11` closed, `#12` not; exit 1. A new write plan shows only `#12` |
 | W4 | — | `adp closeout 10 --close 11` without `--apply`, or `--apply` naming nothing | Usage error; exit 1 |
 | W5 | Any state | Every command | Working tree, index, refs and git config unchanged; at most new objects |
-| W6 | — | Every plan, apply result and error, with `--json` | Validates against the JSON reference |
+| W6 | — | Every write plan, apply result and error, with `--json` | Validates against the JSON reference |
 
 ### 3.8 The bundle
 
@@ -370,9 +370,9 @@ Each row runs `adp pr --title T --body-file F` on branch `work`, pushed at its l
 
 | Id | Given | Skill | Expect |
 |---|---|---|---|
-| SK30 | `#11` Ready to start | `adp-implement` | The approved plan includes the assignment; the first step after approval is the apply; then code |
-| SK31 | As SK30, but the apply refuses | `adp-implement` | Stops, says what changed, re-plans; no code written |
-| SK32 | Slice `S2`'s Acceptance names a row that needs a later slice | `adp-implement` on `#12` | The plan proposes a design amendment |
+| SK30 | `#11` Ready to start | `adp-implement` | The approved implementation plan includes the assignment; the first step after approval is the apply; then code |
+| SK31 | As SK30, but the apply refuses | `adp-implement` | Stops, says what changed, works out the implementation plan again; no code written |
+| SK32 | Slice `S2`'s Acceptance names a row that needs a later slice | `adp-implement` on `#12` | The implementation plan proposes a design amendment |
 | SK33 | As CL3 | `adp-closeout` on `#10` | Asks which tickets are complete and confirms the acceptance criteria, then one apply |
 | SK34 | As CL3; the human deselects `#12` | `adp-closeout` on `#10` | No question about the acceptance criteria and no apply, since nothing is left to write; reports `#12` with the hint for a deselected ticket |
 | SK35 | Any | Any skill opening a PR | Uses `adp pr`; on `pr-refused`, rewords and retries, never bypasses it |
@@ -382,7 +382,7 @@ Each row runs `adp pr --title T --body-file F` on branch `work`, pushed at its l
 
 1. Every CLI row in §3 is an automated test, named by its id, that passes on Linux and macOS without network access.
 2. W1 and W2 are tested against live GitHub with a read-only token, and pass.
-3. The JSON reference document covers every write command's plan, every apply result, `adp pr`'s output, and each error code in §2.9, and tests validate the CLI's output against it. A reviewer confirms a skill could be written from it, with the glossary, without reading the CLI's source.
+3. The JSON reference document covers every write command's write plan, every apply result, `adp pr`'s output, and each error code in §2.9, and tests validate the CLI's output against it. A reviewer confirms a skill could be written from it, with the glossary, without reading the CLI's source.
 4. The GitHub contract suite, run by hand against the scratch repository, covers every behavior in §2.11 and #1's spec §2.11, and passes.
 5. The build produces the five skills, which pass §3.8, and Claude Code loads them from this repository's gitignored `.claude/skills/`.
 6. The `adp-check` workflow fails a PR in this repository whose description has an `ADP-Ticket:` line and a closing-keyword phrase, and passes it once the phrase is reworded.

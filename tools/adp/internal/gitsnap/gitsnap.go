@@ -57,7 +57,7 @@ func RequireClone(ctx context.Context, dir string) error {
 // Paths lists every file path in repo.HeadOID, fetching that commit from
 // the repository's remote first if the clone doesn't have it.
 func Paths(ctx context.Context, dir string, repo model.Repo) ([]string, error) {
-	remote, err := findRemote(ctx, dir, repo)
+	remote, err := FindRemote(ctx, dir, repo)
 	if err != nil {
 		return nil, err
 	}
@@ -131,9 +131,9 @@ func Contents(ctx context.Context, dir string, repo model.Repo, paths []string) 
 	return files, nil
 }
 
-// findRemote returns the name of the first remote, by name, whose URL names
+// FindRemote returns the name of the first remote, by name, whose URL names
 // the repository's host, owner and name.
-func findRemote(ctx context.Context, dir string, repo model.Repo) (string, error) {
+func FindRemote(ctx context.Context, dir string, repo model.Repo) (string, error) {
 	out, err := run(ctx, dir, "config", "--get-regexp", `^remote\..*\.url$`)
 	if err != nil && len(out) == 0 {
 		out = nil // no remotes at all

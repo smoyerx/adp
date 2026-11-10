@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -341,5 +342,114 @@ func TestNoSubIssuesField(t *testing.T) {
 				t.Errorf("%s, %q: err = %v, want the sub-issues requirement", name, item.Message, err)
 			}
 		}
+	}
+}
+
+func prPage(hasNext bool, cursor string, files ...string) string {
+	var nodes []string
+	for _, f := range files {
+		typ, path, _ := strings.Cut(f, " ")
+		nodes = append(nodes, `{"path":"`+path+`","changeType":"`+typ+`"}`)
+	}
+	next, _ := json.Marshal(hasNext)
+	return `{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":40,"state":"OPEN","baseRefName":"main",` +
+		`"body":"ADP-Ticket: #11","headRefOid":"beef","files":{"pageInfo":{"hasNextPage":` + string(next) +
+		`,"endCursor":"` + cursor + `"},"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
+}
+
+func TestPRWithFilesPaging(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: `"after":null`, data: prPage(true, "f1", "MODIFIED docs/changes/10-pay/design.md")},
+		{match: `"after":"f1"`, data: prPage(false, "", "DELETED README.md")},
+	}}
+	got, err := NewReader(c, "o", "r").PR(context.Background(), 40)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := model.PR{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11", HeadOID: "beef", Files: []model.PRFile{
+		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("PR = %+v, want %+v", got, want)
+	}
+}
+
+func TestPRNotAPR(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issueOrPullRequest"}}}}
+	for _, tt := range []struct {
+		name string
+		resp fakeResponse
+		want model.NotPRError
+	}{
+		{"missing", fakeResponse{match: "issueOrPullRequest", data: `{"repository":{"issueOrPullRequest":null}}`, err: notFound}, model.NotPRError{Number: 99}},
+		{"issue", fakeResponse{match: "issueOrPullRequest", data: `{"repository":{"issueOrPullRequest":{"__typename":"Issue"}}}`}, model.NotPRError{Number: 99, IsIssue: true}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &fakeClient{t: t, responses: []fakeResponse{tt.resp}}
+			_, err := NewReader(c, "o", "r").PR(context.Background(), 99)
+			var np *model.NotPRError
+			if !errors.As(err, &np) || *np != tt.want {
+				t.Errorf("err = %v, want %+v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestHeadContents(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "headRepository", data: `{"repository":{"pullRequest":{"headRepository":{` +
+		`"f0":{"__typename":"Blob","text":"# A\n","isBinary":false,"isTruncated":false},` +
+		`"f1":{"__typename":"Blob","text":"# B\n","isBinary":false,"isTruncated":false}}}}}`}}}
+	got, err := NewReader(c, "o", "r").HeadContents(context.Background(), 40, "beef", []string{"a/design.md", `b "q"/design.md`})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]byte{"a/design.md": []byte("# A\n"), `b "q"/design.md`: []byte("# B\n")}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("HeadContents = %q, want %q", got, want)
+	}
+	// Paths go in variables, as oid:path, never into the query's text.
+	if strings.Contains(c.queries[0], "design.md") {
+		t.Errorf("a path is in the query text: %s", c.queries[0])
+	}
+}
+
+func TestHeadContentsBatches(t *testing.T) {
+	var paths []string
+	for i := range 25 {
+		paths = append(paths, fmt.Sprintf("p%d/design.md", i))
+	}
+	blob := func(from, to int) string {
+		var out []string
+		for i := from; i < to; i++ {
+			out = append(out, fmt.Sprintf(`"f%d":{"__typename":"Blob","text":"x","isBinary":false,"isTruncated":false}`, i-from))
+		}
+		return `{"repository":{"pullRequest":{"headRepository":{` + strings.Join(out, ",") + `}}}}`
+	}
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: `p0/design.md`, data: blob(0, 20)},
+		{match: `p20/design.md`, data: blob(20, 25)},
+	}}
+	got, err := NewReader(c, "o", "r").HeadContents(context.Background(), 40, "beef", paths)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 25 || len(c.queries) != 2 {
+		t.Errorf("read %d files in %d queries, want 25 in 2", len(got), len(c.queries))
+	}
+}
+
+func TestHeadContentsFails(t *testing.T) {
+	for _, tt := range []struct{ name, data, want string }{
+		{"no head repository", `{"repository":{"pullRequest":{"headRepository":null}}}`, "head repository"},
+		{"not a file", `{"repository":{"pullRequest":{"headRepository":{"f0":null}}}}`, "isn't a file"},
+		{"binary", `{"repository":{"pullRequest":{"headRepository":{"f0":{"__typename":"Blob","text":null,"isBinary":true,"isTruncated":false}}}}}`, "isn't a text file"},
+		{"truncated", `{"repository":{"pullRequest":{"headRepository":{"f0":{"__typename":"Blob","text":"x","isBinary":false,"isTruncated":true}}}}}`, "too large"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &fakeClient{t: t, responses: []fakeResponse{{match: "headRepository", data: tt.data}}}
+			_, err := NewReader(c, "o", "r").HeadContents(context.Background(), 40, "beef", []string{"d/design.md"})
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("err = %v, want %q", err, tt.want)
+			}
+		})
 	}
 }

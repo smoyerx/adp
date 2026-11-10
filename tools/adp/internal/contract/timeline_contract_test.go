@@ -157,14 +157,28 @@ func TestEditingFieldRecordsCrossReference(t *testing.T) {
 	if !has(got[wrong], corrected, "OPEN", body) {
 		t.Errorf("#%d's timeline lost its stale reference from PR #%d, or it doesn't show the current description: %+v", wrong, corrected, got[wrong])
 	}
+
+	// The reader's list of open PRs gives the same current state, base and
+	// description.
+	open, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).OpenPRs(context.Background())
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	for _, p := range []int{added, corrected} {
+		if !has(open, p, "OPEN", body) {
+			t.Errorf("reader: the open PRs lack #%d, open on %s with its current description: %+v", p, scratch.branch, open)
+		}
+	}
 }
 
 // Spec §2.11: merged PRs report MERGED, and a plain ADP-Ticket: line closes
-// nothing.
+// nothing. A closing keyword does close its issue, as completed, which P17's
+// fixture assumes.
 func TestMergedPRReportsMergedAndClosesNothing(t *testing.T) {
 	rec := newRecorder(t)
 	ticket := newIssue(t, "ticket", "Ticket.")
-	body := "ADP-Ticket: #" + num(ticket)
+	fixed := newIssue(t, "fixed", "Closed by a closing keyword.")
+	body := "ADP-Ticket: #" + num(ticket) + "\n\nFixes #" + num(fixed)
 	p := newPR(t, "merged", body)
 	mergePR(t, p)
 
@@ -174,6 +188,18 @@ func TestMergedPRReportsMergedAndClosesNothing(t *testing.T) {
 	}
 	if i := readIssues(t, rec, ticket)[ticket]; i.State != "OPEN" {
 		t.Errorf("merging PR #%d left #%d %s, want OPEN: a plain ADP-Ticket: line closed it", p, ticket, i.State)
+	}
+	deadline := time.Now().Add(90 * time.Second)
+	for {
+		i := readIssues(t, rec, fixed)[fixed]
+		if i.State == "CLOSED" && i.StateReason == "COMPLETED" {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Errorf("merging PR #%d with Fixes #%d left it %s, %s; want CLOSED, COMPLETED", p, fixed, i.State, i.StateReason)
+			break
+		}
+		time.Sleep(5 * time.Second)
 	}
 }
 

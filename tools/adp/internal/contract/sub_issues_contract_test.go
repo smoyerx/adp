@@ -3,10 +3,13 @@
 package contract
 
 import (
+	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
+
+	"adp/internal/github"
 )
 
 // Spec §2.11: `gh issue create --parent` and `--blocked-by`, and `gh issue
@@ -64,9 +67,8 @@ func TestGhSubIssueAndBlockedByOptions(t *testing.T) {
 // Spec §2.11: one GraphQL query returns the open adp:change issues with each
 // sub-issue's state, stateReason, body, labels, parent and blockedBy.
 //
-// The reader has no by-label query until S6, so the query here is the
-// suite's own; the reader's reads of the same issues are checked too. S6
-// replaces the query with the reader's.
+// The reader never reads blockedBy, so the query here is the suite's own;
+// the reader's own list of open issues by label is checked too.
 func TestOneQueryReturnsChangeTicketsWithSubIssues(t *testing.T) {
 	rec := newRecorder(t)
 	p := newIssue(t, "change", "Change ticket.", "--label", "adp:change")
@@ -165,7 +167,13 @@ func TestOneQueryReturnsChangeTicketsWithSubIssues(t *testing.T) {
 		}
 	}
 
-	issues := readIssues(t, rec, p)
+	issues, _, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Overview(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	if issues[p] == nil {
+		t.Fatalf("reader: the open adp:change issues don't include #%d", p)
+	}
 	if !issues[p].HasLabel("adp:change") {
 		t.Errorf("reader: #%d's labels are %v, want adp:change", p, issues[p].Labels)
 	}

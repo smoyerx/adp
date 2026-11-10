@@ -4,9 +4,13 @@ package contract
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -192,4 +196,123 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("head contents = %q, want %q", got, want)
 	}
+}
+
+// The reader tells an issue from a PR, and both from a number that is
+// neither, which the fixtures for L9, P2, P7, C10 and X2 assume.
+func TestReaderTellsIssuesAndPRsApart(t *testing.T) {
+	rec := newRecorder(t)
+	ctx := context.Background()
+	i := newIssue(t, "issue", "An issue.")
+	p := newPR(t, "pr", "ADP-Ticket: none")
+	missing := max(i, p) + 100000
+	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+
+	for _, c := range []struct {
+		n    int
+		isPR bool
+	}{{p, true}, {missing, false}} {
+		_, err := r.Issues(ctx, []int{c.n})
+		var ni *model.NotIssueError
+		if !errors.As(err, &ni) || ni.Number != c.n || ni.IsPR != c.isPR {
+			t.Errorf("reader: Issues(#%d) error = %v, want a NotIssueError with IsPR %v", c.n, err, c.isPR)
+		}
+	}
+	issues, notIssues, err := r.Overview(ctx, []int{i, p, missing})
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	if issues[i] == nil || issues[p] != nil || !slices.Equal(sorted(notIssues...), sorted(p, missing)) {
+		t.Errorf("reader: Overview read #%d as %+v and gave %v as not issues; want #%d an issue, and #%d and #%d not", i, issues[i], notIssues, i, p, missing)
+	}
+	for _, c := range []struct {
+		n       int
+		isIssue bool
+	}{{i, true}, {missing, false}} {
+		_, err := r.PR(ctx, c.n)
+		var np *model.NotPRError
+		if !errors.As(err, &np) || np.Number != c.n || np.IsIssue != c.isIssue {
+			t.Errorf("reader: PR(#%d) error = %v, want a NotPRError with IsIssue %v", c.n, err, c.isIssue)
+		}
+	}
+}
+
+// The change types adp check decides from, which X4, X7 and their variants
+// assume: a changed file is MODIFIED, a deleted one DELETED, and a renamed
+// one RENAMED under its new path. The PR is based on a branch of the
+// test's own, holding the files it changes, so the default branch is never
+// touched.
+func TestReaderReadsPRChangeTypes(t *testing.T) {
+	rec := newRecorder(t)
+	stamp := time.Now().UnixNano()
+	dir := fmt.Sprintf("contract/types-%d", stamp)
+	text := strings.Repeat("A line that stays the same, so GitHub sees a rename.\n", 20)
+	base := newBranch(t, fmt.Sprintf("adp-contract-types-base-%d", stamp), scratch.branch)
+	putFile(t, base, dir+"/modified.md", "before\n")
+	putFile(t, base, dir+"/deleted.md", "deleted\n")
+	putFile(t, base, dir+"/old-name.md", text)
+	head := newBranch(t, fmt.Sprintf("adp-contract-types-head-%d", stamp), base)
+	putFile(t, head, dir+"/modified.md", "after\n")
+	deleteFile(t, head, dir+"/deleted.md")
+	putFile(t, head, dir+"/new-name.md", text)
+	deleteFile(t, head, dir+"/old-name.md")
+
+	out := strings.TrimSpace(gh(t, "pr", "create", "--base", base, "--head", head,
+		"--title", scratch.tag+": change types", "--body", "ADP-Ticket: none"))
+	p, err := strconv.Atoi(out[strings.LastIndex(out, "/")+1:])
+	if err != nil {
+		t.Fatalf("no PR number in gh's output %q", out)
+	}
+	t.Cleanup(func() {
+		if out, err := ghRun("pr", "close", num(p)); err != nil {
+			t.Logf("couldn't close PR #%d: %v\n%s", p, err, out)
+		}
+	})
+
+	pr, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).PR(context.Background(), p)
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	want := []model.PRFile{
+		{Path: dir + "/deleted.md", ChangeType: "DELETED"},
+		{Path: dir + "/modified.md", ChangeType: "MODIFIED"},
+		{Path: dir + "/new-name.md", ChangeType: "RENAMED"},
+	}
+	got := slices.Clone(pr.Files)
+	slices.SortFunc(got, func(a, b model.PRFile) int { return strings.Compare(a.Path, b.Path) })
+	if !slices.Equal(got, want) {
+		t.Errorf("files = %+v, want %+v", got, want)
+	}
+}
+
+// newBranch creates a branch at from's head, deleted when the test ends.
+func newBranch(t *testing.T, name, from string) string {
+	t.Helper()
+	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+from, "--jq", ".object.sha"))
+	gh(t, "api", "-X", "POST", "repos/{owner}/{repo}/git/refs", "-f", "ref=refs/heads/"+name, "-f", "sha="+sha)
+	t.Cleanup(func() {
+		if out, err := ghRun("api", "-X", "DELETE", "repos/{owner}/{repo}/git/refs/heads/"+name); err != nil {
+			t.Logf("couldn't delete branch %s: %v\n%s", name, err, out)
+		}
+	})
+	return name
+}
+
+// putFile creates or replaces a file on a branch, in a commit of its own.
+func putFile(t *testing.T, branch, path, text string) {
+	t.Helper()
+	args := []string{"api", "-X", "PUT", "repos/{owner}/{repo}/contents/" + escapePath(path),
+		"-f", "message=Write " + path, "-f", "content=" + base64.StdEncoding.EncodeToString([]byte(text)), "-f", "branch=" + branch}
+	if sha, err := ghRun("api", "repos/{owner}/{repo}/contents/"+escapePath(path)+"?ref="+branch, "--jq", ".sha"); err == nil {
+		args = append(args, "-f", "sha="+strings.TrimSpace(sha))
+	}
+	gh(t, args...)
+}
+
+// deleteFile deletes a file on a branch, in a commit of its own.
+func deleteFile(t *testing.T, branch, path string) {
+	t.Helper()
+	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/contents/"+escapePath(path)+"?ref="+branch, "--jq", ".sha"))
+	gh(t, "api", "-X", "DELETE", "repos/{owner}/{repo}/contents/"+escapePath(path),
+		"-f", "message=Delete "+path, "-f", "sha="+sha, "-f", "branch="+branch)
 }

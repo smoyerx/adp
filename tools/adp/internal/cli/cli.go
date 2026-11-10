@@ -509,12 +509,26 @@ func findingsJSON(fs []rules.Finding) []map[string]any {
 type issueReport struct {
 	number int
 	kind   rules.Kind
+	state  string        // "open" or "closed"
 	status *rules.Status // nil when the issue has no status
+	// prs is the PRs that name a change, slice or quickfix ticket, whatever
+	// its status; nil for any other issue.
+	prs *rules.TicketPRs
+	// tickets is a change ticket's slice tickets; nil for any other issue.
+	tickets []ticketRow
 	// change is the change report for a change ticket, or a slice ticket's
 	// change; nil otherwise.
 	change   *rules.ChangeReport
 	findings []rules.Finding
 	adrs     []adr // the ADRs named for a change or quickfix ticket
+}
+
+// ticketRow is one of a change's slice tickets, with its PRs.
+type ticketRow struct {
+	number  int
+	sliceID string
+	state   string
+	prs     rules.TicketPRs
 }
 
 func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, error) {
@@ -534,7 +548,7 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 		return nil, err
 	}
 	facts := &model.Facts{Repo: repo, Issues: issues, Paths: paths}
-	r := &issueReport{number: n, kind: rules.KindOf(facts, n), findings: []rules.Finding{}}
+	r := &issueReport{number: n, kind: rules.KindOf(facts, n), state: strings.ToLower(issues[n].State), findings: []rules.Finding{}}
 
 	// The tickets whose PRs give the status: a quickfix ticket, or the
 	// change ticket the issue is or is in, with its sub-issues. Any other
@@ -581,9 +595,18 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 		return nil, err
 	}
 
+	prs := rules.PRsNaming(facts, n)
+	r.prs = &prs
 	if change == 0 {
 		r.status, r.findings = rules.QuickfixStatus(facts, n)
 		return r, nil
+	}
+	if change == n {
+		r.tickets = []ticketRow{}
+		for _, t := range rules.SliceTickets(facts, n) {
+			r.tickets = append(r.tickets, ticketRow{number: t, sliceID: rules.KindOf(facts, t).SliceID,
+				state: strings.ToLower(issues[t].State), prs: rules.PRsNaming(facts, t)})
+		}
 	}
 	c := rules.Change(facts, change)
 	r.change = &c
@@ -652,7 +675,18 @@ func statusText(s *rules.Status) string {
 }
 
 func (r *issueReport) json() map[string]any {
-	out := map[string]any{"number": r.number, "kind": string(r.kind.Name), "status": statusJSON(r.status, r.kind.Name == rules.KindChange)}
+	out := map[string]any{"number": r.number, "kind": string(r.kind.Name), "state": r.state,
+		"status": statusJSON(r.status, r.kind.Name == rules.KindChange)}
+	if r.prs != nil {
+		out["prs"] = prsJSON(*r.prs)
+	}
+	if r.tickets != nil {
+		tickets := []map[string]any{}
+		for _, t := range r.tickets {
+			tickets = append(tickets, map[string]any{"number": t.number, "slice_id": t.sliceID, "state": t.state, "prs": prsJSON(t.prs)})
+		}
+		out["tickets"] = tickets
+	}
 	switch r.kind.Name {
 	case rules.KindChange:
 		out["folder"] = folderJSON(r.change.Folder)
@@ -667,6 +701,31 @@ func (r *issueReport) json() map[string]any {
 		out["adrs"] = adrsJSON(r.adrs)
 	}
 	return out
+}
+
+func prsJSON(p rules.TicketPRs) map[string]any {
+	return map[string]any{"open": p.Open, "merged": p.Merged}
+}
+
+// prsText is the PRs that name a ticket, for people.
+func prsText(p rules.TicketPRs) string {
+	var parts []string
+	for _, l := range []struct {
+		name string
+		ns   []int
+	}{{"open", p.Open}, {"merged", p.Merged}} {
+		if len(l.ns) > 0 {
+			var ns []string
+			for _, n := range l.ns {
+				ns = append(ns, fmt.Sprintf("#%d", n))
+			}
+			parts = append(parts, l.name+" "+strings.Join(ns, ", "))
+		}
+	}
+	if len(parts) == 0 {
+		return "none"
+	}
+	return strings.Join(parts, "; ")
 }
 
 func (r *issueReport) text(w io.Writer) {
@@ -699,6 +758,20 @@ func (r *issueReport) text(w io.Writer) {
 		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
 	default:
 		fmt.Fprintf(w, "#%d: no kind; this issue needs attention\n", r.number)
+	}
+	fmt.Fprintf(w, "state: %s\n", r.state)
+	if r.prs != nil && r.status == nil {
+		fmt.Fprintf(w, "PRs naming it: %s\n", prsText(*r.prs))
+	}
+	if r.tickets != nil {
+		if len(r.tickets) == 0 {
+			fmt.Fprintln(w, "slice tickets: none")
+		} else {
+			fmt.Fprintln(w, "slice tickets:")
+			for _, t := range r.tickets {
+				fmt.Fprintf(w, "  #%d %s: %s; PRs naming it: %s\n", t.number, t.sliceID, t.state, prsText(t.prs))
+			}
+		}
 	}
 	if r.kind.Name == rules.KindChange || r.kind.Name == rules.KindQuickfix {
 		if len(r.adrs) == 0 {

@@ -77,10 +77,10 @@ Needs `gh` 2.103.3 or later and Go. From `tools/adp`:
 
 ```bash
 ADP_SCRATCH_REPO=smoyerx/adp-scratch ADP_SCRATCH_TOKEN=<the token> \
-  go test -count=1 -timeout 40m -tags contract -v ./internal/contract/...
+  go test -count=1 -timeout 15m -tags contract -v ./internal/contract/...
 ```
 
-The PR tests take several minutes each: they wait for the stub `adp-check` to run after each edit, and to pass before merging, and for GitHub to record each cross-reference. The stub workflow, not the real `adp check`, is what runs in the scratch repository: these tests check GitHub's behavior, which the real workflow relies on.
+A run takes about 7 minutes, most of it in the PR tests, which wait for the stub `adp-check` to run after each edit, and to pass before merging, and for GitHub to record each cross-reference. The stub workflow, not the real `adp check`, is what runs in the scratch repository: these tests check GitHub's behavior, which the real workflow relies on.
 
 `ADP_SCRATCH_REPO` is `owner/name`, or `host/owner/name` for a host other than github.com. The suite gives `gh` the token through `GH_TOKEN`, so your own `gh` login isn't used.
 

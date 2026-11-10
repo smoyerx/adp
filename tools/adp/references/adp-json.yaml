@@ -24,8 +24,9 @@
 #
 # A status object's fields are written out once, at "list <N>"'s
 # result.status, and reused by YAML alias (*status_fields) wherever a status
-# appears. A slice (*slice_item) and a finding (*finding_item) are likewise
-# written out once, in "list <N>", and reused by the overview forms.
+# appears. A slice (*slice_item), a finding (*finding_item) and an ADR
+# (*adr_item) are likewise written out once, in "list <N>", and reused by
+# the other forms.
 #
 # Every scalar is quoted, so YAML reads values such as "#11" or "none" as
 # text.
@@ -278,6 +279,38 @@ commands:
                     type: "string"
                     always: "true"
                     description: "The problem, for people."
+      adrs:
+        type: "array"
+        always: "false"
+        description: "Present when kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch (spec §2.7), ordered by path; empty when there is none. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record (adp.md §8). It doesn't depend on the ticket's status or findings."
+        items: &adr_item
+          type: "object"
+          always: "true"
+          description: "One ADR: a *.md file, other than README.md, directly in a <scope>/docs/adr/ or docs/adr/ directory."
+          fields:
+            name:
+              type: "string"
+              always: "true"
+              description: "How the ADR is referred to: \"ADR-<N>-<slug>\" for a file <N>-<slug>.md, <N> a positive integer with no leading zero; otherwise, such as for an ADR from before ADP was adopted, the file name without .md."
+            path:
+              type: "string"
+              always: "true"
+              description: "The file's path on the default branch, such as \"libs/x/docs/adr/10-use-go.md\"."
+            scope:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "The path above docs/, such as \"libs/x\", or null for the root docs/adr/."
+            status:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "The frontmatter's status, \"accepted\" or \"superseded\"; null when the file has no frontmatter, it doesn't parse, or it has any other status. None of these is a finding."
+            superseded_by:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "The frontmatter's superseded_by, such as \"ADR-12-y\", when it is a non-empty string; null otherwise. It is read whatever status is."
 
   "list":
     command: "list"
@@ -395,6 +428,15 @@ commands:
               always: "true"
               description: "The findings that belong to the change, each with its hint; empty when there is none, and non-empty exactly when status is null."
               items: *finding_item
+  "list --adrs":
+    command: "list"
+    description: "`adp list --adrs [<scope>]`: every ADR on the default branch's head commit, or, given a scope, only the ADRs directly in <scope>/docs/adr/, not those of scopes nested inside it; \".\" selects the root docs/adr/. A scope that isn't a directory on the default branch is an error; one with no docs/adr/ gives an empty list. It reads no issues or PRs, and reports no findings."
+    result:
+      adrs:
+        type: "array"
+        always: "true"
+        description: "The ADRs, ordered by path; empty when there is none."
+        items: *adr_item
 
 findings:
   - code: "both-labels"

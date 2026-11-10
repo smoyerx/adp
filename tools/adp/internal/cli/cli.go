@@ -112,9 +112,9 @@ func newRoot(src model.Source, asJSON *bool) *cobra.Command {
 }
 
 func newList(src model.Source, asJSON *bool) *cobra.Command {
-	var changes bool
+	var changes, adrs bool
 	cmd := &cobra.Command{
-		Use:   "list [<N>]",
+		Use:   "list [<N> | --changes | --adrs [<scope>]]",
 		Short: "Show open work, or an issue's kind and status",
 		Long: `adp list shows the open work: every open change ticket, with its folder and its slices'
 statuses; every open quickfix ticket, with its status; and everything that needs attention.
@@ -123,10 +123,18 @@ its findings in place of a status.
 
 adp list <N> shows issue #N's kind and status, with the PRs that name it. For a change ticket,
 it shows the change folder on the default branch and each slice with its ticket and status; for a
-slice ticket, its change's status too. <N> may have a leading #.
+slice ticket, its change's status too; for a change or quickfix ticket, the ADRs named for it
+(files <N>-*.md in any docs/adr/). <N> may have a leading #.
+
+adp list --adrs lists every ADR on the default branch, with its scope, status and
+superseded_by. Given a scope, it lists only the ADRs directly in <scope>/docs/adr/; "." is
+the root docs/adr/.
 
 Run it inside a clone of the repository.`,
 		Args: func(_ *cobra.Command, args []string) error {
+			if adrs && len(args) > 1 {
+				return errors.New("adp list --adrs takes at most one scope")
+			}
 			if len(args) > 1 {
 				return errors.New("adp list takes at most one issue number")
 			}
@@ -135,7 +143,21 @@ Run it inside a clone of the repository.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var result any
 			var text func(io.Writer)
-			if len(args) == 0 {
+			if adrs {
+				if changes {
+					return errors.New("--adrs and --changes can't be used together")
+				}
+				scope := ""
+				if len(args) == 1 {
+					scope = args[0]
+				}
+				list, err := listADRs(cmd.Context(), src, scope, len(args) == 1)
+				if err != nil {
+					return err
+				}
+				result = map[string]any{"adrs": adrsJSON(list)}
+				text = func(w io.Writer) { writeADRs(w, list, "") }
+			} else if len(args) == 0 {
 				report, err := listOverview(cmd.Context(), src)
 				if err != nil {
 					return err
@@ -168,7 +190,109 @@ Run it inside a clone of the repository.`,
 		},
 	}
 	cmd.Flags().BoolVar(&changes, "changes", false, "show only the open change tickets, each with its folder and status")
+	cmd.Flags().BoolVar(&adrs, "adrs", false, "list the ADRs, or with a scope, only those in <scope>/docs/adr/")
 	return cmd
+}
+
+// adr is an ADR with its frontmatter's values, "" for none.
+type adr struct {
+	grammar.ADR
+	status, supersededBy string
+}
+
+// readADRs reads the frontmatter of the given ADRs, along with any other
+// files, in one Contents call, and returns the ADRs and the other files.
+func readADRs(ctx context.Context, src model.Source, repo model.Repo, list []grammar.ADR, others ...string) ([]adr, map[string][]byte, error) {
+	paths := slices.Clone(others)
+	for _, a := range list {
+		paths = append(paths, a.Path)
+	}
+	out := []adr{}
+	if len(paths) == 0 {
+		return out, map[string][]byte{}, nil
+	}
+	files, err := src.Contents(ctx, repo, paths)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, a := range list {
+		status, by := grammar.ParseADRFrontmatter(files[a.Path])
+		out = append(out, adr{ADR: a, status: status, supersededBy: by})
+	}
+	return out, files, nil
+}
+
+// listADRs lists the ADRs on the default branch, or with hasScope, only
+// those directly in <scope>/docs/adr/ (spec §2.7).
+func listADRs(ctx context.Context, src model.Source, scope string, hasScope bool) ([]adr, error) {
+	if err := src.RequireClone(ctx); err != nil {
+		return nil, err
+	}
+	repo, err := src.Repo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := src.Tree(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	all := grammar.ADRs(paths)
+	if hasScope {
+		dir := strings.TrimSuffix(scope, "/")
+		if dir == "." {
+			dir = ""
+		} else if dir == "" || !slices.ContainsFunc(paths, func(p string) bool { return strings.HasPrefix(p, dir+"/") }) {
+			return nil, fmt.Errorf("%s isn't a directory on %s's head commit", scope, repo.DefaultBranch)
+		}
+		all = slices.DeleteFunc(all, func(a grammar.ADR) bool { return a.Scope != dir })
+	}
+	list, _, err := readADRs(ctx, src, repo, all)
+	return list, err
+}
+
+// namedFor gives the ADRs named for ticket n: files <n>-*.md in any
+// docs/adr/ (spec §2.7).
+func namedFor(paths []string, n int) []grammar.ADR {
+	var out []grammar.ADR
+	prefix := fmt.Sprintf("%d-", n)
+	for _, a := range grammar.ADRs(paths) {
+		if strings.HasPrefix(strings.TrimPrefix(a.Path, a.Dir), prefix) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+func adrsJSON(list []adr) []map[string]any {
+	str := func(s string) any {
+		if s == "" {
+			return nil
+		}
+		return s
+	}
+	out := []map[string]any{}
+	for _, a := range list {
+		out = append(out, map[string]any{"name": a.Name, "path": a.Path, "scope": str(a.Scope),
+			"status": str(a.status), "superseded_by": str(a.supersededBy)})
+	}
+	return out
+}
+
+// writeADRs writes one line per ADR: its name, path and status.
+func writeADRs(w io.Writer, list []adr, indent string) {
+	if len(list) == 0 {
+		fmt.Fprintf(w, "%sno ADRs\n", indent)
+	}
+	for _, a := range list {
+		status := a.status
+		switch {
+		case status == "":
+			status = "no status"
+		case status == "superseded" && a.supersededBy != "":
+			status = "superseded by " + a.supersededBy
+		}
+		fmt.Fprintf(w, "%s%s  %s  %s\n", indent, a.Name, a.Path, status)
+	}
 }
 
 // listOverview reads what spec §2.4 lists and works out the open work.
@@ -386,6 +510,7 @@ type issueReport struct {
 	// change; nil otherwise.
 	change   *rules.ChangeReport
 	findings []rules.Finding
+	adrs     []adr // the ADRs named for a change or quickfix ticket
 }
 
 func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, error) {
@@ -430,13 +555,20 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 		}
 		return r, nil
 	}
+	var design []string
 	if change != 0 {
 		tickets = append([]int{change}, issues[change].SubIssues...)
 		if path := rules.DesignPath(paths, change); path != "" {
-			if facts.Files, err = src.Contents(ctx, repo, []string{path}); err != nil {
-				return nil, err
-			}
+			design = []string{path}
 		}
+	}
+	// A change or quickfix ticket's ADRs, read with its design.md.
+	named := []grammar.ADR{}
+	if change == n || change == 0 {
+		named = namedFor(paths, n)
+	}
+	if r.adrs, facts.Files, err = readADRs(ctx, src, repo, named, design...); err != nil {
+		return nil, err
 	}
 	if facts.OpenPRs, err = src.OpenPRs(ctx, repo); err != nil {
 		return nil, err
@@ -527,6 +659,9 @@ func (r *issueReport) json() map[string]any {
 		out["change_status"] = statusJSON(r.change.Status, true)
 	}
 	out["findings"] = findingsJSON(r.findings)
+	if r.kind.Name == rules.KindChange || r.kind.Name == rules.KindQuickfix {
+		out["adrs"] = adrsJSON(r.adrs)
+	}
 	return out
 }
 
@@ -560,6 +695,14 @@ func (r *issueReport) text(w io.Writer) {
 		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
 	default:
 		fmt.Fprintf(w, "#%d: no kind; this issue needs attention\n", r.number)
+	}
+	if r.kind.Name == rules.KindChange || r.kind.Name == rules.KindQuickfix {
+		if len(r.adrs) == 0 {
+			fmt.Fprintln(w, "ADRs: none")
+		} else {
+			fmt.Fprintln(w, "ADRs:")
+			writeADRs(w, r.adrs, "  ")
+		}
 	}
 	if len(r.findings) > 0 {
 		fmt.Fprintln(w, "needs attention:")

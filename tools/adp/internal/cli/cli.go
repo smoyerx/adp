@@ -112,33 +112,270 @@ func newRoot(src model.Source, asJSON *bool) *cobra.Command {
 }
 
 func newList(src model.Source, asJSON *bool) *cobra.Command {
-	return &cobra.Command{
-		Use:   "list <N>",
-		Short: "Show an issue's kind and status",
-		Long:  "adp list <N> shows issue #N's kind and status, with the PRs that name it. For a change ticket,\nit shows the change folder on the default branch and each slice with its ticket and status; for a\nslice ticket, its change's status too. Run it inside a clone of the repository. <N> may have a leading #.",
+	var changes bool
+	cmd := &cobra.Command{
+		Use:   "list [<N>]",
+		Short: "Show open work, or an issue's kind and status",
+		Long: `adp list shows the open work: every open change ticket, with its folder and its slices'
+statuses; every open quickfix ticket, with its status; and everything that needs attention.
+adp list --changes shows only the open change tickets, each with its folder and status, or
+its findings in place of a status.
+
+adp list <N> shows issue #N's kind and status, with the PRs that name it. For a change ticket,
+it shows the change folder on the default branch and each slice with its ticket and status; for a
+slice ticket, its change's status too. <N> may have a leading #.
+
+Run it inside a clone of the repository.`,
 		Args: func(_ *cobra.Command, args []string) error {
-			if len(args) != 1 {
-				return errors.New("adp list takes one issue number")
+			if len(args) > 1 {
+				return errors.New("adp list takes at most one issue number")
 			}
 			return nil
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
-			n, ok := grammar.ParseIssueNumber(args[0])
-			if !ok {
-				return fmt.Errorf("%q isn't an issue number", args[0])
-			}
-			report, err := listIssue(cmd.Context(), src, n)
-			if err != nil {
-				return err
+			var result any
+			var text func(io.Writer)
+			if len(args) == 0 {
+				report, err := listOverview(cmd.Context(), src)
+				if err != nil {
+					return err
+				}
+				if changes {
+					result, text = changesJSON(report), func(w io.Writer) { changesText(w, report) }
+				} else {
+					result, text = overviewJSON(report), func(w io.Writer) { overviewText(w, report) }
+				}
+			} else {
+				if changes {
+					return errors.New("--changes takes no issue number")
+				}
+				n, ok := grammar.ParseIssueNumber(args[0])
+				if !ok {
+					return fmt.Errorf("%q isn't an issue number", args[0])
+				}
+				report, err := listIssue(cmd.Context(), src, n)
+				if err != nil {
+					return err
+				}
+				result, text = report.json(), report.text
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "list", Result: report.json()})
+				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "list", Result: result})
 			} else {
-				report.text(cmd.OutOrStdout())
+				text(cmd.OutOrStdout())
 			}
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&changes, "changes", false, "show only the open change tickets, each with its folder and status")
+	return cmd
+}
+
+// listOverview reads what spec §2.4 lists and works out the open work.
+func listOverview(ctx context.Context, src model.Source) (*rules.OverviewReport, error) {
+	if err := src.RequireClone(ctx); err != nil {
+		return nil, err
+	}
+	repo, err := src.Repo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	paths, err := src.Tree(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	prs, err := src.OpenPRs(ctx, repo)
+	if err != nil {
+		return nil, err
+	}
+	// Every change folder's issue, and each issue an open PR names.
+	wanted := map[int]bool{}
+	var designs []string
+	for _, folder := range grammar.ChangeFolders(paths) {
+		wanted[folder.Number] = true
+		if folder.HasDesign {
+			designs = append(designs, folder.Path+"design.md")
+		}
+	}
+	for _, pr := range prs {
+		if line := grammar.ParseTicketLine(pr.Body); line.Status == grammar.LineValid && !line.None {
+			wanted[line.Number] = true
+		}
+	}
+	numbers := make([]int, 0, len(wanted))
+	for n := range wanted {
+		numbers = append(numbers, n)
+	}
+	slices.Sort(numbers)
+	issues, notIssues, err := src.Overview(ctx, repo, numbers)
+	if err != nil {
+		return nil, err
+	}
+	facts := &model.Facts{Repo: repo, Issues: issues, Paths: paths, OpenPRs: prs, NotIssues: notIssues}
+	if len(designs) > 0 {
+		if facts.Files, err = src.Contents(ctx, repo, designs); err != nil {
+			return nil, err
+		}
+	}
+	if facts.Referencing, err = src.Timeline(ctx, repo, rules.OpenTickets(facts)); err != nil {
+		return nil, err
+	}
+	report := rules.Overview(facts)
+	return &report, nil
+}
+
+func folderJSON(folder string) any {
+	if folder == "" {
+		return nil
+	}
+	return folder
+}
+
+func overviewJSON(r *rules.OverviewReport) map[string]any {
+	changes := []map[string]any{}
+	for _, c := range r.Changes {
+		changes = append(changes, map[string]any{"number": c.Number, "folder": folderJSON(c.Folder),
+			"status": statusJSON(c.Status, true), "slices": slicesJSON(c.Slices)})
+	}
+	quickfixes := []map[string]any{}
+	for _, q := range r.Quickfixes {
+		quickfixes = append(quickfixes, map[string]any{"number": q.Number, "status": statusJSON(q.Status, true)})
+	}
+	return map[string]any{"changes": changes, "quickfixes": quickfixes, "findings": findingsJSON(r.Findings)}
+}
+
+func changesJSON(r *rules.OverviewReport) map[string]any {
+	changes := []map[string]any{}
+	for _, c := range r.Changes {
+		changes = append(changes, map[string]any{"number": c.Number, "folder": folderJSON(c.Folder),
+			"status": statusJSON(c.Status, true), "findings": findingsJSON(c.Findings)})
+	}
+	return map[string]any{"changes": changes}
+}
+
+// changeLine is an overview's line for a change ticket.
+func changeLine(w io.Writer, c rules.OverviewChange) {
+	folder := c.Folder
+	if folder == "" {
+		folder = "no folder on the default branch"
+	}
+	fmt.Fprintf(w, "  #%d: %s; status: %s\n", c.Number, folder, statusText(c.Status))
+}
+
+func overviewText(w io.Writer, r *rules.OverviewReport) {
+	fmt.Fprintln(w, "changes:")
+	if len(r.Changes) == 0 {
+		fmt.Fprintln(w, "  none open")
+	}
+	for _, c := range r.Changes {
+		changeLine(w, c)
+		writeSlices(w, c.Slices, "    ")
+	}
+	fmt.Fprintln(w, "quickfixes:")
+	if len(r.Quickfixes) == 0 {
+		fmt.Fprintln(w, "  none open")
+	}
+	for _, q := range r.Quickfixes {
+		fmt.Fprintf(w, "  #%d: %s\n", q.Number, statusText(q.Status))
+	}
+	if len(r.Findings) == 0 {
+		fmt.Fprintln(w, "needs attention: nothing")
+		return
+	}
+	fmt.Fprintln(w, "needs attention:")
+	writeFindings(w, r.Findings, "  ")
+}
+
+func changesText(w io.Writer, r *rules.OverviewReport) {
+	fmt.Fprintln(w, "changes:")
+	if len(r.Changes) == 0 {
+		fmt.Fprintln(w, "  none open")
+	}
+	for _, c := range r.Changes {
+		changeLine(w, c)
+		if len(c.Findings) > 0 {
+			fmt.Fprintln(w, "    needs attention:")
+			writeFindings(w, c.Findings, "      ")
+		}
+	}
+}
+
+// writeSlices writes one line per slice, each with its ticket and status.
+func writeSlices(w io.Writer, rows []rules.SliceRow, indent string) {
+	for _, s := range rows {
+		ticket := "no ticket"
+		if s.Ticket != 0 {
+			ticket = fmt.Sprintf("#%d", s.Ticket)
+		}
+		blocked := "none"
+		if len(s.BlockedBy) > 0 {
+			blocked = strings.Join(s.BlockedBy, ", ")
+		}
+		fmt.Fprintf(w, "%s%s %s: %s; blocked by: %s", indent, s.ID, ticket, s.Title, blocked)
+		if s.Dropped != nil {
+			fmt.Fprintf(w, "; dropped: %s", *s.Dropped)
+		}
+		if s.Ticket != 0 {
+			fmt.Fprintf(w, "; status: %s", statusText(s.Status))
+		}
+		fmt.Fprintln(w)
+	}
+}
+
+// writeFindings writes each finding with its problems and its hint.
+func writeFindings(w io.Writer, fs []rules.Finding, indent string) {
+	for _, f := range fs {
+		fmt.Fprintf(w, "%s%s: %s\n", indent, f.Code, f.Message)
+		for _, p := range f.Problems {
+			if p.Line != 0 {
+				fmt.Fprintf(w, "%s  line %d: %s\n", indent, p.Line, p.Message)
+			} else {
+				fmt.Fprintf(w, "%s  %s\n", indent, p.Message)
+			}
+		}
+		fmt.Fprintf(w, "%s  hint: %s\n", indent, f.Hint())
+	}
+}
+
+// slicesJSON is a change's slices, or null when there is no design to read.
+func slicesJSON(rows []rules.SliceRow) any {
+	if rows == nil {
+		return nil
+	}
+	out := []map[string]any{}
+	for _, s := range rows {
+		row := map[string]any{"id": s.ID, "title": s.Title, "blocked_by": s.BlockedBy, "dropped": nil, "ticket": nil,
+			"status": statusJSON(s.Status, false)}
+		if s.Dropped != nil {
+			row["dropped"] = *s.Dropped
+		}
+		if s.Ticket != 0 {
+			row["ticket"] = s.Ticket
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func findingsJSON(fs []rules.Finding) []map[string]any {
+	out := []map[string]any{}
+	for _, f := range fs {
+		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "issues": f.Issues, "prs": f.PRs,
+			"folders": f.Folders, "slices": f.Slices, "changes": f.Changes, "quickfixes": f.Quickfixes}
+		if f.Code == "design-invalid" {
+			problems := []map[string]any{}
+			for _, p := range f.Problems {
+				var line any
+				if p.Line != 0 {
+					line = p.Line
+				}
+				problems = append(problems, map[string]any{"line": line, "message": p.Message})
+			}
+			doc["problems"] = problems
+		}
+		out = append(out, doc)
+	}
+	return out
 }
 
 type issueReport struct {
@@ -223,9 +460,10 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	return r, nil
 }
 
-// statusJSON is a status object, or null for no status. A change ticket's
-// status has no blockers, since a change is never Blocked.
-func statusJSON(s *rules.Status, change bool) any {
+// statusJSON is a status object, or null for no status. With unblocked it
+// has no blockers: a change is never Blocked, and in the overview neither
+// is a quickfix.
+func statusJSON(s *rules.Status, unblocked bool) any {
 	if s == nil {
 		return nil
 	}
@@ -234,7 +472,7 @@ func statusJSON(s *rules.Status, change bool) any {
 		reason = s.CloseReason
 	}
 	out := map[string]any{"value": string(s.Value), "close_reason": reason, "open_prs": s.OpenPRs, "merged_prs": s.MergedPRs}
-	if !change {
+	if !unblocked {
 		out["blockers"] = s.Blockers
 	}
 	return out
@@ -281,49 +519,14 @@ func (r *issueReport) json() map[string]any {
 	out := map[string]any{"number": r.number, "kind": string(r.kind.Name), "status": statusJSON(r.status, r.kind.Name == rules.KindChange)}
 	switch r.kind.Name {
 	case rules.KindChange:
-		out["folder"] = nil
-		if r.change.Folder != "" {
-			out["folder"] = r.change.Folder
-		}
-		out["slices"] = nil
-		if r.change.Slices != nil {
-			slices := []map[string]any{}
-			for _, s := range r.change.Slices {
-				row := map[string]any{"id": s.ID, "title": s.Title, "blocked_by": s.BlockedBy, "dropped": nil, "ticket": nil,
-					"status": statusJSON(s.Status, false)}
-				if s.Dropped != nil {
-					row["dropped"] = *s.Dropped
-				}
-				if s.Ticket != 0 {
-					row["ticket"] = s.Ticket
-				}
-				slices = append(slices, row)
-			}
-			out["slices"] = slices
-		}
+		out["folder"] = folderJSON(r.change.Folder)
+		out["slices"] = slicesJSON(r.change.Slices)
 	case rules.KindSlice:
 		out["change"] = r.kind.Change
 		out["slice_id"] = r.kind.SliceID
 		out["change_status"] = statusJSON(r.change.Status, true)
 	}
-	findings := []map[string]any{}
-	for _, f := range r.findings {
-		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "issues": f.Issues, "prs": f.PRs,
-			"folders": f.Folders, "slices": f.Slices, "changes": f.Changes, "quickfixes": f.Quickfixes}
-		if f.Code == "design-invalid" {
-			problems := []map[string]any{}
-			for _, p := range f.Problems {
-				var line any
-				if p.Line != 0 {
-					line = p.Line
-				}
-				problems = append(problems, map[string]any{"line": line, "message": p.Message})
-			}
-			doc["problems"] = problems
-		}
-		findings = append(findings, doc)
-	}
-	out["findings"] = findings
+	out["findings"] = findingsJSON(r.findings)
 	return out
 }
 
@@ -340,24 +543,7 @@ func (r *issueReport) text(w io.Writer) {
 		switch {
 		case r.change.Slices != nil:
 			fmt.Fprintln(w, "slices:")
-			for _, s := range r.change.Slices {
-				ticket := "no ticket"
-				if s.Ticket != 0 {
-					ticket = fmt.Sprintf("#%d", s.Ticket)
-				}
-				blocked := "none"
-				if len(s.BlockedBy) > 0 {
-					blocked = strings.Join(s.BlockedBy, ", ")
-				}
-				fmt.Fprintf(w, "  %s %s: %s; blocked by: %s", s.ID, ticket, s.Title, blocked)
-				if s.Dropped != nil {
-					fmt.Fprintf(w, "; dropped: %s", *s.Dropped)
-				}
-				if s.Ticket != 0 {
-					fmt.Fprintf(w, "; status: %s", statusText(s.Status))
-				}
-				fmt.Fprintln(w)
-			}
+			writeSlices(w, r.change.Slices, "  ")
 		case r.change.Folder != "" && len(r.findings) == 0:
 			fmt.Fprintln(w, "slices: none; the folder has no design.md")
 		case r.change.Folder != "":
@@ -377,16 +563,6 @@ func (r *issueReport) text(w io.Writer) {
 	}
 	if len(r.findings) > 0 {
 		fmt.Fprintln(w, "needs attention:")
-		for _, f := range r.findings {
-			fmt.Fprintf(w, "  %s: %s\n", f.Code, f.Message)
-			for _, p := range f.Problems {
-				if p.Line != 0 {
-					fmt.Fprintf(w, "    line %d: %s\n", p.Line, p.Message)
-				} else {
-					fmt.Fprintf(w, "    %s\n", p.Message)
-				}
-			}
-			fmt.Fprintf(w, "    hint: %s\n", f.Hint())
-		}
+		writeFindings(w, r.findings, "  ")
 	}
 }

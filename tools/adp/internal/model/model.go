@@ -66,6 +66,10 @@ type Facts struct {
 	// candidates: only a PR's current ADP-Ticket: field decides whether it
 	// names the ticket (spec §2.3).
 	Referencing map[int][]PR
+	// NotIssues is the numbers read that aren't issues in the repository,
+	// such as PRs' numbers: change-folder numbers and numbers open PRs
+	// name, read by the overview.
+	NotIssues []int
 }
 
 // Source reads facts. The real one reads GitHub and the local clone; tests
@@ -79,6 +83,10 @@ type Source interface {
 	// sub-issues, and its own sub-issues. A number that isn't an issue is a
 	// *NotIssueError.
 	Issues(ctx context.Context, repo Repo, numbers []int) (map[int]*Issue, error)
+	// Overview reads every open issue with an ADP label, each with its
+	// sub-issues, and each of numbers as Issues reads it. The numbers that
+	// aren't issues, PRs' included, are returned rather than an error.
+	Overview(ctx context.Context, repo Repo, numbers []int) (map[int]*Issue, []int, error)
 	// Tree lists every file path in repo.HeadOID.
 	Tree(ctx context.Context, repo Repo) ([]string, error)
 	// Contents reads files in repo.HeadOID, after Tree. A path that isn't

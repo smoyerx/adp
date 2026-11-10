@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -46,9 +47,47 @@ func (r *Reader) vars() map[string]any {
 
 func (r *Reader) do(ctx context.Context, what, query string, vars map[string]any, resp any) error {
 	if err := r.client.DoWithContext(ctx, query, vars, resp); err != nil {
-		return fmt.Errorf("reading %s from GitHub: %w", what, err)
+		return readError(what, err)
 	}
 	return nil
+}
+
+// FeatureError says the GitHub host lacks a feature ADP requires (spec
+// §2.10, A missing feature is an unmet requirement).
+type FeatureError struct {
+	Feature string
+}
+
+func (e *FeatureError) Error() string {
+	return fmt.Sprintf("this GitHub host doesn't support %s, which ADP requires", e.Feature)
+}
+
+// features maps the fields the reader queries that not every GitHub host
+// has to the feature each belongs to.
+var features = map[string]string{"subIssues": "sub-issues", "parent": "sub-issues"}
+
+var undefinedFieldRe = regexp.MustCompile(`^Field '(\w+)' doesn't exist on type`)
+
+// readError is a failed read of what. A GraphQL error saying a field
+// doesn't exist is reported as the feature the host lacks; the reader never
+// probes the host.
+func readError(what string, err error) error {
+	var gqlErr *api.GraphQLError
+	if errors.As(err, &gqlErr) {
+		for _, e := range gqlErr.Errors {
+			field, _ := e.Extensions["fieldName"].(string)
+			if code, _ := e.Extensions["code"].(string); code != "undefinedField" {
+				field = ""
+			}
+			if m := undefinedFieldRe.FindStringSubmatch(e.Message); m != nil {
+				field = m[1]
+			}
+			if feature, ok := features[field]; ok {
+				return &FeatureError{Feature: feature}
+			}
+		}
+	}
+	return fmt.Errorf("reading %s from GitHub: %w", what, err)
 }
 
 // Repo reads the repository's default branch and its head commit.
@@ -130,11 +169,12 @@ type numberedNode struct {
 // *model.NotIssueError.
 func (r *Reader) Issues(ctx context.Context, numbers []int) (map[int]*model.Issue, error) {
 	b := newBuilder()
-	for start := 0; start < len(numbers); start += IssuesPerQuery {
-		end := min(start+IssuesPerQuery, len(numbers))
-		if err := r.issueBatch(ctx, numbers[start:end], b); err != nil {
-			return nil, err
-		}
+	notIssues, err := r.byNumber(ctx, numbers, b)
+	if err != nil {
+		return nil, err
+	}
+	if len(notIssues) > 0 {
+		return nil, &notIssues[0]
 	}
 	if err := r.followPages(ctx, b); err != nil {
 		return nil, err
@@ -142,9 +182,95 @@ func (r *Reader) Issues(ctx context.Context, numbers []int) (map[int]*model.Issu
 	return b.issues, nil
 }
 
+// Overview reads every open issue with an ADP label, each with its
+// sub-issues, and each of numbers as Issues does. It returns the numbers
+// that aren't issues, PRs' included, rather than an error.
+func (r *Reader) Overview(ctx context.Context, numbers []int) (map[int]*model.Issue, []int, error) {
+	b := newBuilder()
+	for _, label := range []string{model.LabelChange, model.LabelQuickfix} {
+		if err := r.labeled(ctx, label, b); err != nil {
+			return nil, nil, err
+		}
+	}
+	notIssues, err := r.byNumber(ctx, numbers, b)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := r.followPages(ctx, b); err != nil {
+		return nil, nil, err
+	}
+	var out []int
+	for _, e := range notIssues {
+		out = append(out, e.Number)
+	}
+	return b.issues, out, nil
+}
+
+func (r *Reader) byNumber(ctx context.Context, numbers []int, b *builder) ([]model.NotIssueError, error) {
+	var notIssues []model.NotIssueError
+	for start := 0; start < len(numbers); start += IssuesPerQuery {
+		end := min(start+IssuesPerQuery, len(numbers))
+		ni, err := r.issueBatch(ctx, numbers[start:end], b)
+		if err != nil {
+			return nil, err
+		}
+		notIssues = append(notIssues, ni...)
+	}
+	return notIssues, nil
+}
+
+// LabeledPerPage is how many open issues one page of the list by label
+// reads. Each, with its labels and its sub-issues' labels, could return
+// about 10,200 nodes, so a page stays under GitHub's limit of 500,000
+// (design.md, The GitHub reader, Paging). The contract suite sends a page
+// of this size.
+const LabeledPerPage = 40
+
+// labeled reads every open issue with label, each with its sub-issues.
+func (r *Reader) labeled(ctx context.Context, label string, b *builder) error {
+	q := fmt.Sprintf(`query($owner: String!, $name: String!, $label: String!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issues(states: OPEN, labels: [$label], first: %d, after: $after) {
+      pageInfo { hasNextPage endCursor }
+      nodes { ...issueFields %s }
+    }
+  }
+}
+`, LabeledPerPage, subIssuesConn) + issueFields
+	var after any // null for the first page
+	for {
+		var resp struct {
+			Repository struct {
+				Issues struct {
+					PageInfo pageInfo
+					Nodes    []*struct {
+						issueNode
+						SubIssues subIssueConn
+					}
+				}
+			}
+		}
+		vars := r.vars()
+		vars["label"], vars["after"] = label, after
+		if err := r.do(ctx, "open issues labeled "+label, q, vars, &resp); err != nil {
+			return err
+		}
+		for _, n := range resp.Repository.Issues.Nodes {
+			b.add(&n.issueNode, 0)
+			b.addSubIssues(n.Number, n.ID, n.SubIssues)
+		}
+		pi := resp.Repository.Issues.PageInfo
+		if !pi.HasNextPage {
+			return nil
+		}
+		after = pi.EndCursor
+	}
+}
+
 func alias(n int) string { return fmt.Sprintf("i%d", n) }
 
-func (r *Reader) issueBatch(ctx context.Context, numbers []int, b *builder) error {
+// issueBatch reads numbers into b, and returns those that aren't issues.
+func (r *Reader) issueBatch(ctx context.Context, numbers []int, b *builder) ([]model.NotIssueError, error) {
 	var q strings.Builder
 	q.WriteString("query($owner: String!, $name: String!) {\n  repository(owner: $owner, name: $name) {\n")
 	for _, n := range numbers {
@@ -165,19 +291,22 @@ func (r *Reader) issueBatch(ctx context.Context, numbers []int, b *builder) erro
 					continue
 				}
 			}
-			return fmt.Errorf("reading issues from GitHub: %w", err)
+			return nil, readError("issues", err)
 		}
 	} else if err != nil {
-		return fmt.Errorf("reading issues from GitHub: %w", err)
+		return nil, readError("issues", err)
 	}
 
+	var notIssues []model.NotIssueError
 	for _, n := range numbers {
 		node := resp.Repository[alias(n)]
 		switch {
 		case node == nil || notFound[alias(n)]:
-			return &model.NotIssueError{Number: n}
+			notIssues = append(notIssues, model.NotIssueError{Number: n})
+			continue
 		case node.TypeName != "Issue":
-			return &model.NotIssueError{Number: n, IsPR: node.TypeName == "PullRequest"}
+			notIssues = append(notIssues, model.NotIssueError{Number: n, IsPR: node.TypeName == "PullRequest"})
+			continue
 		}
 		if p := node.Parent; p != nil {
 			b.add(&p.issueNode, 0)
@@ -190,7 +319,7 @@ func (r *Reader) issueBatch(ctx context.Context, numbers []int, b *builder) erro
 		b.add(&node.issueNode, parent)
 		b.addSubIssues(n, node.ID, node.SubIssues)
 	}
-	return nil
+	return notIssues, nil
 }
 
 // followPages reads the rest of every connection that has more pages.

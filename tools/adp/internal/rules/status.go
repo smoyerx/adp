@@ -207,3 +207,74 @@ func containsInt(s []int, v int) bool {
 	}
 	return false
 }
+
+// OverviewReport is the open work: each open change ticket with its
+// change's report, each open quickfix ticket with its status, and every
+// finding among the facts.
+type OverviewReport struct {
+	Changes    []OverviewChange
+	Quickfixes []OverviewQuickfix
+	Findings   []Finding
+}
+
+// OverviewChange is one open change ticket and its change's report.
+type OverviewChange struct {
+	Number int
+	ChangeReport
+}
+
+// OverviewQuickfix is one open quickfix ticket and its status, nil when a
+// finding belongs to it.
+type OverviewQuickfix struct {
+	Number int
+	Status *Status
+}
+
+// Overview works out the open work (spec §2.4). f must hold what spec §2.4
+// lists: every open issue with an ADP label and its sub-issues, every
+// change folder's issue with its sub-issues and design, the issues open PRs
+// name, and the PRs that cross-reference each open ticket and sub-issue of
+// an open change ticket.
+func Overview(f *model.Facts) OverviewReport {
+	r := OverviewReport{Changes: []OverviewChange{}, Quickfixes: []OverviewQuickfix{}, Findings: Findings(f)}
+	numbers := make([]int, 0, len(f.Issues))
+	for n := range f.Issues {
+		numbers = append(numbers, n)
+	}
+	sort.Ints(numbers)
+	for _, n := range numbers {
+		i := f.Issues[n]
+		if i.State != "OPEN" {
+			continue
+		}
+		switch KindOf(f, n).Name {
+		case KindChange:
+			r.Changes = append(r.Changes, OverviewChange{Number: n, ChangeReport: Change(f, n)})
+		case KindQuickfix:
+			status, _ := QuickfixStatus(f, n)
+			r.Quickfixes = append(r.Quickfixes, OverviewQuickfix{Number: n, Status: status})
+		}
+	}
+	return r
+}
+
+// OpenTickets is the tickets whose PRs the overview needs: every open
+// change ticket and its sub-issues, and every open quickfix ticket.
+func OpenTickets(f *model.Facts) []int {
+	seen := map[int]bool{}
+	for n, i := range f.Issues {
+		if i.State != "OPEN" {
+			continue
+		}
+		switch KindOf(f, n).Name {
+		case KindChange:
+			seen[n] = true
+			for _, s := range i.SubIssues {
+				seen[s] = true
+			}
+		case KindQuickfix:
+			seen[n] = true
+		}
+	}
+	return keys(seen)
+}

@@ -3,7 +3,9 @@
 package contract
 
 import (
+	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"adp/internal/github"
@@ -30,5 +32,24 @@ func TestReaderIssueBatchFitsNodeLimit(t *testing.T) {
 	readIssues(t, rec, ns...)
 	if len(rec.log) != 1 {
 		t.Errorf("the reader sent %d queries for %d issues, want 1", len(rec.log), len(ns))
+	}
+}
+
+// A page of the reader's list of open issues by label stays under the same
+// limit. GitHub works the count out from the page sizes, so the page is
+// refused, if at all, whatever issues the scratch repository has open.
+func TestReaderLabelPageFitsNodeLimit(t *testing.T) {
+	rec := newRecorder(t)
+	if _, _, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Overview(context.Background(), nil); err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	pages := 0
+	for _, q := range rec.log {
+		if strings.Contains(q, "issues(states: OPEN") {
+			pages++
+		}
+	}
+	if pages < 2 {
+		t.Errorf("the reader sent %d pages by label, want at least one per ADP label", pages)
 	}
 }

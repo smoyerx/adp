@@ -22,8 +22,10 @@
 #   description: what it means.
 #   fields:      an object's fields; items: an array's elements.
 #
-# A status object's fields are written out once, at result.status, and
-# reused by YAML alias (*status_fields) wherever a status appears.
+# A status object's fields are written out once, at "list <N>"'s
+# result.status, and reused by YAML alias (*status_fields) wherever a status
+# appears. A slice (*slice_item) and a finding (*finding_item) are likewise
+# written out once, in "list <N>", and reused by the overview forms.
 #
 # Every scalar is quoted, so YAML reads values such as "#11" or "none" as
 # text.
@@ -152,7 +154,7 @@ commands:
         nullable: "true"
         always: "false"
         description: "Present when kind is \"change\": one entry per slice in the change folder's design.md, in the design's order, including dropped slices and slices with no ticket. Null when there is no design to read (no single change folder, or no design.md in it) or when design.md doesn't fit the slice format, which is a design-invalid finding."
-        items:
+        items: &slice_item
           type: "object"
           always: "true"
           description: "One slice."
@@ -193,7 +195,7 @@ commands:
         type: "array"
         always: "true"
         description: "Every finding that belongs to the issue's change or quickfix, or is about the issue itself (spec §2.5), each with its hint; empty when there is none. A slice ticket's report has every finding in its change. Findings that concern no issue, such as a PR whose field isn't valid, are reported only by the overview. A finding is an answer, not an error: the exit status is still 0."
-        items:
+        items: &finding_item
           type: "object"
           always: "true"
           description: "One finding."
@@ -276,6 +278,123 @@ commands:
                     type: "string"
                     always: "true"
                     description: "The problem, for people."
+
+  "list":
+    command: "list"
+    description: "`adp list`: the overview of open work, read as spec §2.4 lists: every open change ticket with its folder, status and slices; every open quickfix ticket with its status; and every finding among what it reads, each with its hint. An open issue outside ADP isn't listed."
+    result:
+      changes:
+        type: "array"
+        always: "true"
+        description: "Every open change ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open change ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The change ticket's number."
+            folder:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s folder."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "The change's status, as \"list <N>\"'s status gives it for a change ticket, without blockers; null when a finding in the change takes it away: see the findings whose changes include this number."
+              fields: &unblocked_status_fields
+                value:
+                  type: "string"
+                  always: "true"
+                  description: "One of status.value's values in \"list <N>\" for an open ticket of this kind."
+                close_reason:
+                  type: "string"
+                  nullable: "true"
+                  always: "true"
+                  description: "Always null here, since only open tickets are listed."
+                open_prs:
+                  type: "array"
+                  always: "true"
+                  description: "The open PRs, based on the default branch, that name the ticket."
+                  items:
+                    type: "integer"
+                    always: "true"
+                    description: "A PR's number."
+                merged_prs:
+                  type: "array"
+                  always: "true"
+                  description: "The PRs merged into the default branch that name the ticket."
+                  items:
+                    type: "integer"
+                    always: "true"
+                    description: "A PR's number."
+            slices:
+              type: "array"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s slices: one entry per slice in design.md, or null when there is no design to read or it doesn't fit the slice format."
+              items: *slice_item
+      quickfixes:
+        type: "array"
+        always: "true"
+        description: "Every open quickfix ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open quickfix ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The quickfix ticket's number."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "Its status, as \"list <N>\"'s status gives it for a quickfix ticket, but without blockers, since a quickfix is never blocked; null when a finding belongs to it: see the findings whose quickfixes include this number."
+              fields: *unblocked_status_fields
+      findings:
+        type: "array"
+        always: "true"
+        description: "Every finding among what the overview reads (spec §2.4), each with its hint; empty when there is none. Unlike \"list <N>\", this includes the findings that belong to no change or quickfix, such as pr-field-invalid, folder-number-not-issue and pr-names-non-issue, which block nothing. A finding is an answer, not an error: the exit status is still 0."
+        items: *finding_item
+  "list --changes":
+    command: "list"
+    description: "`adp list --changes`: only the open change tickets, each with its folder and status, or its findings in place of a status. It reads what the overview reads, but reports no slices, no quickfixes and no findings outside a change."
+    result:
+      changes:
+        type: "array"
+        always: "true"
+        description: "Every open change ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open change ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The change ticket's number."
+            folder:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s folder."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "As in the overview's changes[].status; null when the change has findings, which are then in findings."
+              fields: *unblocked_status_fields
+            findings:
+              type: "array"
+              always: "true"
+              description: "The findings that belong to the change, each with its hint; empty when there is none, and non-empty exactly when status is null."
+              items: *finding_item
 
 findings:
   - code: "both-labels"

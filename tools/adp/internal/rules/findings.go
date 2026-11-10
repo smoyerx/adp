@@ -14,8 +14,8 @@ import (
 // with the changes and quickfixes it belongs to. It decides only about
 // issues in f: a folder, sub-issue or PR whose issue wasn't read is left
 // alone, and a change ticket's design is checked only when its contents
-// were read. The three findings about numbers that aren't issues, or PRs
-// that name none, come with the overview (design.md, S6).
+// were read. The findings about numbers that aren't issues come only from
+// numbers in f.NotIssues, which only the overview reads.
 func Findings(f *model.Facts) []Finding {
 	var out []Finding
 	add := func(fd Finding) { out = append(out, belongs(f, fd)) }
@@ -46,8 +46,19 @@ func Findings(f *model.Facts) []Finding {
 		}
 	}
 
+	notIssue := map[int]bool{}
+	for _, n := range f.NotIssues {
+		notIssue[n] = true
+	}
+
 	byNumber := map[int][]grammar.ChangeFolder{}
 	for _, folder := range grammar.ChangeFolders(f.Paths) {
+		if notIssue[folder.Number] {
+			byNumber[folder.Number] = append(byNumber[folder.Number], folder)
+			add(Finding{Code: "folder-number-not-issue", Folders: []string{folder.Path},
+				Message: fmt.Sprintf("%s is a change folder, but #%d isn't an issue in this repository", folder.Path, folder.Number)})
+			continue
+		}
 		i := f.Issues[folder.Number]
 		if i == nil {
 			continue
@@ -62,7 +73,12 @@ func Findings(f *model.Facts) []Finding {
 				Message: fmt.Sprintf("%s is a change folder, but its issue #%d doesn't have %s", folder.Path, folder.Number, model.LabelChange)})
 		}
 	}
-	for _, n := range numbers {
+	folderNumbers := make([]int, 0, len(byNumber))
+	for n := range byNumber {
+		folderNumbers = append(folderNumbers, n)
+	}
+	sort.Ints(folderNumbers)
+	for _, n := range folderNumbers {
 		if folders := byNumber[n]; len(folders) > 1 {
 			var paths []string
 			for _, folder := range folders {
@@ -74,8 +90,25 @@ func Findings(f *model.Facts) []Finding {
 	}
 
 	for _, pr := range f.OpenPRs {
+		if pr.State != "OPEN" {
+			continue
+		}
 		line := grammar.ParseTicketLine(pr.Body)
-		if pr.State != "OPEN" || line.Status != grammar.LineValid || line.None || f.Issues[line.Number] == nil {
+		switch {
+		case line.Status == grammar.LineInvalid:
+			add(Finding{Code: "pr-field-invalid", PRs: []int{pr.Number},
+				Message: fmt.Sprintf("PR #%d's `ADP-Ticket:` line isn't valid: it must be `#` and an issue number, or `none`", pr.Number)})
+			continue
+		case line.Status == grammar.LineMultiple:
+			add(Finding{Code: "pr-field-invalid", PRs: []int{pr.Number},
+				Message: fmt.Sprintf("PR #%d has more than one `ADP-Ticket:` line", pr.Number)})
+			continue
+		case line.Status == grammar.LineValid && !line.None && notIssue[line.Number]:
+			add(Finding{Code: "pr-names-non-issue", PRs: []int{pr.Number},
+				Message: fmt.Sprintf("PR #%d names #%d, which isn't an issue in this repository", pr.Number, line.Number)})
+			continue
+		}
+		if line.Status != grammar.LineValid || line.None || f.Issues[line.Number] == nil {
 			continue
 		}
 		n := line.Number

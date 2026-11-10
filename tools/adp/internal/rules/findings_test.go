@@ -33,6 +33,7 @@ func TestFindings(t *testing.T) {
 	pr := func(n int, base, body string) model.PR {
 		return model.PR{Number: n, State: "OPEN", Base: base, Body: body}
 	}
+	notIssues := func(f *model.Facts, ns ...int) *model.Facts { f.NotIssues = ns; return f }
 	tests := []struct {
 		name  string
 		facts *model.Facts
@@ -57,6 +58,18 @@ func TestFindings(t *testing.T) {
 			[]string{"folder-without-spec c:10"}},
 		{"both labels, alone", facts(nil, iss(30, 0, "", ch, qf)), []string{"both-labels"}},
 		{"stray line blocks nothing", facts(nil, iss(30, 0, "ADP-Slice: S1")), []string{"stray-slice-line"}},
+		// The overview's findings belong to nothing, even beside a change.
+		{"invalid field", withPRs(facts([]string{"docs/changes/10-pay/spec.md"}, iss(10, 0, "", ch)),
+			pr(40, "main", "ADP-Ticket: #10."), pr(41, "main", "ADP-Ticket: #10\nADP-Ticket: #10")),
+			[]string{"pr-field-invalid", "pr-field-invalid"}},
+		{"names a non-issue", notIssues(withPRs(facts(nil), pr(40, "release-1", "ADP-Ticket: #5")), 5),
+			[]string{"pr-names-non-issue"}},
+		{"folder of a non-issue", notIssues(facts([]string{"docs/changes/5-x/spec.md"}), 5),
+			[]string{"folder-number-not-issue"}},
+		{"folders of a non-issue, reused", notIssues(facts([]string{"docs/changes/5-x/spec.md", "libs/docs/changes/5-y/spec.md"}), 5),
+			[]string{"folder-number-not-issue", "folder-number-not-issue", "folder-number-reused"}},
+		// A non-issue number decides nothing until it is read as one.
+		{"non-issue not read", withPRs(facts([]string{"docs/changes/5-x/spec.md"}), pr(40, "main", "ADP-Ticket: #5")), nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

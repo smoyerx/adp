@@ -259,3 +259,87 @@ func TestTimelineBatchesOf50(t *testing.T) {
 		}
 	}
 }
+
+func TestOverviewWithPaging(t *testing.T) {
+	page := func(more bool, cursor string, nodes ...string) string {
+		pi := `{"hasNextPage":false}`
+		if more {
+			pi = `{"hasNextPage":true,"endCursor":"` + cursor + `"}`
+		}
+		return `{"repository":{"issues":{"pageInfo":` + pi + `,"nodes":[` + strings.Join(nodes, ",") + `]}}}`
+	}
+	noSubs := `"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[]}`
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: `"after":null,"label":"adp:change"`, data: page(true, "p1",
+			`{`+node("I1", 1, "", labels("adp:change"))+
+				`,"subIssues":{"pageInfo":{"hasNextPage":true,"endCursor":"s1"},"nodes":[{`+node("I2", 2, "ADP-Slice: S1", labels())+`}]}}`)},
+		{match: `"after":"p1","label":"adp:change"`, data: page(false, "",
+			`{`+node("I3", 3, "", labels("adp:change"))+`,`+noSubs+`}`)},
+		{match: `"label":"adp:quickfix"`, data: page(false, "",
+			`{`+node("I4", 4, "", labels("adp:quickfix"))+`,`+noSubs+`}`)},
+		{match: "i5: issueOrPullRequest", data: `{"repository":{"i5":{"__typename":"PullRequest"},"i99":null,"i30":{"__typename":"Issue",` +
+			node("I30", 30, "", labels()) + `,"parent":null,` + noSubs + `}}}`,
+			err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "i99"}}}}},
+		{match: `"after":"s1"`, data: `{"node":{"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[{` +
+			node("I6", 6, "ADP-Slice: S2", labels()) + `}]}}}`},
+	}}
+	got, notIssues, err := NewReader(c, "o", "r").Overview(context.Background(), []int{5, 30, 99})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[int]*model.Issue{
+		1:  {Number: 1, State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{2, 6}},
+		2:  {Number: 2, State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
+		3:  {Number: 3, State: "OPEN", Labels: []string{"adp:change"}},
+		4:  {Number: 4, State: "OPEN", Labels: []string{"adp:quickfix"}},
+		6:  {Number: 6, State: "OPEN", Body: "ADP-Slice: S2", Parent: 1},
+		30: {Number: 30, State: "OPEN"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		for n, i := range got {
+			t.Logf("#%d %+v", n, *i)
+		}
+		t.Errorf("Overview didn't build the expected facts")
+	}
+	if !reflect.DeepEqual(notIssues, []int{5, 99}) {
+		t.Errorf("not issues = %v, want [5 99]", notIssues)
+	}
+	for _, q := range c.queries {
+		if strings.Contains(q, "issues(states: OPEN") && !strings.Contains(q, "first: 40,") {
+			t.Errorf("a page by label isn't %d issues: %s", LabeledPerPage, q)
+		}
+	}
+}
+
+// A request that fails partway fails the whole read (E3).
+func TestOverviewFailsPartway(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: `"after":null,"label":"adp:change"`, data: `{"repository":{"issues":{"pageInfo":{"hasNextPage":true,"endCursor":"p1"},"nodes":[]}}}`},
+		{match: `"after":"p1"`, data: `{}`, err: errors.New("API rate limit exceeded")},
+	}}
+	_, _, err := NewReader(c, "o", "r").Overview(context.Background(), nil)
+	if err == nil || !strings.Contains(err.Error(), "rate limit") || !strings.Contains(err.Error(), "adp:change") {
+		t.Errorf("err = %v, want the failed page named", err)
+	}
+}
+
+// A host without sub-issues is an unmet requirement (E4).
+func TestNoSubIssuesField(t *testing.T) {
+	for _, item := range []api.GraphQLErrorItem{
+		{Message: "Field 'subIssues' doesn't exist on type 'Issue'"},
+		{Message: "unknown", Extensions: map[string]any{"code": "undefinedField", "fieldName": "parent"}},
+	} {
+		gqlErr := &api.GraphQLError{Errors: []api.GraphQLErrorItem{item}}
+		for name, read := range map[string]func(*Reader) error{
+			"by number": func(r *Reader) error { _, err := r.Issues(context.Background(), []int{8}); return err },
+			"by label":  func(r *Reader) error { _, _, err := r.Overview(context.Background(), nil); return err },
+		} {
+			c := &fakeClient{t: t, responses: []fakeResponse{{match: "query", data: `{}`, err: gqlErr}}}
+			err := read(NewReader(c, "o", "r"))
+			var fe *FeatureError
+			if !errors.As(err, &fe) || fe.Feature != "sub-issues" || err.Error() != "this GitHub host doesn't support sub-issues, which ADP requires" {
+				t.Errorf("%s, %q: err = %v, want the sub-issues requirement", name, item.Message, err)
+			}
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"adp"
+	"adp/internal/github"
 	"adp/internal/gitsnap"
 	"adp/internal/model"
 	"adp/internal/rules"
@@ -40,33 +41,60 @@ func (f *fake) Issues(_ context.Context, _ model.Repo, numbers []int) (map[int]*
 	if err := f.errs["Issues"]; err != nil {
 		return nil, err
 	}
-	out := map[int]*model.Issue{}
-	add := func(n int) {
-		if i := f.facts.Issues[n]; i != nil {
-			c := *i
-			out[n] = &c
+	out, notIssues := f.read(numbers)
+	if len(notIssues) > 0 {
+		n := notIssues[0]
+		return nil, &model.NotIssueError{Number: n, IsPR: f.prs[n]}
+	}
+	return out, nil
+}
+
+// Overview returns every open labeled issue with its sub-issues, and each
+// number as Issues does, with the numbers that aren't issues.
+func (f *fake) Overview(_ context.Context, _ model.Repo, numbers []int) (map[int]*model.Issue, []int, error) {
+	if err := f.errs["Overview"]; err != nil {
+		return nil, nil, err
+	}
+	out, notIssues := f.read(numbers)
+	for n, i := range f.facts.Issues {
+		if i.State == "OPEN" && (i.HasLabel(model.LabelChange) || i.HasLabel(model.LabelQuickfix)) {
+			f.copyInto(out, n)
+			for _, s := range i.SubIssues {
+				f.copyInto(out, s)
+			}
 		}
 	}
+	return out, notIssues, nil
+}
+
+func (f *fake) copyInto(out map[int]*model.Issue, n int) {
+	if i := f.facts.Issues[n]; i != nil {
+		c := *i
+		out[n] = &c
+	}
+}
+
+func (f *fake) read(numbers []int) (map[int]*model.Issue, []int) {
+	out := map[int]*model.Issue{}
+	var notIssues []int
 	for _, n := range numbers {
-		if f.prs[n] {
-			return nil, &model.NotIssueError{Number: n, IsPR: true}
-		}
 		i := f.facts.Issues[n]
-		if i == nil {
-			return nil, &model.NotIssueError{Number: n}
+		if i == nil || f.prs[n] {
+			notIssues = append(notIssues, n)
+			continue
 		}
-		add(n)
+		f.copyInto(out, n)
 		if p := f.facts.Issues[i.Parent]; p != nil {
-			add(p.Number)
+			f.copyInto(out, p.Number)
 			for _, s := range p.SubIssues {
-				add(s)
+				f.copyInto(out, s)
 			}
 		}
 		for _, s := range i.SubIssues {
-			add(s)
+			f.copyInto(out, s)
 		}
 	}
-	return out, nil
+	return out, notIssues
 }
 
 func (f *fake) Tree(context.Context, model.Repo) ([]string, error) {
@@ -328,6 +356,9 @@ type row struct {
 	// Status rows check only the statuses named, by statuses' keys.
 	status map[string]string
 
+	// Overview rows check the result as overviewSummary gives it.
+	overview []string
+
 	// Finding rows also check every finding, as findingSummary gives them,
 	// in any order, and that some finding's message has each of msgs.
 	findings []string
@@ -336,7 +367,70 @@ type row struct {
 
 // answers reports whether the row expects an answer rather than an error.
 func (r row) answers() bool {
-	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil || r.findings != nil
+	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil || r.findings != nil || r.overview != nil
+}
+
+// overviewRow runs adp list with args and checks its result as
+// overviewSummary gives it, and, for the overview, its findings.
+func overviewRow(id string, given func(*fake), args []string, overview, findings []string, msgs ...string) row {
+	form := "list"
+	if slices.Contains(args, "--changes") {
+		form = "list --changes"
+	} else if findings == nil {
+		findings = []string{}
+	}
+	return row{id: id, given: given, args: append([]string{"list"}, args...), form: form,
+		overview: overview, findings: findings, msgs: msgs}
+}
+
+// overviewSummary renders an overview or --changes result: "change #10
+// folder status" for each change, then "  S1 #11 status" for each of its
+// slices and "  <finding>" for each of its findings, then "quickfix #20
+// status" for each quickfix. Statuses are as statusSummary gives them.
+func overviewSummary(result map[string]any) []string {
+	out := []string{}
+	changes, _ := result["changes"].([]any)
+	for _, c := range changes {
+		c := c.(map[string]any)
+		folder := "-"
+		if f, ok := c["folder"].(string); ok {
+			folder = f
+		}
+		out = append(out, fmt.Sprintf("change #%d %s %s", int(c["number"].(float64)), folder, statusSummary(c["status"])))
+		list, _ := c["slices"].([]any)
+		for _, sl := range list {
+			sl := sl.(map[string]any)
+			ticket := "-"
+			if n, ok := sl["ticket"].(float64); ok {
+				ticket = fmt.Sprintf("#%d", int(n))
+			}
+			out = append(out, fmt.Sprintf("  %s %s %s", sl["id"], ticket, statusSummary(sl["status"])))
+		}
+		fs, _ := c["findings"].([]any)
+		for _, f := range fs {
+			out = append(out, "  "+findingSummary(f.(map[string]any)))
+		}
+	}
+	quickfixes, _ := result["quickfixes"].([]any)
+	for _, q := range quickfixes {
+		q := q.(map[string]any)
+		out = append(out, fmt.Sprintf("quickfix #%d %s", int(q["number"].(float64)), statusSummary(q["status"])))
+	}
+	return out
+}
+
+// The base state's overview, as overviewSummary gives it.
+var baseOverview = []string{
+	"change #10 docs/changes/10-pay/ in_progress",
+	"  S1 #11 ready_to_start",
+	"  S2 #12 blocked S1",
+	"quickfix #20 ready_to_start",
+}
+
+// prRow is an overview row with one open PR, #40, with the given
+// description, and the base state's overview.
+func prRow(id, body string, findings []string, msgs ...string) row {
+	return overviewRow(id, func(f *fake) { f.openPR(40, body) }, nil, baseOverview, findings, msgs...)
 }
 
 // findingRow runs adp list <n> and checks its findings (none, for nil),
@@ -727,7 +821,85 @@ var rows = []row{
 		given:  func(f *fake) { f.errs["Tree"] = errors.New("couldn't fetch main's head commit 0123abcd") },
 		errMsg: "couldn't fetch"},
 	{id: "E8", args: []string{"list", "ten"}, errMsg: `"ten" isn't an issue number`},
-	{id: "E8/no-number", args: []string{"list"}, errMsg: "takes one issue number"},
+
+	// The overview and --changes, spec §3.8.
+	{id: "L1", args: []string{"list"}, form: "list", overview: baseOverview, findings: []string{},
+		text: []string{"changes:", "#10: docs/changes/10-pay/; status: In progress",
+			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Ready to start",
+			"S2 #12: Declined cards show an error; blocked by: S1; status: Blocked by S1",
+			"quickfixes:", "#20: Ready to start", "needs attention: nothing"}},
+	prRow("L2", "ADP-Ticket: #<num>", []string{"pr-field-invalid p:40"}),
+	overviewRow("L3", func(f *fake) { f.facts.Issues[30].Body = "ADP-Slice: S3" }, nil, baseOverview, nil),
+	{id: "L4", args: []string{"list", "--changes"}, form: "list --changes",
+		overview: []string{"change #10 docs/changes/10-pay/ in_progress"},
+		text:     []string{"#10: docs/changes/10-pay/; status: In progress"}},
+	overviewRow("L5", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"--changes"},
+		[]string{"change #10 docs/changes/10-pay/ none", "  duplicate-slice-id i:11 i:12 s:S1 c:10"}, nil),
+	overviewRow("L6", func(f *fake) { f.closeIssue(10, "COMPLETED") }, nil,
+		[]string{"quickfix #20 ready_to_start"},
+		[]string{"open-slice-under-closed-change i:11 c:10", "open-slice-under-closed-change i:12 c:10"}),
+	// Every kind of evidence, and findings with each kind of subject.
+	overviewRow("L1/evidence", func(f *fake) {
+		f.openPR(40, "ADP-Ticket: #11")
+		f.mergedPR(41, 11)
+		f.openPR(42, "ADP-Ticket: #10")
+		f.mergedPR(43, 10)
+		f.openPR(44, "ADP-Ticket: #20")
+		f.mergedPR(45, 20)
+	}, nil, []string{
+		"change #10 docs/changes/10-pay/ in_progress open #42 merged #43",
+		"  S1 #11 in_progress open #40 merged #41",
+		"  S2 #12 blocked S1",
+		"quickfix #20 in_progress open #44 merged #45",
+	}, nil),
+	overviewRow("L1/findings", func(f *fake) {
+		f.facts.Issues[12].Body = "ADP-Slice: S1"
+		f.closeIssue(20, "COMPLETED")
+		f.openPR(40, "ADP-Ticket: #20")
+	}, nil, []string{"change #10 docs/changes/10-pay/ none", "  S1 - none", "  S2 - none"},
+		[]string{"duplicate-slice-id i:11 i:12 s:S1 c:10", "pr-names-closed i:20 p:40 q:20"}),
+	overviewRow("L4/evidence", func(f *fake) { f.openPR(42, "ADP-Ticket: #10"); f.mergedPR(43, 10) }, []string{"--changes"},
+		[]string{"change #10 docs/changes/10-pay/ in_progress open #42 merged #43"}, nil),
+	overviewRow("L5/subjects", func(f *fake) { f.link(10, 20); f.openPROn(40, "release-1", "ADP-Ticket: #11") }, []string{"--changes"},
+		[]string{"change #10 docs/changes/10-pay/ none", "  not-a-slice-ticket i:20 c:10 q:20", "  pr-off-branch p:40 c:10"}, nil),
+	// An overview and --changes with design-invalid, for its problems.
+	overviewRow("L1/design-invalid", withDesign("D19"), nil,
+		[]string{"change #10 docs/changes/10-pay/ none", "quickfix #20 ready_to_start"},
+		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}),
+	overviewRow("L4/design-invalid", withDesign("D19"), []string{"--changes"},
+		[]string{"change #10 docs/changes/10-pay/ none", "  design-invalid f:docs/changes/10-pay/ c:10"}, nil),
+	overviewRow("C9", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/99-x/spec.md") }, nil,
+		baseOverview, []string{"folder-number-not-issue f:docs/changes/99-x/"}, "#99"),
+	overviewRow("C10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/5-x/spec.md") }, nil,
+		baseOverview, []string{"folder-number-not-issue f:docs/changes/5-x/"}, "#5"),
+	prRow("P2/overview", "ADP-Ticket: #110", []string{"pr-names-non-issue p:40"}, "#110"),
+	prRow("P3", "Fixes a typo.", nil),
+	prRow("P4", "ADP-Ticket: none", nil),
+	prRow("P5", "## Metadata\nADP-Ticket: #<num>\n", []string{"pr-field-invalid p:40"}, "isn't valid"),
+	prRow("P6", "ADP-Ticket: #11\nADP-Ticket: #11", []string{"pr-field-invalid p:40"}, "more than one"),
+	prRow("P7", "ADP-Ticket: #5", []string{"pr-names-non-issue p:40"}, "#5"),
+	overviewRow("P13", func(f *fake) { f.openPROn(40, "release-1", "ADP-Ticket: #30") }, nil, baseOverview,
+		[]string{"pr-off-branch p:40", "pr-names-outside-adp i:30 p:40"}),
+	prRow("M4/space", "ADP-Ticket: # 11", []string{"pr-field-invalid p:40"}, "isn't valid"),
+	prRow("M4/period", "ADP-Ticket: #11.", []string{"pr-field-invalid p:40"}),
+	prRow("M4/leading-zero", "ADP-Ticket: #011", []string{"pr-field-invalid p:40"}),
+	prRow("M4/two-numbers", "ADP-Ticket: #11 12", []string{"pr-field-invalid p:40"}),
+	prRow("M4/none-for-now", "ADP-Ticket: none for now", []string{"pr-field-invalid p:40"}),
+	prRow("M4/empty", "ADP-Ticket:", []string{"pr-field-invalid p:40"}),
+	prRow("M9", "ADP-Ticket: #11\nADP-Ticket: #12", []string{"pr-field-invalid p:40"}, "more than one"),
+	{id: "E3", args: []string{"list"},
+		given: func(f *fake) {
+			f.errs["Timeline"] = errors.New("reading pull requests that reference tickets from GitHub: API rate limit exceeded")
+		},
+		errMsg: "rate limit exceeded"},
+	{id: "E4", args: []string{"list"},
+		given:  func(f *fake) { f.errs["Overview"] = &github.FeatureError{Feature: "sub-issues"} },
+		errMsg: "this GitHub host doesn't support sub-issues"},
+	{id: "E4/list-N", args: []string{"list", "10"},
+		given:  func(f *fake) { f.errs["Issues"] = &github.FeatureError{Feature: "sub-issues"} },
+		errMsg: "this GitHub host doesn't support sub-issues"},
+	{id: "E8/two-numbers", args: []string{"list", "10", "11"}, errMsg: "takes at most one issue number"},
+	{id: "E8/changes-with-number", args: []string{"list", "10", "--changes"}, errMsg: "--changes takes no issue number"},
 	{id: "E8/unknown-flag", args: []string{"list", "10", "--bogus"}, errMsg: "unknown flag"},
 	{id: "not-an-issue/pr", args: []string{"list", "5"}, errMsg: "#5 is a pull request, not an issue"},
 	{id: "not-an-issue/missing", args: []string{"list", "99"}, errMsg: "#99 isn't an issue"},
@@ -801,6 +973,15 @@ func TestScenarios(t *testing.T) {
 			if doc["command"] != "list" {
 				t.Errorf("command = %v, want list", doc["command"])
 			}
+			if r.overview != nil {
+				result, _ := doc["result"].(map[string]any)
+				if res.Code != 0 || result == nil {
+					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+				}
+				if got := overviewSummary(result); !slices.Equal(got, r.overview) {
+					t.Errorf("overview:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.overview, "\n  "))
+				}
+			}
 			if r.findings != nil {
 				result, _ := doc["result"].(map[string]any)
 				if res.Code != 0 || result == nil {
@@ -833,7 +1014,7 @@ func TestScenarios(t *testing.T) {
 				if res.Code != 0 || !reflect.DeepEqual(doc["result"], want) || doc["error"] != nil {
 					t.Errorf("exit %d, result %v, want exit 0, result %v", res.Code, doc["result"], want)
 				}
-			} else {
+			} else if !r.answers() {
 				e, _ := doc["error"].(map[string]any)
 				msg, _ := e["message"].(string)
 				if res.Code != 1 || doc["result"] != nil || !strings.Contains(msg, r.errMsg) || res.Stderr != "" {

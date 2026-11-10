@@ -250,6 +250,52 @@ func withDesign(name string) func(*fake) {
 	return func(f *fake) { f.facts.Files[designPath] = design(name) }
 }
 
+// withADR adds an ADR file to the default branch.
+func withADR(path, content string) func(*fake) {
+	return func(f *fake) {
+		f.facts.Paths = append(f.facts.Paths, path)
+		f.facts.Files[path] = []byte(content)
+	}
+}
+
+// ADR texts.
+const (
+	acceptedADR   = "---\nstatus: accepted\nsuperseded_by: null\n---\n# Use Go\n"
+	supersededADR = "---\nstatus: superseded\nsuperseded_by: ADR-12-y\n---\n# X\n"
+)
+
+// adrsRow runs adp list with args and checks its adrs.
+func adrsRow(id string, given func(*fake), args []string, adrs ...string) row {
+	form := "list --adrs"
+	if !slices.Contains(args, "--adrs") {
+		form = "list <N>"
+	}
+	if adrs == nil {
+		adrs = []string{}
+	}
+	return row{id: id, given: given, args: append([]string{"list"}, args...), form: form, adrs: adrs}
+}
+
+// adrSummary renders a result's adrs as "name|scope|status|superseded_by",
+// with "-" for null.
+func adrSummary(result map[string]any) []string {
+	out := []string{}
+	list, _ := result["adrs"].([]any)
+	for _, a := range list {
+		a := a.(map[string]any)
+		var parts []string
+		for _, k := range []string{"name", "scope", "status", "superseded_by"} {
+			v, _ := a[k].(string)
+			if a[k] == nil {
+				v = "-"
+			}
+			parts = append(parts, v)
+		}
+		out = append(out, strings.Join(parts, "|"))
+	}
+	return out
+}
+
 // The base design's slices, as sliceSummary gives them.
 const (
 	slice1 = "S1 #11 Walking skeleton — one card payment end to end | none"
@@ -363,11 +409,17 @@ type row struct {
 	// in any order, and that some finding's message has each of msgs.
 	findings []string
 	msgs     []string
+
+	// ADR rows check the result's adrs, as adrSummary gives them; with
+	// noADRs, that the result has no adrs field.
+	adrs   []string
+	noADRs bool
 }
 
 // answers reports whether the row expects an answer rather than an error.
 func (r row) answers() bool {
-	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil || r.findings != nil || r.overview != nil
+	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil || r.findings != nil || r.overview != nil ||
+		r.adrs != nil || r.noADRs
 }
 
 // overviewRow runs adp list with args and checks its result as
@@ -499,12 +551,12 @@ func invalidRow(id, design string, probs ...prob) row {
 // k1Result is adp list 10's result in the base state.
 const k1Result = `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
 	{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
-	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}]}`
+	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}], "adrs": []}`
 
 // The base state's statuses for change #10, and a no-folder result.
 var (
 	baseStatuses   = map[string]string{"status": "in_progress", "S1": "ready_to_start", "S2": "blocked S1"}
-	noFolderResult = `{"number": 10, "kind": "change", "folder": null, "status": ` + specifying + `, "slices": null, "findings": []}`
+	noFolderResult = `{"number": 10, "kind": "change", "folder": null, "status": ` + specifying + `, "slices": null, "findings": [], "adrs": []}`
 )
 
 var rows = []row{
@@ -518,7 +570,7 @@ var rows = []row{
 		result: `{"number": 11, "kind": "slice", "change": 10, "slice_id": "S1", "status": ` + readyToStart + `, "change_status": ` + inProgress + `, "findings": []}`},
 	{id: "K3", args: []string{"list", "#20"}, form: "list <N>",
 		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": []}`},
+		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
 	{id: "K4", args: []string{"list", "30"}, form: "list <N>",
 		text:   []string{"#30: outside ADP"},
 		result: `{"number": 30, "kind": "outside", "status": null, "findings": []}`},
@@ -529,7 +581,7 @@ var rows = []row{
 	{id: "K16", args: []string{"list", "20"}, form: "list <N>",
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 20) },
 		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": []}`},
+		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
 	{id: "C1", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.moveFolder("products/app1/docs/changes/10-pay/") },
 		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
@@ -549,7 +601,7 @@ var rows = []row{
 	{id: "C3", args: []string{"list", "10"}, form: "list <N>",
 		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }),
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
+		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	{id: "C15", args: []string{"list", "10"}, form: "list <N>",
 		given: func(f *fake) {
 			noSubIssues(f)
@@ -557,7 +609,7 @@ var rows = []row{
 			f.facts.Files["docs/changes/10-pay/Design.md"] = design("D1")
 		},
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
+		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	statusRow("C2", func(f *fake) { noSubIssues(f); f.facts.Paths = []string{"README.md"} }, 10,
 		map[string]string{"status": "specifying"}, "status: Specifying"),
 	statusRow("C13", func(f *fake) {
@@ -898,6 +950,37 @@ var rows = []row{
 	{id: "E4/list-N", args: []string{"list", "10"},
 		given:  func(f *fake) { f.errs["Issues"] = &github.FeatureError{Feature: "sub-issues"} },
 		errMsg: "this GitHub host doesn't support sub-issues"},
+	// ADRs, spec §3.7.
+	adrsRow("A1", withADR("docs/adr/10-use-go.md", acceptedADR), []string{"--adrs"}, "ADR-10-use-go|-|accepted|-"),
+	adrsRow("A2", withADR("products/app1/docs/adr/10-x.md", supersededADR), []string{"--adrs"},
+		"ADR-10-x|products/app1|superseded|ADR-12-y"),
+	adrsRow("A3", withADR("docs/adr/use-x.md", acceptedADR), []string{"--adrs"}, "use-x|-|accepted|-"),
+	adrsRow("A4/no-frontmatter", withADR("docs/adr/10-x.md", "# X\n\nstatus: accepted\n"), []string{"--adrs"}, "ADR-10-x|-|-|-"),
+	adrsRow("A4/unparseable", withADR("docs/adr/10-x.md", "---\nstatus: [accepted\n---\n# X\n"), []string{"--adrs"}, "ADR-10-x|-|-|-"),
+	adrsRow("A4/proposed", withADR("docs/adr/10-x.md", "---\nstatus: proposed\nsuperseded_by: null\n---\n# X\n"), []string{"--adrs"},
+		"ADR-10-x|-|-|-"),
+	adrsRow("A5", and(withADR("docs/adr/README.md", "# ADRs\n"), withADR("docs/adr/10-a.md", acceptedADR)), []string{"--adrs"},
+		"ADR-10-a|-|accepted|-"),
+	adrsRow("A6", withADR("docs/adr/old/10-x.md", acceptedADR), []string{"--adrs"}),
+	adrsRow("A7", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
+		[]string{"--adrs", "products/app1"}, "ADR-10-x|products/app1|accepted|-"),
+	adrsRow("A7/trailing-slash", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
+		[]string{"--adrs", "products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
+	adrsRow("A7/order", and(withADR("libs/x/docs/adr/2-b.md", acceptedADR), withADR("docs/adr/use-x.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)),
+		[]string{"--adrs"}, "ADR-10-a|-|accepted|-", "use-x|-|accepted|-", "ADR-2-b|libs/x|accepted|-"),
+	adrsRow("A8", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/11-b.md", acceptedADR)),
+		[]string{"--adrs", "."}, "ADR-10-a|-|accepted|-"),
+	{id: "A9", args: []string{"list", "--adrs", "no/such"}, errMsg: "no/such isn't a directory"},
+	{id: "A9/file", args: []string{"list", "--adrs", "README.md"}, errMsg: "README.md isn't a directory"},
+	adrsRow("A10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/main.go") }, []string{"--adrs", "libs/x"}),
+	adrsRow("A11", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/10-b.md", supersededADR), withADR("docs/adr/100-c.md", acceptedADR)),
+		[]string{"10"}, "ADR-10-a|-|accepted|-", "ADR-10-b|libs/x|superseded|ADR-12-y"),
+	adrsRow("A11/quickfix", and(withADR("docs/adr/20-q.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)), []string{"20"},
+		"ADR-20-q|-|accepted|-"),
+	{id: "A11/slice-ticket", args: []string{"list", "11"}, form: "list <N>", given: withADR("docs/adr/11-a.md", acceptedADR), noADRs: true},
+	{id: "A11/outside", args: []string{"list", "30"}, form: "list <N>", given: withADR("docs/adr/30-a.md", acceptedADR), noADRs: true},
+	{id: "E8/adrs-with-changes", args: []string{"list", "--adrs", "--changes"}, errMsg: "--adrs and --changes can't be used together"},
+	{id: "E8/adrs-two-scopes", args: []string{"list", "--adrs", "a", "b"}, errMsg: "adp list --adrs takes at most one scope"},
 	{id: "E8/two-numbers", args: []string{"list", "10", "11"}, errMsg: "takes at most one issue number"},
 	{id: "E8/changes-with-number", args: []string{"list", "10", "--changes"}, errMsg: "--changes takes no issue number"},
 	{id: "E8/unknown-flag", args: []string{"list", "10", "--bogus"}, errMsg: "unknown flag"},
@@ -945,6 +1028,15 @@ func TestScenarios(t *testing.T) {
 						t.Errorf("stdout lacks %q:\n%s", want, res.Stdout)
 					}
 				}
+				for _, a := range r.adrs {
+					name, _, _ := strings.Cut(a, "|")
+					if !strings.Contains(res.Stdout, name+"  ") {
+						t.Errorf("stdout lacks ADR %s:\n%s", name, res.Stdout)
+					}
+				}
+				if r.adrs != nil && len(r.adrs) == 0 && !strings.Contains(res.Stdout, "no ADRs") {
+					t.Errorf("stdout doesn't say there are no ADRs:\n%s", res.Stdout)
+				}
 				for _, p := range r.probs {
 					want := p.msg
 					if p.line != 0 {
@@ -980,6 +1072,19 @@ func TestScenarios(t *testing.T) {
 				}
 				if got := overviewSummary(result); !slices.Equal(got, r.overview) {
 					t.Errorf("overview:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.overview, "\n  "))
+				}
+			}
+			if r.adrs != nil || r.noADRs {
+				result, _ := doc["result"].(map[string]any)
+				if res.Code != 0 || result == nil {
+					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+				}
+				_, has := result["adrs"]
+				if r.noADRs && has {
+					t.Errorf("adrs = %v, want no adrs field", result["adrs"])
+				}
+				if got := adrSummary(result); r.adrs != nil && (!has || !slices.Equal(got, r.adrs)) {
+					t.Errorf("adrs:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.adrs, "\n  "))
 				}
 			}
 			if r.findings != nil {

@@ -181,6 +181,32 @@ func (f *fake) link(parent, child int) {
 	f.facts.Issues[child].Parent = parent
 }
 
+// noSubIssues unlinks #10's slice tickets, for rows whose change has no
+// folder or no design.md (spec §3, base state).
+func noSubIssues(f *fake) {
+	for _, s := range f.facts.Issues[10].SubIssues {
+		f.facts.Issues[s].Parent = 0
+	}
+	f.facts.Issues[10].SubIssues = nil
+}
+
+// closeAll closes #10 and its slice tickets with a close reason, for rows
+// in which #10 is closed (spec §3, base state).
+func closeAll(f *fake, reason string) {
+	for _, n := range []int{10, 11, 12} {
+		f.closeIssue(n, reason)
+	}
+}
+
+// and runs each given in turn.
+func and(given ...func(*fake)) func(*fake) {
+	return func(f *fake) {
+		for _, g := range given {
+			g(f)
+		}
+	}
+}
+
 // moveFolder replaces docs/changes/10-pay/ with the given folders.
 func (f *fake) moveFolder(to ...string) {
 	paths := []string{"README.md"}
@@ -301,11 +327,46 @@ type row struct {
 
 	// Status rows check only the statuses named, by statuses' keys.
 	status map[string]string
+
+	// Finding rows also check every finding, as findingSummary gives them,
+	// in any order, and that some finding's message has each of msgs.
+	findings []string
+	msgs     []string
 }
 
 // answers reports whether the row expects an answer rather than an error.
 func (r row) answers() bool {
-	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil
+	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil || r.findings != nil
+}
+
+// findingRow runs adp list <n> and checks its findings (none, for nil),
+// the statuses named, and that some finding's message has each of msgs.
+func findingRow(id string, given func(*fake), n int, findings []string, status map[string]string, msgs ...string) row {
+	if findings == nil {
+		findings = []string{}
+	}
+	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)}, form: "list <N>",
+		findings: findings, status: status, msgs: msgs}
+}
+
+// findingSummary renders a finding as its code, then its subjects and what
+// it belongs to: "i:12" an issue, "p:40" a PR, "f:path" a folder, "s:S2" a
+// slice, "c:10" a change, "q:20" a quickfix.
+func findingSummary(f map[string]any) string {
+	out := f["code"].(string)
+	for _, k := range []struct{ field, tag string }{
+		{"issues", "i"}, {"prs", "p"}, {"folders", "f"}, {"slices", "s"}, {"changes", "c"}, {"quickfixes", "q"},
+	} {
+		list, _ := f[k.field].([]any)
+		for _, v := range list {
+			if n, ok := v.(float64); ok {
+				out += fmt.Sprintf(" %s:%d", k.tag, int(n))
+			} else {
+				out += fmt.Sprintf(" %s:%v", k.tag, v)
+			}
+		}
+	}
+	return out
 }
 
 // statusRow runs adp list <n> and checks the statuses named, and that
@@ -326,6 +387,14 @@ const (
 // sliceRow is a D row whose design fits the slice format.
 func sliceRow(id, design string, slices ...string) row {
 	return row{id: id, given: withDesign(design), args: []string{"list", "10"}, form: "list <N>", slices: slices}
+}
+
+// closedDropped closes #12 as not planned, for a D row whose S2 is
+// dropped, since an open dropped slice is a finding.
+func closedDropped(r row) row {
+	given := r.given
+	r.given = func(f *fake) { given(f); f.closeIssue(12, "NOT_PLANNED") }
+	return r
 }
 
 // invalidRow is a D row whose design gives design-invalid.
@@ -372,35 +441,37 @@ var rows = []row{
 		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
 		result: strings.Replace(k1Result, `"docs/changes/10-pay/"`, `"products/app1/docs/changes/10-pay/"`, 1)},
 	{id: "C6", args: []string{"list", "10"}, form: "list <N>",
-		given:  func(f *fake) { f.moveFolder("docs/changes/010-pay/") },
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/010-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C7", args: []string{"list", "10"}, form: "list <N>",
-		given:  func(f *fake) { f.moveFolder("docs/changes/10-/", "docs/changes/10/") },
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/10-/", "docs/changes/10/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C8", args: []string{"list", "10"}, form: "list <N>",
-		given:  func(f *fake) { f.moveFolder("Docs/changes/10-pay/") },
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("Docs/changes/10-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C3", args: []string{"list", "10"}, form: "list <N>",
-		given:  func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} },
+		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }),
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
 		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
 	{id: "C15", args: []string{"list", "10"}, form: "list <N>",
 		given: func(f *fake) {
+			noSubIssues(f)
 			f.facts.Paths = []string{"docs/changes/10-pay/Design.md", "docs/changes/10-pay/spec.md"}
 			f.facts.Files["docs/changes/10-pay/Design.md"] = design("D1")
 		},
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
 		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
-	statusRow("C2", func(f *fake) { f.facts.Paths = []string{"README.md"} }, 10,
+	statusRow("C2", func(f *fake) { noSubIssues(f); f.facts.Paths = []string{"README.md"} }, 10,
 		map[string]string{"status": "specifying"}, "status: Specifying"),
 	statusRow("C13", func(f *fake) {
+		noSubIssues(f)
 		f.facts.Paths = []string{"README.md"}
 		f.openPROn(40, "main", "ADP-Ticket: #10")
 	}, 10, map[string]string{"status": "specifying open #40"}, "status: Specifying (open PRs: #40)"),
-	statusRow("C16", func(f *fake) { f.closeIssue(10, "COMPLETED"); f.mergedPR(41, 10) }, 10,
+	statusRow("C16", func(f *fake) { closeAll(f, "COMPLETED"); f.mergedPR(41, 10) }, 10,
 		map[string]string{"status": "closed completed merged #41"}, "status: Closed, completed (merged PRs: #41)"),
 
 	// Status, spec §3.3.
@@ -444,9 +515,10 @@ var rows = []row{
 	statusRow("S12/none", nil, 20, map[string]string{"status": "ready_to_start"}),
 	statusRow("S13", func(f *fake) { f.closeIssue(20, "COMPLETED"); f.mergedPR(41, 20) }, 20,
 		map[string]string{"status": "closed completed merged #41"}),
-	statusRow("S14", func(f *fake) { f.closeIssue(10, "NOT_PLANNED") }, 10,
+	statusRow("S14", func(f *fake) { closeAll(f, "NOT_PLANNED") }, 10,
 		map[string]string{"status": "closed not_planned"}, "status: Closed, not planned"),
 	statusRow("S15", func(f *fake) {
+		noSubIssues(f)
 		f.facts.Paths = []string{"README.md"}
 		f.refPR(41, "CLOSED", "main", "ADP-Ticket: #10", 10)
 	}, 10, map[string]string{"status": "specifying"}),
@@ -543,10 +615,10 @@ var rows = []row{
 	invalidRow("D23/itself", "D23-7", prob{17, "S2 can't be blocked by itself"}),
 	invalidRow("D24", "D24", prob{9, "cycle: S1 → S2 → S1"}),
 	sliceRow("D25", "D25", slice1, slice2),
-	sliceRow("D26", "D26", slice1, slice2+" | dropped: cut from scope"),
+	closedDropped(sliceRow("D26", "D26", slice1, slice2+" | dropped: cut from scope")),
 	invalidRow("D27/empty-reason", "D27-1", prob{18, "S2's Dropped: has no reason"}),
 	invalidRow("D27/twice", "D27-2", prob{19, "S2 has more than one Dropped:"}),
-	sliceRow("D28", "D28", slice1, slice2+" | dropped: cut from scope", "S3 - Refunds | S2"),
+	closedDropped(sliceRow("D28", "D28", slice1, slice2+" | dropped: cut from scope", "S3 - Refunds | S2")),
 	// D28's status: with a ticket, S3 isn't blocked by dropped S2.
 	statusRow("D28/status", func(f *fake) {
 		withDesign("D28")(f)
@@ -559,6 +631,87 @@ var rows = []row{
 	{id: "D4/slice-ticket", args: []string{"list", "11"}, form: "list <N>", given: withDesign("D4"),
 		text:  []string{"#11: slice ticket S1 of change #10", "design-invalid", "no Slices section"},
 		probs: []prob{{0, "no Slices section"}}},
+
+	// Findings, spec §2.5.
+	findingRow("K5", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, 30,
+		[]string{"both-labels i:30"}, map[string]string{"status": "none"}, "both"),
+	findingRow("K6", func(f *fake) { f.facts.Issues[12].Labels = []string{model.LabelQuickfix} }, 10,
+		[]string{"not-a-slice-ticket i:12 c:10 q:12"}, map[string]string{"status": "none", "S1": "none", "S2": "none"}, "labeled"),
+	findingRow("K7", func(f *fake) { f.facts.Issues[12].Body = "" }, 10,
+		[]string{"not-a-slice-ticket i:12 c:10"}, map[string]string{"status": "none", "S1": "none"}, "no `ADP-Slice:` line"),
+	findingRow("K8", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S02" }, 10,
+		[]string{"not-a-slice-ticket i:12 c:10"}, map[string]string{"status": "none"}, "isn't valid"),
+	findingRow("K9", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S2\nADP-Slice: S2" }, 10,
+		[]string{"not-a-slice-ticket i:12 c:10"}, map[string]string{"status": "none"}, "more than one"),
+	findingRow("K10", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, 10,
+		[]string{"duplicate-slice-id i:11 i:12 s:S1 c:10"}, map[string]string{"status": "none", "S1": "none"}),
+	findingRow("K11", func(f *fake) { f.facts.Issues[30].Body = "ADP-Slice: S3" }, 30,
+		[]string{"stray-slice-line i:30"}, map[string]string{"status": "none"}),
+	findingRow("K12", func(f *fake) { f.facts.Issues[10].Labels = nil }, 11,
+		[]string{"stray-slice-line i:11"}, map[string]string{"status": "none"}),
+	findingRow("K13", func(f *fake) { f.facts.Issues[10].Labels = nil }, 10,
+		[]string{"folder-issue-not-change i:10 f:docs/changes/10-pay/"}, map[string]string{"status": "none"}),
+	findingRow("K14", func(f *fake) { f.link(10, 20) }, 10,
+		[]string{"not-a-slice-ticket i:20 c:10 q:20"}, map[string]string{"status": "none"}, "labeled"),
+	findingRow("K14/quickfix", func(f *fake) { f.link(10, 20) }, 20,
+		[]string{"not-a-slice-ticket i:20 c:10 q:20"}, map[string]string{"status": "none"}),
+	findingRow("K17", func(f *fake) { f.issue(50, "", model.LabelChange); f.link(50, 10) }, 50,
+		[]string{"not-a-slice-ticket i:10 c:10 c:50"}, map[string]string{"status": "none"}, "labeled"),
+	findingRow("K17/10", func(f *fake) { f.issue(50, "", model.LabelChange); f.link(50, 10) }, 10,
+		[]string{"not-a-slice-ticket i:10 c:10 c:50"}, map[string]string{"status": "none", "S1": "none"}),
+	findingRow("C4", func(f *fake) { f.facts.Paths = []string{designPath} }, 10,
+		[]string{"folder-without-spec f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
+	findingRow("C5", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/docs/changes/10-other/spec.md") }, 10,
+		[]string{"folder-number-reused f:docs/changes/10-pay/ f:libs/x/docs/changes/10-other/ c:10"}, map[string]string{"status": "none"}),
+	findingRow("C11", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/30-x/spec.md") }, 30,
+		[]string{"folder-issue-not-change i:30 f:docs/changes/30-x/"}, map[string]string{"status": "none"}),
+	findingRow("C12", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/20-x/spec.md") }, 20,
+		[]string{"folder-issue-not-change i:20 f:docs/changes/20-x/ q:20"}, map[string]string{"status": "none"}),
+	findingRow("S17", func(f *fake) { f.closeIssue(10, "COMPLETED") }, 10,
+		[]string{"open-slice-under-closed-change i:11 c:10", "open-slice-under-closed-change i:12 c:10"},
+		map[string]string{"status": "none", "S1": "none"}),
+	findingRow("S19", withDesign("D26"), 10,
+		[]string{"open-dropped-slice i:12 s:S2 c:10"}, map[string]string{"status": "none", "S1": "none"}),
+	findingRow("S20", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S9" }, 10,
+		[]string{"unknown-slice i:12 s:S9 c:10"}, map[string]string{"status": "none"}),
+	findingRow("S21", func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }, 10,
+		[]string{"unknown-slice i:11 s:S1 c:10", "unknown-slice i:12 s:S2 c:10"}, map[string]string{"status": "none"}, "no design.md"),
+	findingRow("S21/slice-ticket", func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }, 11,
+		[]string{"unknown-slice i:11 s:S1 c:10", "unknown-slice i:12 s:S2 c:10"}, map[string]string{"status": "none", "change_status": "none"}),
+	findingRow("S22", func(f *fake) {
+		noSubIssues(f)
+		f.facts.Paths = []string{"README.md"}
+		f.issue(13, "")
+		f.link(10, 13)
+	}, 10, []string{"not-a-slice-ticket i:13 c:10"}, map[string]string{"status": "none"}, "no `ADP-Slice:` line"),
+	findingRow("S23", withDesign("D19"), 10,
+		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
+	findingRow("S23/slice-ticket", withDesign("D19"), 12,
+		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none", "change_status": "none"}),
+	findingRow("P2", func(f *fake) { f.openPR(40, "ADP-Ticket: #110") }, 11,
+		nil, map[string]string{"status": "ready_to_start"}),
+	findingRow("P11", func(f *fake) { f.openPR(40, "ADP-Ticket: #30") }, 30,
+		[]string{"pr-names-outside-adp i:30 p:40"}, map[string]string{"status": "none"}),
+	findingRow("P12", func(f *fake) { f.openPROn(40, "release-1", "ADP-Ticket: #11") }, 10,
+		[]string{"pr-off-branch p:40 c:10"}, map[string]string{"status": "none", "S1": "none"}, "release-1"),
+	findingRow("P12/slice-ticket", func(f *fake) { f.openPROn(40, "release-1", "ADP-Ticket: #11") }, 11,
+		[]string{"pr-off-branch p:40 c:10"}, map[string]string{"status": "none"}),
+	findingRow("P16", func(f *fake) { f.closeIssue(20, "COMPLETED"); f.openPR(40, "ADP-Ticket: #20") }, 20,
+		[]string{"pr-names-closed i:20 p:40 q:20"}, map[string]string{"status": "none"}),
+	// A closed slice ticket's PR takes away its change's status.
+	findingRow("P16/slice-ticket", func(f *fake) { f.closeIssue(11, "COMPLETED"); f.openPR(40, "ADP-Ticket: #11") }, 10,
+		[]string{"pr-names-closed i:11 p:40 c:10"}, map[string]string{"status": "none"}),
+	// A finding in another change, or about another quickfix, isn't reported.
+	findingRow("S16/findings", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, 20,
+		nil, map[string]string{"status": "ready_to_start"}),
+	findingRow("M5", func(f *fake) { f.openPR(40, "- ADP-Ticket: #11") }, 11,
+		nil, map[string]string{"status": "ready_to_start"}),
+	findingRow("M6", func(f *fake) { f.openPR(40, "<!-- ADP-Ticket: an issue number, or none -->") }, 11,
+		nil, map[string]string{"status": "ready_to_start"}),
+	findingRow("M8", func(f *fake) { f.openPR(40, "ADP-Tikcet: #11") }, 11,
+		nil, map[string]string{"status": "ready_to_start"}),
+	findingRow("M11", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S2 S3" }, 10,
+		[]string{"not-a-slice-ticket i:12 c:10"}, map[string]string{"status": "none"}, "isn't valid"),
 
 	{id: "M10", args: []string{"list", "12"}, form: "list <N>",
 		given:  func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: s2" },
@@ -598,6 +751,13 @@ func TestScenarios(t *testing.T) {
 				for _, s := range r.text {
 					if !strings.Contains(res.Stdout, s) {
 						t.Errorf("stdout lacks %q:\n%s", s, res.Stdout)
+					}
+				}
+				for _, s := range r.findings {
+					code, _, _ := strings.Cut(s, " ")
+					hint := (rules.Finding{Code: code}).Hint()
+					if !strings.Contains(res.Stdout, "  "+code+": ") || !strings.Contains(res.Stdout, "hint: "+hint) {
+						t.Errorf("stdout lacks %s with its hint:\n%s", code, res.Stdout)
 					}
 				}
 				for _, s := range r.slices {
@@ -641,6 +801,13 @@ func TestScenarios(t *testing.T) {
 			if doc["command"] != "list" {
 				t.Errorf("command = %v, want list", doc["command"])
 			}
+			if r.findings != nil {
+				result, _ := doc["result"].(map[string]any)
+				if res.Code != 0 || result == nil {
+					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+				}
+				checkFindings(t, result, r.findings, r.msgs)
+			}
 			if r.status != nil {
 				result, _ := doc["result"].(map[string]any)
 				if res.Code != 0 || result == nil {
@@ -678,6 +845,33 @@ func TestScenarios(t *testing.T) {
 		})
 	}
 	ref.checkAllSeen(t, seen)
+}
+
+// checkFindings checks a list <N> result's findings against want, in any
+// order, each with its catalogue hint, and that some message has each of
+// msgs.
+func checkFindings(t *testing.T, result map[string]any, want, msgs []string) {
+	t.Helper()
+	list, _ := result["findings"].([]any)
+	var got, messages []string
+	for _, f := range list {
+		f := f.(map[string]any)
+		got = append(got, findingSummary(f))
+		messages = append(messages, f["message"].(string))
+		if f["hint"] != (rules.Finding{Code: f["code"].(string)}).Hint() {
+			t.Errorf("%s: hint %v", f["code"], f["hint"])
+		}
+	}
+	slices.Sort(got)
+	want = slices.Sorted(slices.Values(want))
+	if !slices.Equal(got, want) {
+		t.Errorf("findings:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(want, "\n  "))
+	}
+	for _, m := range msgs {
+		if !slices.ContainsFunc(messages, func(s string) bool { return strings.Contains(s, m) }) {
+			t.Errorf("no finding's message has %q: %q", m, messages)
+		}
+	}
 }
 
 // checkDesignResult checks a list <N> result's slices, or its one

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -170,7 +171,8 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	r := &issueReport{number: n, kind: rules.KindOf(facts, n), findings: []rules.Finding{}}
 
 	// The tickets whose PRs give the status: a quickfix ticket, or the
-	// change ticket the issue is or is in, with its sub-issues.
+	// change ticket the issue is or is in, with its sub-issues. Any other
+	// issue has no status, but open PRs can still give findings about it.
 	var tickets []int
 	change := 0
 	switch r.kind.Name {
@@ -181,6 +183,14 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	case rules.KindSlice:
 		change = r.kind.Change
 	default:
+		if facts.OpenPRs, err = src.OpenPRs(ctx, repo); err != nil {
+			return nil, err
+		}
+		for _, f := range rules.Findings(facts) {
+			if slices.Contains(f.Issues, n) {
+				r.findings = append(r.findings, f)
+			}
+		}
 		return r, nil
 	}
 	if change != 0 {
@@ -199,12 +209,12 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	}
 
 	if change == 0 {
-		r.status = rules.QuickfixStatus(facts, n)
+		r.status, r.findings = rules.QuickfixStatus(facts, n)
 		return r, nil
 	}
 	c := rules.Change(facts, change)
 	r.change = &c
-	r.findings = c.Findings
+	r.findings = c.Findings // every finding about a slice ticket belongs to its change
 	if change == n {
 		r.status = c.Status
 	} else {
@@ -298,7 +308,8 @@ func (r *issueReport) json() map[string]any {
 	}
 	findings := []map[string]any{}
 	for _, f := range r.findings {
-		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "folders": f.Folders, "changes": f.Changes}
+		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "issues": f.Issues, "prs": f.PRs,
+			"folders": f.Folders, "slices": f.Slices, "changes": f.Changes, "quickfixes": f.Quickfixes}
 		if f.Code == "design-invalid" {
 			problems := []map[string]any{}
 			for _, p := range f.Problems {

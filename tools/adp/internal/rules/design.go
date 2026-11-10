@@ -1,20 +1,29 @@
 package rules
 
 import (
-	"fmt"
-
 	"adp/internal/grammar"
 	"adp/internal/model"
 )
 
 // Finding is one shape that needs attention (spec §2.5): its code, the
-// subjects it concerns, the changes it belongs to, and its detail.
+// subjects it concerns, the changes and quickfixes it belongs to, and its
+// detail.
 type Finding struct {
-	Code     string
-	Message  string
-	Folders  []string
-	Changes  []int
+	Code    string
+	Message string
+
+	// Subjects.
+	Issues  []int
+	PRs     []int
+	Folders []string
+	Slices  []string // slice ids, in the change the finding belongs to
+
+	Changes    []int // change tickets
+	Quickfixes []int // quickfix tickets
+
 	Problems []grammar.Problem // design-invalid only
+
+	named int // for a PR finding, the issue the PR's field names
 }
 
 // Hint is the finding's hint, from the catalogue.
@@ -48,23 +57,17 @@ func DesignPath(paths []string, n int) string {
 // ChangeSlices works out change ticket n's slices from its design.md, each
 // with its slice ticket. Issue n and its sub-issues, and the design's
 // contents, must be in f. The slices are nil when there is no design to
-// read, or when it doesn't fit the slice format, which is a finding.
-func ChangeSlices(f *model.Facts, n int) ([]SliceRow, []Finding) {
+// read, or when it doesn't fit the slice format, which is a finding
+// (Findings).
+func ChangeSlices(f *model.Facts, n int) []SliceRow {
 	path := DesignPath(f.Paths, n)
 	src, ok := f.Files[path]
 	if path == "" || !ok {
-		return nil, nil
+		return nil
 	}
 	design, problems := grammar.ParseDesign(src)
 	if len(problems) > 0 {
-		folder, _ := FolderOf(f.Paths, n)
-		return nil, []Finding{{
-			Code:     "design-invalid",
-			Message:  fmt.Sprintf("%s doesn't fit the slice format", path),
-			Folders:  []string{folder.Path},
-			Changes:  []int{n},
-			Problems: problems,
-		}}
+		return nil
 	}
 	tickets := map[string]int{}
 	for _, s := range f.Issues[n].SubIssues {
@@ -76,5 +79,5 @@ func ChangeSlices(f *model.Facts, n int) ([]SliceRow, []Finding) {
 	for i, s := range design.Slices {
 		rows[i] = SliceRow{Slice: s, Ticket: tickets[s.ID]}
 	}
-	return rows, nil
+	return rows
 }

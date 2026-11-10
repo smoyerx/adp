@@ -68,7 +68,7 @@ commands:
         type: "object"
         nullable: "true"
         always: "true"
-        description: "The issue's ADP status (adp.md §5 Status) with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding in its change takes the status away (see findings[].changes). A slice ticket whose slice isn't in its change's design.md also has none."
+        description: "The issue's ADP status (adp.md §5 Status) with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding takes the status away (see findings[].changes and findings[].quickfixes), including from a closed ticket. A slice ticket whose slice isn't in its change's design.md also has none."
         fields: &status_fields
           value:
             type: "string"
@@ -192,7 +192,7 @@ commands:
       findings:
         type: "array"
         always: "true"
-        description: "Every finding about the issue or its change (spec §2.5), each with its hint; empty when there is none. A finding is an answer, not an error: the exit status is still 0."
+        description: "Every finding that belongs to the issue's change or quickfix, or is about the issue itself (spec §2.5), each with its hint; empty when there is none. A slice ticket's report has every finding in its change. Findings that concern no issue, such as a PR whose field isn't valid, are reported only by the overview. A finding is an answer, not an error: the exit status is still 0."
         items:
           type: "object"
           always: "true"
@@ -210,6 +210,22 @@ commands:
               type: "string"
               always: "true"
               description: "How to resolve it: the code's hint in findings below."
+            issues:
+              type: "array"
+              always: "true"
+              description: "The issues the finding concerns, in number order; see findings below for each code's subjects."
+              items:
+                type: "integer"
+                always: "true"
+                description: "An issue's number."
+            prs:
+              type: "array"
+              always: "true"
+              description: "The open PRs the finding concerns, in number order."
+              items:
+                type: "integer"
+                always: "true"
+                description: "A PR's number."
             folders:
               type: "array"
               always: "true"
@@ -218,14 +234,30 @@ commands:
                 type: "string"
                 always: "true"
                 description: "A change folder's path, such as \"docs/changes/10-pay/\"."
+            slices:
+              type: "array"
+              always: "true"
+              description: "The slices the finding concerns, by id, in the change the finding belongs to: for duplicate-slice-id the shared id, for unknown-slice the ticket's id, which the design doesn't define, and for open-dropped-slice the dropped slice."
+              items:
+                type: "string"
+                always: "true"
+                description: "A slice id, \"S<n>\"."
             changes:
               type: "array"
               always: "true"
-              description: "The change tickets whose changes the finding belongs to. The finding takes away the status of each change and of every one of its slice tickets."
+              description: "The change tickets whose changes the finding belongs to, in number order (spec §2.5): a finding about a change ticket, its change folder or design.md, any sub-issue of it, or a PR whose field names one of these tickets. The finding takes away the status of each change and of every one of its slice tickets."
               items:
                 type: "integer"
                 always: "true"
                 description: "A change ticket's number."
+            quickfixes:
+              type: "array"
+              always: "true"
+              description: "The quickfix tickets the finding belongs to, in number order: a finding about the quickfix ticket, or a PR whose field names it. The finding takes away that ticket's status. A finding with no changes and no quickfixes blocks nothing."
+              items:
+                type: "integer"
+                always: "true"
+                description: "A quickfix ticket's number."
             problems:
               type: "array"
               always: "false"

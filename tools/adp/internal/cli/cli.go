@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -82,11 +83,14 @@ type errorDoc struct {
 }
 
 func writeJSON(w io.Writer, v any) {
-	data, err := json.MarshalIndent(v, "", "  ")
-	if err != nil {
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetEscapeHTML(false) // titles such as `adp list <N>` stay readable
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(v); err != nil {
 		panic(err) // only plain values are marshaled
 	}
-	w.Write(append(data, '\n'))
+	w.Write(buf.Bytes())
 }
 
 func newRoot(src model.Source, asJSON *bool) *cobra.Command {
@@ -137,9 +141,11 @@ func newList(src model.Source, asJSON *bool) *cobra.Command {
 }
 
 type issueReport struct {
-	number int
-	kind   rules.Kind
-	folder string // change tickets only; "" when none
+	number   int
+	kind     rules.Kind
+	folder   string           // change tickets only; "" when none
+	slices   []rules.SliceRow // change tickets only; nil when no design is read
+	findings []rules.Finding
 }
 
 func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, error) {
@@ -159,11 +165,32 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 		return nil, err
 	}
 	facts := &model.Facts{Repo: repo, Issues: issues, Paths: paths}
-	r := &issueReport{number: n, kind: rules.KindOf(facts, n)}
-	if r.kind.Name == rules.KindChange {
+	r := &issueReport{number: n, kind: rules.KindOf(facts, n), findings: []rules.Finding{}}
+
+	// The change the issue is in, if any: its design gives the slices and
+	// may give a finding about the change.
+	change := 0
+	switch r.kind.Name {
+	case rules.KindChange:
+		change = n
 		if f, ok := rules.FolderOf(paths, n); ok {
 			r.folder = f.Path
 		}
+	case rules.KindSlice:
+		change = r.kind.Change
+	}
+	if change == 0 {
+		return r, nil
+	}
+	if path := rules.DesignPath(paths, change); path != "" {
+		if facts.Files, err = src.Contents(ctx, repo, []string{path}); err != nil {
+			return nil, err
+		}
+	}
+	slices, findings := rules.ChangeSlices(facts, change)
+	r.findings = append(r.findings, findings...)
+	if change == n {
+		r.slices = slices
 	}
 	return r, nil
 }
@@ -176,10 +203,42 @@ func (r *issueReport) json() map[string]any {
 		if r.folder != "" {
 			out["folder"] = r.folder
 		}
+		out["slices"] = nil
+		if r.slices != nil {
+			slices := []map[string]any{}
+			for _, s := range r.slices {
+				row := map[string]any{"id": s.ID, "title": s.Title, "blocked_by": s.BlockedBy, "dropped": nil, "ticket": nil}
+				if s.Dropped != nil {
+					row["dropped"] = *s.Dropped
+				}
+				if s.Ticket != 0 {
+					row["ticket"] = s.Ticket
+				}
+				slices = append(slices, row)
+			}
+			out["slices"] = slices
+		}
 	case rules.KindSlice:
 		out["change"] = r.kind.Change
 		out["slice_id"] = r.kind.SliceID
 	}
+	findings := []map[string]any{}
+	for _, f := range r.findings {
+		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "folders": f.Folders, "changes": f.Changes}
+		if f.Code == "design-invalid" {
+			problems := []map[string]any{}
+			for _, p := range f.Problems {
+				var line any
+				if p.Line != 0 {
+					line = p.Line
+				}
+				problems = append(problems, map[string]any{"line": line, "message": p.Message})
+			}
+			doc["problems"] = problems
+		}
+		findings = append(findings, doc)
+	}
+	out["findings"] = findings
 	return out
 }
 
@@ -192,6 +251,29 @@ func (r *issueReport) text(w io.Writer) {
 			folder = "none on the default branch"
 		}
 		fmt.Fprintf(w, "folder: %s\n", folder)
+		switch {
+		case r.slices != nil:
+			fmt.Fprintln(w, "slices:")
+			for _, s := range r.slices {
+				ticket := "no ticket"
+				if s.Ticket != 0 {
+					ticket = fmt.Sprintf("#%d", s.Ticket)
+				}
+				blocked := "none"
+				if len(s.BlockedBy) > 0 {
+					blocked = strings.Join(s.BlockedBy, ", ")
+				}
+				fmt.Fprintf(w, "  %s %s: %s; blocked by: %s", s.ID, ticket, s.Title, blocked)
+				if s.Dropped != nil {
+					fmt.Fprintf(w, "; dropped: %s", *s.Dropped)
+				}
+				fmt.Fprintln(w)
+			}
+		case r.folder != "" && len(r.findings) == 0:
+			fmt.Fprintln(w, "slices: none; the folder has no design.md")
+		case r.folder != "":
+			fmt.Fprintln(w, "slices: none; see the findings")
+		}
 	case rules.KindSlice:
 		fmt.Fprintf(w, "#%d: slice ticket %s of change #%d\n", r.number, r.kind.SliceID, r.kind.Change)
 	case rules.KindQuickfix:
@@ -200,5 +282,19 @@ func (r *issueReport) text(w io.Writer) {
 		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
 	default:
 		fmt.Fprintf(w, "#%d: no kind; this issue needs attention\n", r.number)
+	}
+	if len(r.findings) > 0 {
+		fmt.Fprintln(w, "needs attention:")
+		for _, f := range r.findings {
+			fmt.Fprintf(w, "  %s: %s\n", f.Code, f.Message)
+			for _, p := range f.Problems {
+				if p.Line != 0 {
+					fmt.Fprintf(w, "    line %d: %s\n", p.Line, p.Message)
+				} else {
+					fmt.Fprintf(w, "    %s\n", p.Message)
+				}
+			}
+			fmt.Fprintf(w, "    hint: %s\n", f.Hint())
+		}
 	}
 }

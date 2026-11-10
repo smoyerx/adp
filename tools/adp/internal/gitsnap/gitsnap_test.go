@@ -137,6 +137,25 @@ func TestSnapshot(t *testing.T) {
 		}
 		git(t, w.clone, "cat-file", "-e", head+"^{commit}")
 
+		// Contents reads files at the head commit only: the feature
+		// branch's design.md isn't there.
+		files, err := Contents(ctx, w.clone, r, []string{"docs/changes/20-new/spec.md", "docs/changes/30-feature/design.md", "README.md"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantFiles := map[string]string{"docs/changes/20-new/spec.md": "docs/changes/20-new/spec.md\n", "README.md": "README.md\n"}
+		if len(files) != len(wantFiles) {
+			t.Errorf("files = %q, want %q", files, wantFiles)
+		}
+		for p, want := range wantFiles {
+			if string(files[p]) != want {
+				t.Errorf("files[%q] = %q, want %q", p, files[p], want)
+			}
+		}
+		if after := state(t, w.clone); after != before {
+			t.Errorf("E7: reading contents changed the clone")
+		}
+
 		// A second run needs no fetch, and still changes nothing.
 		if _, err := Paths(ctx, w.clone, r); err != nil {
 			t.Fatal(err)

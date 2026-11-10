@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -81,6 +82,53 @@ func Paths(ctx context.Context, dir string, repo model.Repo) ([]string, error) {
 	}
 	sort.Strings(paths)
 	return paths, nil
+}
+
+// Contents reads the given files at repo.HeadOID, which Paths has made
+// sure the clone has, through one `git cat-file --batch`. A path that isn't
+// a file in that commit is left out of the map.
+func Contents(ctx context.Context, dir string, repo model.Repo, paths []string) (map[string][]byte, error) {
+	files := map[string][]byte{}
+	if len(paths) == 0 {
+		return files, nil
+	}
+	var in bytes.Buffer
+	// A path with a newline can't be named on cat-file's input; ADP never
+	// asks for one, so it is left out.
+	paths = slices.DeleteFunc(slices.Clone(paths), func(p string) bool { return strings.Contains(p, "\n") })
+	for _, p := range paths {
+		fmt.Fprintf(&in, "%s:%s\n", repo.HeadOID, p)
+	}
+	cmd := exec.CommandContext(ctx, "git", "cat-file", "--batch")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	cmd.Stdin = &in
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git cat-file: %s", strings.TrimSpace(stderr.String()+" "+err.Error()))
+	}
+	out := stdout.Bytes()
+	for _, p := range paths {
+		header, rest, ok := bytes.Cut(out, []byte("\n"))
+		if !ok {
+			return nil, fmt.Errorf("git cat-file: output ended early, at %s", p)
+		}
+		fields := strings.Fields(string(header))
+		if len(fields) == 3 {
+			var size int
+			if _, err := fmt.Sscan(fields[2], &size); err != nil || size+1 > len(rest) {
+				return nil, fmt.Errorf("git cat-file: bad header %q for %s", header, p)
+			}
+			if fields[1] == "blob" {
+				files[p] = bytes.Clone(rest[:size])
+			}
+			rest = rest[size+1:] // the content and its trailing newline
+		}
+		// Otherwise "<object> missing" or "ambiguous": no content follows.
+		out = rest
+	}
+	return files, nil
 }
 
 // findRemote returns the name of the first remote, by name, whose URL names

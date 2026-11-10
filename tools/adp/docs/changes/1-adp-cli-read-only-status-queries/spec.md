@@ -269,7 +269,7 @@ The scenario table is the CLI's test fixtures and the regression suite for later
 - `#5` is a PR. No issue `#99` exists.
 - No PR names any issue.
 
-Rows give only what differs from the base state. "No status" means the status is absent and the row's findings are reported in its place.
+Rows give only what differs from the base state. A row in which `#10` has no change folder or no `design.md` also has no sub-issues, unless it says otherwise (S21, S22), since its slice tickets would be `unknown-slice`; and a row in which `#10` is closed (C16, S14) has its slice tickets closed too, unless it says otherwise (S17), since an open one would be `open-slice-under-closed-change`. "No status" means the status is absent and the row's findings are reported in its place.
 
 ### 3.1 Kinds
 
@@ -334,7 +334,7 @@ Rows give only what differs from the base state. "No status" means the status is
 | S14 | `#10` is closed as *not planned* | `adp list 10` | Closed, *not planned* |
 | S15 | No folder; a spec PR naming `#10` was closed without merging | `adp list 10` | Specifying |
 | S16 | As K10 | `adp list 20` | `#20` Ready to start: findings in change `#10` don't affect it |
-| S17 | `#10` is closed as *completed*; `#11` is open | `adp list 10` | Closed; `open-slice-under-closed-change` for `#11` |
+| S17 | `#10` is closed as *completed*; `#11` is open | `adp list 10` | No status; `open-slice-under-closed-change` for `#11` |
 | S18 | As S17, then `#10` is reopened | `adp list 10` | In progress |
 | S19 | `S2` is marked `Dropped:`; `#12` is open | `adp list 10` | `open-dropped-slice` for `#12` |
 | S20 | `#12`'s body is `ADP-Slice: S9` | `adp list 10` | `unknown-slice` for `#12` |

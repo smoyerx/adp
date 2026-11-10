@@ -179,14 +179,14 @@ Each slice adds its own `--json` output, its part of `references/adp-json.yaml`,
 
 ### S5: `adp list` reports every finding with its hint
 
-- **Delivers:** every finding in spec §2.5, with its hint, its subjects and the changes and quickfixes it belongs to.
-- **Acceptance:** rows K5–K14, K17, C4, C5, C9–C12, S17, S19–S23, P2–P7, P11–P13, P16, M4–M6, M8, M9 and M11 pass.
+- **Delivers:** every finding in spec §2.5 that `adp list <N>` can report, with its hint, its subjects and the changes and quickfixes it belongs to. The other three, `folder-number-not-issue`, `pr-field-invalid` and `pr-names-non-issue`, concern no issue, so only the overview reports them (S6).
+- **Acceptance:** rows K5–K14, K17, C4, C5, C11, C12, S17, S19–S23, P11, P12, P16, M5, M6, M8 and M11 pass, and P2 passes through `adp list 11` (the PR doesn't name `#11`).
 - **Blocked by:** S4
 
 ### S6: `adp list` and `--changes` overview of open work
 
-- **Delivers:** `adp list` and `adp list --changes`, reading what spec §2.4 lists, in batched queries.
-- **Acceptance:** rows L1–L6, E3 and E4 pass.
+- **Delivers:** `adp list` and `adp list --changes`, reading what spec §2.4 lists, in batched queries, and the findings only the overview reports: `folder-number-not-issue`, `pr-field-invalid` and `pr-names-non-issue`.
+- **Acceptance:** rows L1–L6, E3, E4, C9, C10, P3–P7, P13, M4 and M9 pass, and P2 passes in full, with `adp list`'s `pr-names-non-issue` (S5 covered `adp list 11`).
 - **Blocked by:** S5
 
 ### S7: `adp list --adrs` and a ticket's ADRs

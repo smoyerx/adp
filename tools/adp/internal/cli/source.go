@@ -41,6 +41,21 @@ func (s *source) Repo(ctx context.Context) (model.Repo, error) {
 	if err != nil {
 		return model.Repo{}, fmt.Errorf("can't tell which GitHub repository this is: %w", err)
 	}
+	return s.connect(ctx, r)
+}
+
+// RepoNamed is Repo for the repository host/owner/name.
+func (s *source) RepoNamed(ctx context.Context, name string) (model.Repo, error) {
+	r, err := repository.Parse(name)
+	if err != nil {
+		return model.Repo{}, fmt.Errorf("can't read the repository %q: %w", name, err)
+	}
+	return s.connect(ctx, r)
+}
+
+// connect sets up the GitHub reader for r with gh's login or a token, and
+// reads r's default branch.
+func (s *source) connect(ctx context.Context, r repository.Repository) (model.Repo, error) {
 	token, _ := auth.TokenForHost(r.Host)
 	if token == "" {
 		return model.Repo{}, &model.NoLoginError{Host: r.Host}
@@ -79,4 +94,12 @@ func (s *source) OpenPRs(ctx context.Context, _ model.Repo) ([]model.PR, error) 
 
 func (s *source) Timeline(ctx context.Context, _ model.Repo, tickets []int) (map[int][]model.PR, error) {
 	return s.reader.Timeline(ctx, tickets)
+}
+
+func (s *source) PR(ctx context.Context, _ model.Repo, n int) (model.PR, error) {
+	return s.reader.PR(ctx, n)
+}
+
+func (s *source) HeadContents(ctx context.Context, _ model.Repo, pr int, oid string, paths []string) (map[string][]byte, error) {
+	return s.reader.HeadContents(ctx, pr, oid, paths)
 }

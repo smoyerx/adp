@@ -32,13 +32,17 @@ type Result struct {
 func Run(ctx context.Context, args, env []string, src model.Source) Result {
 	var stdout, stderr bytes.Buffer
 	var asJSON bool
-	root := newRoot(src, &asJSON)
+	root := newRoot(src, env, &asJSON)
 	root.SetArgs(args)
 	root.SetOut(&stdout)
 	root.SetErr(&stderr)
 	err := root.ExecuteContext(ctx)
 	if err == nil {
 		return Result{Stdout: stdout.String(), Stderr: stderr.String()}
+	}
+	// A failing adp check answered: its report stands, with exit status 1.
+	if errors.Is(err, errCheckFailed) {
+		return Result{Stdout: stdout.String(), Stderr: stderr.String(), Code: 1}
 	}
 	// No partial report: drop anything written before the error. The flag
 	// may not have been parsed, so look for it in args too.
@@ -94,7 +98,7 @@ func writeJSON(w io.Writer, v any) {
 	w.Write(buf.Bytes())
 }
 
-func newRoot(src model.Source, asJSON *bool) *cobra.Command {
+func newRoot(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "adp",
 		Short:         "Answer ADP's read-only questions about issues, changes and ADRs",
@@ -107,7 +111,7 @@ func newRoot(src model.Source, asJSON *bool) *cobra.Command {
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json.yaml")
-	root.AddCommand(newList(src, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON))
 	return root
 }
 

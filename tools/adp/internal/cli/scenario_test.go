@@ -24,6 +24,9 @@ type fake struct {
 	facts *model.Facts
 	prs   map[int]bool
 	errs  map[string]error
+
+	checkPRs  map[int]*model.PR // the PRs adp check reads by number
+	headFiles map[string][]byte // files at those PRs' heads, by path
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -157,8 +160,10 @@ func base() *fake {
 			Paths:  []string{"README.md", "docs/changes/10-pay/spec.md", designPath},
 			Files:  map[string][]byte{designPath: design("D1")},
 		},
-		prs:  map[int]bool{5: true},
-		errs: map[string]error{},
+		prs:       map[int]bool{5: true},
+		errs:      map[string]error{},
+		checkPRs:  map[int]*model.PR{},
+		headFiles: map[string][]byte{},
 	}
 	f.issue(10, "", model.LabelChange)
 	f.issue(11, "ADP-Slice: S1")
@@ -388,7 +393,8 @@ type row struct {
 	id    string
 	given func(*fake)
 	args  []string
-	form  string // the reference document's command form, for JSON rows
+	env   []string // the process environment
+	form  string   // the reference document's command form, for JSON rows
 
 	text   []string // substrings of stdout (or of stderr, when exit is 1)
 	result string   // the JSON result, or "" for an error row
@@ -414,6 +420,9 @@ type row struct {
 	// noADRs, that the result has no adrs field.
 	adrs   []string
 	noADRs bool
+
+	// adp check rows check whether it passes and its failures.
+	check *checkWant
 }
 
 // answers reports whether the row expects an answer rather than an error.
@@ -997,8 +1006,12 @@ func TestScenarios(t *testing.T) {
 			if r.given != nil {
 				r.given(f)
 			}
+			if r.check != nil {
+				runCheckRow(t, ref, r, f, seen)
+				return
+			}
 			// Text.
-			res := Run(context.Background(), r.args, nil, f)
+			res := Run(context.Background(), r.args, r.env, f)
 			if r.answers() {
 				if res.Code != 0 || res.Stderr != "" {
 					t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
@@ -1054,7 +1067,7 @@ func TestScenarios(t *testing.T) {
 			}
 
 			// JSON (E8 for error rows).
-			res = Run(context.Background(), append(clone(r.args), "--json"), nil, f)
+			res = Run(context.Background(), append(clone(r.args), "--json"), r.env, f)
 			var doc map[string]any
 			if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 				t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
@@ -1062,8 +1075,8 @@ func TestScenarios(t *testing.T) {
 			if doc["version"] != adp.Version() {
 				t.Errorf("version = %v, want %s", doc["version"], adp.Version())
 			}
-			if doc["command"] != "list" {
-				t.Errorf("command = %v, want list", doc["command"])
+			if doc["command"] != r.args[0] {
+				t.Errorf("command = %v, want %s", doc["command"], r.args[0])
 			}
 			if r.overview != nil {
 				result, _ := doc["result"].(map[string]any)
@@ -1217,8 +1230,7 @@ func TestVersionAndHelp(t *testing.T) {
 			t.Errorf("adp --version: exit %d, stdout %q", res.Code, res.Stdout)
 		}
 	})
-	// E10's `adp check --help` comes with `adp check` (S8).
-	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {}} {
+	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {"check", "--help"}, {}} {
 		t.Run("E10/"+strings.Join(args, "_"), func(t *testing.T) {
 			res := Run(context.Background(), args, nil, nil)
 			if res.Code != 0 || !strings.Contains(res.Stdout, "Usage:") {

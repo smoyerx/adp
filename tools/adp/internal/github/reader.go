@@ -571,3 +571,126 @@ func (r *Reader) Timeline(ctx context.Context, tickets []int) (map[int][]model.P
 	}
 	return out, nil
 }
+
+// PR reads PR n with its current description, head commit and changed
+// files, by their paths at the head. A number that isn't a PR is a
+// *model.NotPRError.
+func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
+	const q = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    issueOrPullRequest(number: $number) {
+      __typename
+      ... on PullRequest {
+        number state baseRefName body headRefOid
+        files(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { path changeType } }
+      }
+    }
+  }
+}`
+	var out model.PR
+	var after any // null for the first page
+	for {
+		var resp struct {
+			Repository struct {
+				IssueOrPullRequest *struct {
+					TypeName string `json:"__typename"`
+					prNode
+					HeadRefOID string `json:"headRefOid"`
+					Files      struct {
+						PageInfo pageInfo
+						Nodes    []struct{ Path, ChangeType string }
+					}
+				}
+			}
+		}
+		vars := r.vars()
+		vars["number"], vars["after"] = n, after
+		err := r.client.DoWithContext(ctx, q, vars, &resp)
+		var gqlErr *api.GraphQLError
+		if errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "repository.issueOrPullRequest") {
+			return model.PR{}, &model.NotPRError{Number: n}
+		}
+		if err != nil {
+			return model.PR{}, readError(fmt.Sprintf("pull request #%d", n), err)
+		}
+		node := resp.Repository.IssueOrPullRequest
+		if node == nil {
+			return model.PR{}, &model.NotPRError{Number: n}
+		}
+		if node.TypeName != "PullRequest" {
+			return model.PR{}, &model.NotPRError{Number: n, IsIssue: node.TypeName == "Issue"}
+		}
+		if after == nil {
+			out = node.pr()
+			out.HeadOID = node.HeadRefOID
+		}
+		for _, f := range node.Files.Nodes {
+			out.Files = append(out.Files, model.PRFile{Path: f.Path, ChangeType: f.ChangeType})
+		}
+		if !node.Files.PageInfo.HasNextPage {
+			return out, nil
+		}
+		after = node.Files.PageInfo.EndCursor
+	}
+}
+
+// FilesPerQuery is how many files one query reads at a PR's head.
+const FilesPerQuery = 20
+
+// HeadContents reads files at PR pr's head commit, oid, from the PR's head
+// repository, which may be a fork. Every path must be a text file there.
+func (r *Reader) HeadContents(ctx context.Context, pr int, oid string, paths []string) (map[string][]byte, error) {
+	out := map[string][]byte{}
+	for start := 0; start < len(paths); start += FilesPerQuery {
+		batch := paths[start:min(start+FilesPerQuery, len(paths))]
+		var decl, fields strings.Builder
+		vars := r.vars()
+		vars["number"] = pr
+		for i, p := range batch {
+			// Paths go in variables, so no path needs escaping in the query.
+			fmt.Fprintf(&decl, ", $e%d: String!", i)
+			fmt.Fprintf(&fields, "        f%d: object(expression: $e%d) { __typename ... on Blob { text isBinary isTruncated } }\n", i, i)
+			vars[fmt.Sprintf("e%d", i)] = oid + ":" + p
+		}
+		q := fmt.Sprintf(`query($owner: String!, $name: String!, $number: Int!%s) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRepository {
+%s      }
+    }
+  }
+}`, decl.String(), fields.String())
+		var resp struct {
+			Repository struct {
+				PullRequest struct {
+					HeadRepository map[string]*struct {
+						TypeName    string `json:"__typename"`
+						Text        *string
+						IsBinary    bool
+						IsTruncated bool
+					}
+				}
+			}
+		}
+		if err := r.do(ctx, fmt.Sprintf("files at pull request #%d's head", pr), q, vars, &resp); err != nil {
+			return nil, err
+		}
+		head := resp.Repository.PullRequest.HeadRepository
+		if head == nil {
+			return nil, fmt.Errorf("can't read pull request #%d's files: its head repository is gone", pr)
+		}
+		for i, p := range batch {
+			blob := head[fmt.Sprintf("f%d", i)]
+			switch {
+			case blob == nil || blob.TypeName != "Blob":
+				return nil, fmt.Errorf("%s isn't a file at pull request #%d's head", p, pr)
+			case blob.IsBinary || blob.Text == nil:
+				return nil, fmt.Errorf("%s at pull request #%d's head isn't a text file", p, pr)
+			case blob.IsTruncated:
+				return nil, fmt.Errorf("%s at pull request #%d's head is too large to read", p, pr)
+			}
+			out[p] = []byte(*blob.Text)
+		}
+	}
+	return out, nil
+}

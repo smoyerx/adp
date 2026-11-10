@@ -50,6 +50,18 @@ type PR struct {
 	State  string // "OPEN", "MERGED" or "CLOSED"
 	Base   string // the base branch's name
 	Body   string
+
+	// Read only for adp check.
+	HeadOID string   // the head commit
+	Files   []PRFile // the files it changes
+}
+
+// PRFile is one file a PR changes, by its path at the PR's head.
+type PRFile struct {
+	Path string
+	// ChangeType is GitHub's: "ADDED", "MODIFIED", "RENAMED", "COPIED",
+	// "CHANGED" or "DELETED".
+	ChangeType string
 }
 
 // Facts is everything a command decides from.
@@ -79,6 +91,9 @@ type Source interface {
 	RequireClone(ctx context.Context) error
 	// Repo resolves the repository and reads its default branch's head.
 	Repo(ctx context.Context) (Repo, error)
+	// RepoNamed is Repo for the repository host/owner/name, such as the
+	// one a GitHub Actions run names, rather than as gh resolves it.
+	RepoNamed(ctx context.Context, name string) (Repo, error)
 	// Issues reads the given issues, each with its parent and its parent's
 	// sub-issues, and its own sub-issues. A number that isn't an issue is a
 	// *NotIssueError.
@@ -94,6 +109,13 @@ type Source interface {
 	Contents(ctx context.Context, repo Repo, paths []string) (map[string][]byte, error)
 	// OpenPRs reads every open PR, whatever its base.
 	OpenPRs(ctx context.Context, repo Repo) ([]PR, error)
+	// PR reads PR n with its current description, head commit and changed
+	// files. A number that isn't a PR is a *NotPRError.
+	PR(ctx context.Context, repo Repo, n int) (PR, error)
+	// HeadContents reads files at a PR's head commit, oid, from the PR's
+	// head repository, which may be a fork. Every path must be a text file
+	// there.
+	HeadContents(ctx context.Context, repo Repo, pr int, oid string, paths []string) (map[string][]byte, error)
 	// Timeline reads, for each ticket, the PRs in this repository that
 	// cross-reference it on its timeline, each PR once, in any state.
 	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)
@@ -123,4 +145,17 @@ func (e *NotIssueError) Error() string {
 		return fmt.Sprintf("#%d is a pull request, not an issue", e.Number)
 	}
 	return fmt.Sprintf("#%d isn't an issue in this repository", e.Number)
+}
+
+// NotPRError says a number isn't a pull request in the repository.
+type NotPRError struct {
+	Number  int
+	IsIssue bool
+}
+
+func (e *NotPRError) Error() string {
+	if e.IsIssue {
+		return fmt.Sprintf("#%d is an issue, not a pull request", e.Number)
+	}
+	return fmt.Sprintf("#%d isn't a pull request in this repository", e.Number)
 }

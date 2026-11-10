@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/base64"
 	"fmt"
+	"net/url"
 	"strconv"
 	"strings"
 	"testing"
@@ -21,6 +22,14 @@ import (
 // its branch is deleted.
 func newPR(t *testing.T, name, body string) int {
 	t.Helper()
+	n, _ := newPRWithFiles(t, name, body, nil)
+	return n
+}
+
+// newPRWithFiles is newPR, with more files added on the PR's branch, each
+// by its path and content. It returns the PR's number and its branch.
+func newPRWithFiles(t *testing.T, name, body string, files map[string]string) (int, string) {
+	t.Helper()
 	branch := fmt.Sprintf("adp-contract-%s-%d", name, time.Now().UnixNano())
 	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+scratch.branch, "--jq", ".object.sha"))
 	gh(t, "api", "-X", "POST", "repos/{owner}/{repo}/git/refs", "-f", "ref=refs/heads/"+branch, "-f", "sha="+sha)
@@ -32,6 +41,10 @@ func newPR(t *testing.T, name, body string) int {
 	content := base64.StdEncoding.EncodeToString([]byte(scratch.tag + "\n"))
 	gh(t, "api", "-X", "PUT", "repos/{owner}/{repo}/contents/contract/"+branch+".txt",
 		"-f", "message=Add "+branch, "-f", "content="+content, "-f", "branch="+branch)
+	for path, text := range files {
+		gh(t, "api", "-X", "PUT", "repos/{owner}/{repo}/contents/"+escapePath(path),
+			"-f", "message=Add "+path, "-f", "content="+base64.StdEncoding.EncodeToString([]byte(text)), "-f", "branch="+branch)
+	}
 
 	out := strings.TrimSpace(gh(t, "pr", "create", "--base", scratch.branch, "--head", branch,
 		"--title", scratch.tag+": "+name, "--body", body))
@@ -46,7 +59,16 @@ func newPR(t *testing.T, name, body string) int {
 			}
 		}
 	})
-	return n
+	return n, branch
+}
+
+// escapePath escapes each of a path's components for a URL.
+func escapePath(path string) string {
+	parts := strings.Split(path, "/")
+	for i, p := range parts {
+		parts[i] = url.PathEscape(p)
+	}
+	return strings.Join(parts, "/")
 }
 
 // editPR replaces PR n's description.

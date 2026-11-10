@@ -1,0 +1,35 @@
+# The adp-check status check, run on every PR (adp.md §7 Packaging, §8).
+# It builds adp from the default branch, never from the PR, so a PR can't
+# change the checker that checks it; the PR's description and files are
+# read through the API.
+name: adp-check
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  adp-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tools/adp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: tools/adp
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/adp/go.mod
+          cache-dependency-path: tools/adp/go.sum
+      - run: go build -o adp ./cmd/adp
+      - run: ./adp check
+        env:
+          GH_TOKEN: ${{ github.token }}

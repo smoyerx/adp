@@ -48,10 +48,39 @@ func MergedPRsNaming(f *model.Facts, n int) []int {
 	return naming(f.Referencing[n], f.Repo.DefaultBranch, "MERGED", n)
 }
 
+// TicketPRs is the PRs whose ADP-Ticket: field names a ticket, whatever
+// its status: what abandon decides from (adp.md §5 Abandoning).
+type TicketPRs struct {
+	Open   []int // open PRs on any base
+	Merged []int // PRs merged into the default branch
+}
+
+// PRsNaming is the PRs that name ticket n: the open ones on any base, and
+// those merged into the default branch. The open PRs and the PRs that
+// cross-reference n must be in f.
+func PRsNaming(f *model.Facts, n int) TicketPRs {
+	return TicketPRs{Open: naming(f.OpenPRs, "", "OPEN", n), Merged: MergedPRsNaming(f, n)}
+}
+
+// SliceTickets is change ticket n's sub-issues that are slice tickets, in
+// number order. A sub-issue that isn't one is a not-a-slice-ticket finding.
+func SliceTickets(f *model.Facts, n int) []int {
+	out := []int{}
+	for _, s := range f.Issues[n].SubIssues {
+		if k := KindOf(f, s); k.Name == KindSlice && k.Change == n {
+			out = append(out, s)
+		}
+	}
+	sort.Ints(out)
+	return out
+}
+
+// naming is the PRs in the given state whose field names issue n, on base,
+// or on any base when base is "".
 func naming(prs []model.PR, base, state string, n int) []int {
 	out := []int{}
 	for _, pr := range prs {
-		if pr.State == state && pr.Base == base && grammar.ParseTicketLine(pr.Body).Names(n) &&
+		if pr.State == state && (base == "" || pr.Base == base) && grammar.ParseTicketLine(pr.Body).Names(n) &&
 			!containsInt(out, pr.Number) {
 			out = append(out, pr.Number)
 		}

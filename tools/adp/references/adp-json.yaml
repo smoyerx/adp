@@ -67,6 +67,57 @@ commands:
         type: "string"
         always: "true"
         description: "The issue's kind (adp.md §5 Issue kinds): \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
+      state:
+        type: "string"
+        always: "true"
+        description: "\"open\" or \"closed\": the issue's state on GitHub, given even when status is null, so a skill can tell an open ticket from a closed one whatever its findings."
+      prs:
+        type: "object"
+        always: "false"
+        description: "Present when kind is \"change\", \"slice\" or \"quickfix\": the PRs whose ADP-Ticket: field names the issue, given even when status is null. Unlike status's PRs, open counts open PRs on any base, which is what abandon stops on (adp.md §5 Abandoning)."
+        fields: &prs_fields
+          open:
+            type: "array"
+            always: "true"
+            description: "The open PRs, on any base, whose field names the ticket, in number order. Those on a branch other than the default branch are also pr-off-branch findings."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+          merged:
+            type: "array"
+            always: "true"
+            description: "The PRs merged into the default branch whose current field names the ticket, in number order, as status.merged_prs."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+      tickets:
+        type: "array"
+        always: "false"
+        description: "Present when kind is \"change\": every sub-issue of the change ticket that is a slice ticket, in number order, whatever its status and whether or not the design defines its slice, so a skill acting on the whole change, such as abandon, reaches every ticket even when slices is null or leaves one out. A sub-issue that isn't a slice ticket is a not-a-slice-ticket finding instead."
+        items:
+          type: "object"
+          always: "true"
+          description: "One slice ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The slice ticket's number."
+            slice_id:
+              type: "string"
+              always: "true"
+              description: "The id from its ADP-Slice: line, normalized to \"S<n>\"; it may be one the design doesn't define (unknown-slice)."
+            state:
+              type: "string"
+              always: "true"
+              description: "\"open\" or \"closed\"."
+            prs:
+              type: "object"
+              always: "true"
+              description: "The PRs that name it, as the result's prs."
+              fields: *prs_fields
       status:
         type: "object"
         nullable: "true"

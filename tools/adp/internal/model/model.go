@@ -48,7 +48,8 @@ func (i *Issue) HasLabel(name string) bool {
 type Facts struct {
 	Repo   Repo
 	Issues map[int]*Issue
-	Paths  []string // every file path in the default branch's head commit
+	Paths  []string          // every file path in the default branch's head commit
+	Files  map[string][]byte // contents of the files read, such as design.md, by path
 }
 
 // Source reads facts. The real one reads GitHub and the local clone; tests
@@ -64,6 +65,9 @@ type Source interface {
 	Issues(ctx context.Context, repo Repo, numbers []int) (map[int]*Issue, error)
 	// Tree lists every file path in repo.HeadOID.
 	Tree(ctx context.Context, repo Repo) ([]string, error)
+	// Contents reads files in repo.HeadOID, after Tree. A path that isn't
+	// a file there is left out.
+	Contents(ctx context.Context, repo Repo, paths []string) (map[string][]byte, error)
 }
 
 // NoLoginError says there's no GitHub login or token to use.

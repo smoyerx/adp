@@ -64,3 +64,7 @@ func (s *source) Issues(ctx context.Context, _ model.Repo, numbers []int) (map[i
 func (s *source) Tree(ctx context.Context, repo model.Repo) ([]string, error) {
 	return gitsnap.Paths(ctx, s.dir, repo)
 }
+
+func (s *source) Contents(ctx context.Context, repo model.Repo, paths []string) (map[string][]byte, error) {
+	return gitsnap.Contents(ctx, s.dir, repo, paths)
+}

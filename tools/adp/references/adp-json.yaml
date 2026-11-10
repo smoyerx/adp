@@ -51,7 +51,7 @@ envelope:
 commands:
   "list <N>":
     command: "list"
-    description: "`adp list <N>`: one issue's kind, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
+    description: "`adp list <N>`: one issue's kind, a change ticket's slices, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
     result:
       number:
         type: "integer"
@@ -74,6 +74,97 @@ commands:
         type: "string"
         always: "false"
         description: "Present when kind is \"slice\": the slice id from the ticket's ADP-Slice: line, normalized to \"S<n>\"."
+      slices:
+        type: "array"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"change\": one entry per slice in the change folder's design.md, in the design's order, including dropped slices and slices with no ticket. Null when there is no design to read (no single change folder, or no design.md in it) or when design.md doesn't fit the slice format, which is a design-invalid finding."
+        items:
+          type: "object"
+          always: "true"
+          description: "One slice."
+          fields:
+            id:
+              type: "string"
+              always: "true"
+              description: "The slice id, normalized to \"S<n>\"."
+            title:
+              type: "string"
+              always: "true"
+              description: "The slice heading's text after its first colon, with markup removed."
+            blocked_by:
+              type: "array"
+              always: "true"
+              description: "The ids in the slice's Blocked by: item, in the order listed; empty for none. An id may name a dropped slice, which is finished."
+              items:
+                type: "string"
+                always: "true"
+                description: "A slice id, \"S<n>\"."
+            dropped:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "The reason in the slice's Dropped: item, or null when the slice isn't dropped."
+            ticket:
+              type: "integer"
+              nullable: "true"
+              always: "true"
+              description: "The number of the slice ticket whose ADP-Slice: id is this slice's, or null when no slice ticket has it."
+      findings:
+        type: "array"
+        always: "true"
+        description: "Every finding about the issue or its change (spec §2.5), each with its hint; empty when there is none. A finding is an answer, not an error: the exit status is still 0."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          fields:
+            code:
+              type: "string"
+              always: "true"
+              description: "The finding's code, one of those in findings below."
+            message:
+              type: "string"
+              always: "true"
+              description: "What was found, for people."
+            hint:
+              type: "string"
+              always: "true"
+              description: "How to resolve it: the code's hint in findings below."
+            folders:
+              type: "array"
+              always: "true"
+              description: "The change folders the finding concerns, each with a trailing slash."
+              items:
+                type: "string"
+                always: "true"
+                description: "A change folder's path, such as \"docs/changes/10-pay/\"."
+            changes:
+              type: "array"
+              always: "true"
+              description: "The change tickets whose changes the finding belongs to. The finding takes away the status of each change and of every one of its slice tickets."
+              items:
+                type: "integer"
+                always: "true"
+                description: "A change ticket's number."
+            problems:
+              type: "array"
+              always: "false"
+              description: "Present when code is \"design-invalid\": every way design.md departs from the slice format, ordered by line."
+              items:
+                type: "object"
+                always: "true"
+                description: "One problem."
+                fields:
+                  line:
+                    type: "integer"
+                    nullable: "true"
+                    always: "true"
+                    description: "The line of design.md it is on, from 1, or null for a problem with the whole file, such as having no Slices section."
+                  message:
+                    type: "string"
+                    always: "true"
+                    description: "The problem, for people."
 
 findings:
   - code: "both-labels"

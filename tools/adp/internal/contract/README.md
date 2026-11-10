@@ -63,7 +63,8 @@ Below, `R` is the scratch repository, such as `smoyerx/adp-scratch`. Use a repos
     | Permission | Access | Why |
     |---|---|---|
     | Issues | Read and write | create, edit, link and close issues |
-    | Contents | Read | read the stub workflow |
+    | Contents | Read and write | read the stub workflow; create and delete the timeline tests' PR branches, and merge their PRs |
+    | Pull requests | Read and write | open, edit, merge and close the timeline tests' PRs |
     | Administration | Read | read the ruleset's bypass actors |
     | Metadata | Read | required by GitHub |
 
@@ -75,8 +76,10 @@ Needs `gh` 2.103.3 or later and Go. From `tools/adp`:
 
 ```bash
 ADP_SCRATCH_REPO=smoyerx/adp-scratch ADP_SCRATCH_TOKEN=<the token> \
-  go test -count=1 -tags contract -v ./internal/contract/...
+  go test -count=1 -timeout 20m -tags contract -v ./internal/contract/...
 ```
+
+The timeline tests take a few minutes: they wait for the stub `adp-check` to pass before merging, and for GitHub to record each cross-reference.
 
 `ADP_SCRATCH_REPO` is `owner/name`, or `host/owner/name` for a host other than github.com. The suite gives `gh` the token through `GH_TOKEN`, so your own `gh` login isn't used.
 
@@ -86,4 +89,5 @@ A failing test logs the raw GraphQL responses it got beside the facts it expecte
 
 - Each test makes its own issues, captures their numbers from `gh`'s output, and never assumes them.
 - Every issue a test creates is closed as *not planned* when the test ends, pass or fail. GitHub doesn't let a token delete issues, so they stay, closed.
+- Every PR a test opens is closed when the test ends if it's still open, and its branch is deleted. Merged PRs stay, with their one-line files under `contract/` on the default branch.
 - Each run's titles start with `adp-contract <unix time>:`, so leftovers from an interrupted run can be found and closed by hand.

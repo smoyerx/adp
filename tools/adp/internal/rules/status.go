@@ -1,6 +1,7 @@
 package rules
 
 import (
+	"slices"
 	"sort"
 	"strings"
 
@@ -87,9 +88,22 @@ func ticketStatus(f *model.Facts, n int, blockers []string) *Status {
 	return s
 }
 
-// QuickfixStatus is quickfix ticket n's status. Issue n and the PRs that
-// cross-reference it must be in f. A quickfix is never Blocked.
-func QuickfixStatus(f *model.Facts, n int) *Status { return ticketStatus(f, n, nil) }
+// QuickfixStatus is quickfix ticket n's status, and the findings that
+// belong to it. Issue n, its parent and the parent's sub-issues, the open
+// PRs, and the PRs that cross-reference n must be in f. A quickfix is never
+// Blocked. Its status is nil when a finding belongs to it.
+func QuickfixStatus(f *model.Facts, n int) (*Status, []Finding) {
+	findings := []Finding{}
+	for _, fd := range Findings(f) {
+		if slices.Contains(fd.Quickfixes, n) {
+			findings = append(findings, fd)
+		}
+	}
+	if len(findings) > 0 {
+		return nil, findings
+	}
+	return ticketStatus(f, n, nil), findings
+}
 
 // ChangeReport is a change: its folder, its slices with their tickets and
 // statuses, its status, and the findings that belong to it.
@@ -100,9 +114,10 @@ type ChangeReport struct {
 	Findings []Finding
 }
 
-// Change works out change ticket n's report. Issue n and its sub-issues,
-// the design's contents, the open PRs, and the PRs that cross-reference n
-// and each of its sub-issues must be in f.
+// Change works out change ticket n's report. Issue n, its parent and the
+// parent's sub-issues, its own sub-issues, the design's contents, the open
+// PRs, and the PRs that cross-reference n and each of its sub-issues must
+// be in f.
 //
 // A finding about anything in the change takes away the status of the
 // change and of every one of its slice tickets (adp.md §5 Status).
@@ -112,9 +127,12 @@ func Change(f *model.Facts, n int) ChangeReport {
 	if hasFolder {
 		r.Folder = folder.Path
 	}
-	r.Slices, r.Findings = ChangeSlices(f, n)
-	if r.Findings == nil {
-		r.Findings = []Finding{}
+	r.Slices = ChangeSlices(f, n)
+	r.Findings = []Finding{}
+	for _, fd := range Findings(f) {
+		if slices.Contains(fd.Changes, n) {
+			r.Findings = append(r.Findings, fd)
+		}
 	}
 	if len(r.Findings) > 0 {
 		return r

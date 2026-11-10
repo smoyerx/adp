@@ -89,6 +89,26 @@ func (f *fake) Contents(_ context.Context, _ model.Repo, paths []string) (map[st
 	return out, nil
 }
 
+func (f *fake) OpenPRs(context.Context, model.Repo) ([]model.PR, error) {
+	if err := f.errs["OpenPRs"]; err != nil {
+		return nil, err
+	}
+	return f.facts.OpenPRs, nil
+}
+
+func (f *fake) Timeline(_ context.Context, _ model.Repo, tickets []int) (map[int][]model.PR, error) {
+	if err := f.errs["Timeline"]; err != nil {
+		return nil, err
+	}
+	out := map[int][]model.PR{}
+	for _, n := range tickets {
+		if prs := f.facts.Referencing[n]; len(prs) > 0 {
+			out[n] = prs
+		}
+	}
+	return out, nil
+}
+
 // design reads a D row's design.md from testdata/designs.
 func design(name string) []byte {
 	data, err := os.ReadFile(filepath.Join("testdata", "designs", name+".md"))
@@ -124,6 +144,36 @@ func base() *fake {
 
 func (f *fake) issue(n int, body string, labels ...string) {
 	f.facts.Issues[n] = &model.Issue{Number: n, State: "OPEN", Body: body, Labels: labels}
+}
+
+// closeIssue closes issue n with a close reason, such as "COMPLETED".
+func (f *fake) closeIssue(n int, reason string) {
+	f.facts.Issues[n].State, f.facts.Issues[n].StateReason = "CLOSED", reason
+}
+
+// openPR adds an open PR with the given description, based on main.
+func (f *fake) openPR(n int, body string) { f.openPROn(n, "main", body) }
+
+func (f *fake) openPROn(n int, base, body string) {
+	f.prs[n] = true
+	f.facts.OpenPRs = append(f.facts.OpenPRs, model.PR{Number: n, State: "OPEN", Base: base, Body: body})
+}
+
+// refPR puts PR n, in the given state and with its current description, on
+// the timelines of the given tickets, as a cross-reference source.
+func (f *fake) refPR(n int, state, base, body string, tickets ...int) {
+	f.prs[n] = true
+	if f.facts.Referencing == nil {
+		f.facts.Referencing = map[int][]model.PR{}
+	}
+	for _, t := range tickets {
+		f.facts.Referencing[t] = append(f.facts.Referencing[t], model.PR{Number: n, State: state, Base: base, Body: body})
+	}
+}
+
+// mergedPR is refPR for a PR merged into main that names ticket in its field.
+func (f *fake) mergedPR(n, ticket int) {
+	f.refPR(n, "MERGED", "main", fmt.Sprintf("ADP-Ticket: #%d", ticket), ticket)
 }
 
 func (f *fake) link(parent, child int) {
@@ -179,6 +229,54 @@ func sliceSummary(result map[string]any) []string {
 	return out
 }
 
+// statusSummary renders a status object as "value[ reason][ S1,S3]
+// [ open #40][ merged #41,#42]", or "none" for null.
+func statusSummary(v any) string {
+	st, ok := v.(map[string]any)
+	if !ok {
+		return "none"
+	}
+	out := st["value"].(string)
+	if r, ok := st["close_reason"].(string); ok {
+		out += " " + r
+	}
+	var ids []string
+	blockers, _ := st["blockers"].([]any) // a change's status has none
+	for _, b := range blockers {
+		ids = append(ids, b.(string))
+	}
+	if len(ids) > 0 {
+		out += " " + strings.Join(ids, ",")
+	}
+	for _, k := range []string{"open", "merged"} {
+		var ns []string
+		for _, n := range st[k+"_prs"].([]any) {
+			ns = append(ns, fmt.Sprintf("#%d", int(n.(float64))))
+		}
+		if len(ns) > 0 {
+			out += " " + k + " " + strings.Join(ns, ",")
+		}
+	}
+	return out
+}
+
+// statuses gives a list <N> result's statuses by key: "status",
+// "change_status", and each slice's id.
+func statuses(result map[string]any) map[string]string {
+	out := map[string]string{}
+	for _, k := range []string{"status", "change_status"} {
+		if v, ok := result[k]; ok {
+			out[k] = statusSummary(v)
+		}
+	}
+	list, _ := result["slices"].([]any)
+	for _, s := range list {
+		s := s.(map[string]any)
+		out[s["id"].(string)] = statusSummary(s["status"])
+	}
+	return out
+}
+
 // prob is an expected design-invalid problem: its line (0 for the whole
 // file) and a substring of its message.
 type prob struct {
@@ -200,7 +298,30 @@ type row struct {
 	// instead of the whole result.
 	slices []string // as sliceSummary gives them
 	probs  []prob
+
+	// Status rows check only the statuses named, by statuses' keys.
+	status map[string]string
 }
+
+// answers reports whether the row expects an answer rather than an error.
+func (r row) answers() bool {
+	return r.result != "" || r.slices != nil || r.probs != nil || r.status != nil
+}
+
+// statusRow runs adp list <n> and checks the statuses named, and that
+// stdout has each text.
+func statusRow(id string, given func(*fake), n int, status map[string]string, text ...string) row {
+	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)}, form: "list <N>", status: status, text: text}
+}
+
+// Status objects as JSON, for whole results.
+const (
+	inProgress   = `{"value": "in_progress", "close_reason": null, "open_prs": [], "merged_prs": []}`
+	readyToStart = `{"value": "ready_to_start", "close_reason": null, "blockers": [], "open_prs": [], "merged_prs": []}`
+	blockedByS1  = `{"value": "blocked", "close_reason": null, "blockers": ["S1"], "open_prs": [], "merged_prs": []}`
+	specifying   = `{"value": "specifying", "close_reason": null, "open_prs": [], "merged_prs": []}`
+	designing    = `{"value": "designing", "close_reason": null, "open_prs": [], "merged_prs": []}`
+)
 
 // sliceRow is a D row whose design fits the slice format.
 func sliceRow(id, design string, slices ...string) row {
@@ -213,9 +334,15 @@ func invalidRow(id, design string, probs ...prob) row {
 }
 
 // k1Result is adp list 10's result in the base state.
-const k1Result = `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "findings": [], "slices": [
-	{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11},
-	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12}]}`
+const k1Result = `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
+	{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
+	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}]}`
+
+// The base state's statuses for change #10, and a no-folder result.
+var (
+	baseStatuses   = map[string]string{"status": "in_progress", "S1": "ready_to_start", "S2": "blocked S1"}
+	noFolderResult = `{"number": 10, "kind": "change", "folder": null, "status": ` + specifying + `, "slices": null, "findings": []}`
+)
 
 var rows = []row{
 	{id: "K1", args: []string{"list", "10"}, form: "list <N>",
@@ -225,13 +352,13 @@ var rows = []row{
 		result: k1Result},
 	{id: "K2", args: []string{"list", "11"}, form: "list <N>",
 		text:   []string{"#11: slice ticket S1 of change #10"},
-		result: `{"number": 11, "kind": "slice", "change": 10, "slice_id": "S1", "findings": []}`},
+		result: `{"number": 11, "kind": "slice", "change": 10, "slice_id": "S1", "status": ` + readyToStart + `, "change_status": ` + inProgress + `, "findings": []}`},
 	{id: "K3", args: []string{"list", "#20"}, form: "list <N>",
 		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "findings": []}`},
+		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": []}`},
 	{id: "K4", args: []string{"list", "30"}, form: "list <N>",
 		text:   []string{"#30: outside ADP"},
-		result: `{"number": 30, "kind": "outside", "findings": []}`},
+		result: `{"number": 30, "kind": "outside", "status": null, "findings": []}`},
 	{id: "K15", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 10) },
 		text:   []string{"#10: change ticket", "folder: docs/changes/10-pay/"},
@@ -239,38 +366,143 @@ var rows = []row{
 	{id: "K16", args: []string{"list", "20"}, form: "list <N>",
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 20) },
 		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "findings": []}`},
+		result: `{"number": 20, "kind": "quickfix", "status": ` + readyToStart + `, "findings": []}`},
 	{id: "C1", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.moveFolder("products/app1/docs/changes/10-pay/") },
 		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
 		result: strings.Replace(k1Result, `"docs/changes/10-pay/"`, `"products/app1/docs/changes/10-pay/"`, 1)},
-	// C6–C8 expect Specifying; until statuses arrive (S4) they check that
-	// no folder is found.
 	{id: "C6", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.moveFolder("docs/changes/010-pay/") },
-		text:   []string{"folder: none"},
-		result: `{"number": 10, "kind": "change", "folder": null, "slices": null, "findings": []}`},
+		text:   []string{"folder: none", "status: Specifying"},
+		result: noFolderResult},
 	{id: "C7", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.moveFolder("docs/changes/10-/", "docs/changes/10/") },
-		text:   []string{"folder: none"},
-		result: `{"number": 10, "kind": "change", "folder": null, "slices": null, "findings": []}`},
+		text:   []string{"folder: none", "status: Specifying"},
+		result: noFolderResult},
 	{id: "C8", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.moveFolder("Docs/changes/10-pay/") },
-		text:   []string{"folder: none"},
-		result: `{"number": 10, "kind": "change", "folder": null, "slices": null, "findings": []}`},
-	// C3 and C15 expect Designing; until statuses arrive (S4) they check
-	// that no design is read.
+		text:   []string{"folder: none", "status: Specifying"},
+		result: noFolderResult},
 	{id: "C3", args: []string{"list", "10"}, form: "list <N>",
 		given:  func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} },
-		text:   []string{"slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "slices": null, "findings": []}`},
+		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
+		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
 	{id: "C15", args: []string{"list", "10"}, form: "list <N>",
 		given: func(f *fake) {
 			f.facts.Paths = []string{"docs/changes/10-pay/Design.md", "docs/changes/10-pay/spec.md"}
 			f.facts.Files["docs/changes/10-pay/Design.md"] = design("D1")
 		},
-		text:   []string{"slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "slices": null, "findings": []}`},
+		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
+		result: `{"number": 10, "kind": "change", "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": []}`},
+	statusRow("C2", func(f *fake) { f.facts.Paths = []string{"README.md"} }, 10,
+		map[string]string{"status": "specifying"}, "status: Specifying"),
+	statusRow("C13", func(f *fake) {
+		f.facts.Paths = []string{"README.md"}
+		f.openPROn(40, "main", "ADP-Ticket: #10")
+	}, 10, map[string]string{"status": "specifying open #40"}, "status: Specifying (open PRs: #40)"),
+	statusRow("C16", func(f *fake) { f.closeIssue(10, "COMPLETED"); f.mergedPR(41, 10) }, 10,
+		map[string]string{"status": "closed completed merged #41"}, "status: Closed, completed (merged PRs: #41)"),
+
+	// Status, spec §3.3.
+	statusRow("S1", nil, 10, baseStatuses,
+		"status: In progress", "S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Ready to start",
+		"S2 #12: Declined cards show an error; blocked by: S1; status: Blocked by S1"),
+	statusRow("S2", func(f *fake) { f.openPR(40, "ADP-Ticket: #11") }, 11,
+		map[string]string{"status": "in_progress open #40", "change_status": "in_progress"},
+		"status: In progress (open PRs: #40)", "change #10: In progress"),
+	statusRow("S3", func(f *fake) { f.mergedPR(41, 11) }, 11,
+		map[string]string{"status": "ready_to_close merged #41"}, "status: Ready to close (merged PRs: #41)"),
+	statusRow("S4", func(f *fake) { f.mergedPR(41, 11); f.openPR(40, "ADP-Ticket: #11") }, 11,
+		map[string]string{"status": "in_progress open #40 merged #41"}, "status: In progress (open PRs: #40; merged PRs: #41)"),
+	statusRow("S5", func(f *fake) { f.closeIssue(11, "COMPLETED") }, 12,
+		map[string]string{"status": "ready_to_start"}, "status: Ready to start"),
+	statusRow("S6", func(f *fake) {
+		withDesign("S6")(f)
+		f.closeIssue(11, "NOT_PLANNED")
+	}, 12, map[string]string{"status": "ready_to_start"}),
+	statusRow("S7", withDesign("S7"), 10,
+		map[string]string{"status": "needs_tickets", "S1": "ready_to_start", "S2": "blocked S1,S3", "S3": "none"},
+		"status: Needs tickets", "status: Blocked by S1, S3", "S3 no ticket: Refunds; blocked by: none"),
+	statusRow("S8", withDesign("S8"), 10,
+		map[string]string{"status": "in_progress", "S2": "blocked S1", "S3": "none"}),
+	statusRow("S9", func(f *fake) { f.closeIssue(11, "COMPLETED"); f.closeIssue(12, "COMPLETED") }, 10,
+		map[string]string{"status": "ready_to_close", "S1": "closed completed", "S2": "closed completed"},
+		"status: Ready to close", "status: Closed, completed"),
+	statusRow("S10", func(f *fake) {
+		f.closeIssue(11, "COMPLETED")
+		f.closeIssue(12, "COMPLETED")
+		f.openPR(40, "ADP-Ticket: #10")
+	}, 10, map[string]string{"status": "in_progress open #40"}),
+	statusRow("S11", func(f *fake) {
+		f.facts.Issues[10].SubIssues = nil
+		f.facts.Issues[11].Parent, f.facts.Issues[12].Parent = 0, 0
+	}, 10, map[string]string{"status": "needs_tickets", "S1": "none", "S2": "none"}, "S1 no ticket"),
+	statusRow("S12/open", func(f *fake) { f.openPR(40, "ADP-Ticket: #20") }, 20,
+		map[string]string{"status": "in_progress open #40"}),
+	statusRow("S12/merged", func(f *fake) { f.mergedPR(41, 20) }, 20,
+		map[string]string{"status": "ready_to_close merged #41"}),
+	statusRow("S12/none", nil, 20, map[string]string{"status": "ready_to_start"}),
+	statusRow("S13", func(f *fake) { f.closeIssue(20, "COMPLETED"); f.mergedPR(41, 20) }, 20,
+		map[string]string{"status": "closed completed merged #41"}),
+	statusRow("S14", func(f *fake) { f.closeIssue(10, "NOT_PLANNED") }, 10,
+		map[string]string{"status": "closed not_planned"}, "status: Closed, not planned"),
+	statusRow("S15", func(f *fake) {
+		f.facts.Paths = []string{"README.md"}
+		f.refPR(41, "CLOSED", "main", "ADP-Ticket: #10", 10)
+	}, 10, map[string]string{"status": "specifying"}),
+	statusRow("S16", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, 20,
+		map[string]string{"status": "ready_to_start"}),
+	// The evidence in a change's report and a slice ticket's.
+	statusRow("S2/change", func(f *fake) { f.openPR(40, "ADP-Ticket: #11"); f.mergedPR(41, 11) }, 10,
+		map[string]string{"S1": "in_progress open #40 merged #41"}, "status: In progress (open PRs: #40; merged PRs: #41)"),
+	statusRow("S10/slice", func(f *fake) { f.openPR(40, "ADP-Ticket: #10"); f.mergedPR(41, 10) }, 11,
+		map[string]string{"change_status": "in_progress open #40 merged #41"}, "change #10: In progress (open PRs: #40; merged PRs: #41)"),
+	// Reopened: GitHub reports it open, and any REOPENED reason is ignored.
+	statusRow("S18", func(f *fake) { f.facts.Issues[10].StateReason = "REOPENED" }, 10, baseStatuses),
+
+	// PRs, spec §3.4.
+	statusRow("P1", func(f *fake) {
+		f.openPR(40, "## Metadata\n<!-- ADP-Ticket: an issue number, or none -->\nADP-Ticket: #11\n\n## Description\n")
+	}, 11, map[string]string{"status": "in_progress open #40"}),
+	// The PR is on both timelines; its current field names #11.
+	statusRow("P9/11", func(f *fake) { f.refPR(41, "MERGED", "main", "ADP-Ticket: #11", 11, 12) }, 11,
+		map[string]string{"status": "ready_to_close merged #41"}),
+	statusRow("P9/12", func(f *fake) { f.refPR(41, "MERGED", "main", "ADP-Ticket: #11", 11, 12) }, 12,
+		map[string]string{"status": "blocked S1"}),
+	// GitHub records the cross-reference at the edit (contract suite).
+	statusRow("P10", func(f *fake) { f.mergedPR(41, 11) }, 11,
+		map[string]string{"status": "ready_to_close merged #41"}),
+	statusRow("P14", func(f *fake) { f.refPR(41, "MERGED", "release-1", "ADP-Ticket: #11", 11) }, 11,
+		map[string]string{"status": "ready_to_start"}),
+	statusRow("P15", func(f *fake) { f.refPR(41, "CLOSED", "main", "ADP-Ticket: #11", 11) }, 11,
+		map[string]string{"status": "ready_to_start"}),
+	statusRow("P17", func(f *fake) {
+		f.closeIssue(11, "COMPLETED")
+		f.refPR(41, "MERGED", "main", "Fixes #11", 11)
+	}, 11, map[string]string{"status": "closed completed"}),
+	statusRow("P18", func(f *fake) { f.openPR(40, "ADP-Ticket: #10") }, 10,
+		map[string]string{"status": "in_progress open #40"}),
+
+	// The ADP-Ticket: grammar, spec §3.5.
+	statusRow("M1", func(f *fake) { f.openPR(40, "adp-ticket: #11") }, 11,
+		map[string]string{"status": "in_progress open #40"}),
+	statusRow("M2", func(f *fake) { f.openPR(40, "## Metadata\r\n  ADP-Ticket:#11  \r\n\r\n## Description\r\n") }, 11,
+		map[string]string{"status": "in_progress open #40"}),
+	statusRow("M3", func(f *fake) { f.openPR(40, "ADP-Ticket: NONE") }, 11,
+		map[string]string{"status": "ready_to_start"}),
+	statusRow("M7", func(f *fake) { f.openPR(40, "```\nADP-Ticket: #11\n```") }, 11,
+		map[string]string{"status": "in_progress open #40"}),
+
+	// List forms, spec §3.8.
+	statusRow("L7", nil, 12, map[string]string{"status": "blocked S1", "change_status": "in_progress"},
+		"status: Blocked by S1", "change #10: In progress"),
+	statusRow("L8", func(f *fake) {
+		withDesign("L8")(f)
+		f.closeIssue(11, "COMPLETED")
+	}, 10, map[string]string{"status": "needs_tickets", "S1": "closed completed", "S2": "ready_to_start", "S3": "none", "S4": "none"},
+		"S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Closed, completed",
+		"S2 #12: Declined cards show an error; blocked by: S1; status: Ready to start",
+		"S3 no ticket: Refunds; blocked by: none\n", "S4 no ticket: Receipts; blocked by: none; dropped: cut from scope\n"),
 
 	// The slice format, spec §3.6.
 	sliceRow("D1", "D1", slice1, slice2),
@@ -314,8 +546,14 @@ var rows = []row{
 	sliceRow("D26", "D26", slice1, slice2+" | dropped: cut from scope"),
 	invalidRow("D27/empty-reason", "D27-1", prob{18, "S2's Dropped: has no reason"}),
 	invalidRow("D27/twice", "D27-2", prob{19, "S2 has more than one Dropped:"}),
-	// D28's status, S3 not blocked, comes with statuses (S4).
 	sliceRow("D28", "D28", slice1, slice2+" | dropped: cut from scope", "S3 - Refunds | S2"),
+	// D28's status: with a ticket, S3 isn't blocked by dropped S2.
+	statusRow("D28/status", func(f *fake) {
+		withDesign("D28")(f)
+		f.closeIssue(12, "NOT_PLANNED") // an open dropped slice is a finding
+		f.issue(13, "ADP-Slice: S3")
+		f.link(10, 13)
+	}, 10, map[string]string{"S1": "ready_to_start", "S3": "ready_to_start"}),
 	sliceRow("D29", "D29", slice1, slice2),
 	// A slice ticket's report has its change's design-invalid.
 	{id: "D4/slice-ticket", args: []string{"list", "11"}, form: "list <N>", given: withDesign("D4"),
@@ -325,7 +563,7 @@ var rows = []row{
 	{id: "M10", args: []string{"list", "12"}, form: "list <N>",
 		given:  func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: s2" },
 		text:   []string{"#12: slice ticket S2 of change #10"},
-		result: `{"number": 12, "kind": "slice", "change": 10, "slice_id": "S2", "findings": []}`},
+		result: `{"number": 12, "kind": "slice", "change": 10, "slice_id": "S2", "status": ` + blockedByS1 + `, "change_status": ` + inProgress + `, "findings": []}`},
 	{id: "E1", args: []string{"list", "10"},
 		given:  func(f *fake) { f.errs["Repo"] = &model.NoLoginError{Host: "github.com"} },
 		errMsg: "run `gh auth login`"},
@@ -353,7 +591,7 @@ func TestScenarios(t *testing.T) {
 			}
 			// Text.
 			res := Run(context.Background(), r.args, nil, f)
-			if r.result != "" || r.slices != nil || r.probs != nil {
+			if r.answers() {
 				if res.Code != 0 || res.Stderr != "" {
 					t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
 				}
@@ -403,7 +641,18 @@ func TestScenarios(t *testing.T) {
 			if doc["command"] != "list" {
 				t.Errorf("command = %v, want list", doc["command"])
 			}
-			if r.slices != nil || r.probs != nil {
+			if r.status != nil {
+				result, _ := doc["result"].(map[string]any)
+				if res.Code != 0 || result == nil {
+					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+				}
+				got := statuses(result)
+				for k, want := range r.status {
+					if got[k] != want {
+						t.Errorf("%s = %q, want %q", k, got[k], want)
+					}
+				}
+			} else if r.slices != nil || r.probs != nil {
 				result, _ := doc["result"].(map[string]any)
 				if res.Code != 0 || result == nil {
 					t.Fatalf("exit %d, %s", res.Code, res.Stdout)

@@ -22,6 +22,9 @@
 #   description: what it means.
 #   fields:      an object's fields; items: an array's elements.
 #
+# A status object's fields are written out once, at result.status, and
+# reused by YAML alias (*status_fields) wherever a status appears.
+#
 # Every scalar is quoted, so YAML reads values such as "#11" or "none" as
 # text.
 
@@ -51,7 +54,7 @@ envelope:
 commands:
   "list <N>":
     command: "list"
-    description: "`adp list <N>`: one issue's kind, a change ticket's slices, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
+    description: "`adp list <N>`: one issue's kind, its status with the evidence, a change ticket's slices with their statuses, a slice ticket's change's status, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
     result:
       number:
         type: "integer"
@@ -61,6 +64,45 @@ commands:
         type: "string"
         always: "true"
         description: "The issue's kind (adp.md §5 Issue kinds): \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
+      status:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue's ADP status (adp.md §5 Status) with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding in its change takes the status away (see findings[].changes). A slice ticket whose slice isn't in its change's design.md also has none."
+        fields: &status_fields
+          value:
+            type: "string"
+            always: "true"
+            description: "The status. An open slice or quickfix ticket: \"blocked\", \"in_progress\", \"ready_to_close\" or \"ready_to_start\" (a quickfix is never blocked). An open change ticket: \"specifying\" (no change folder on the default branch), \"designing\" (no design.md in it), \"needs_tickets\" (a slice that isn't dropped has no ticket), \"in_progress\" (a slice isn't finished, or an open PR names the change ticket) or \"ready_to_close\". Any closed ticket: \"closed\", with close_reason."
+          close_reason:
+            type: "string"
+            nullable: "true"
+            always: "true"
+            description: "When value is \"closed\": GitHub's close reason in lower case, such as \"completed\" or \"not_planned\"; null while open, or if GitHub gives none."
+          blockers:
+            type: "array"
+            always: "false"
+            description: "Present unless this is a change ticket's status, since a change is never blocked. When value is \"blocked\": the slices in the slice's Blocked by: that aren't finished (neither dropped nor with a closed ticket), in the design's order. Empty otherwise."
+            items:
+              type: "string"
+              always: "true"
+              description: "A slice id, \"S<n>\"."
+          open_prs:
+            type: "array"
+            always: "true"
+            description: "The open PRs, based on the default branch, whose ADP-Ticket: field names this ticket, in number order."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+          merged_prs:
+            type: "array"
+            always: "true"
+            description: "The PRs merged into the default branch whose current ADP-Ticket: field names this ticket, in number order. A PR merged without naming it, such as one that closed it with a closing keyword, isn't here."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
       folder:
         type: "string"
         nullable: "true"
@@ -74,6 +116,37 @@ commands:
         type: "string"
         always: "false"
         description: "Present when kind is \"slice\": the slice id from the ticket's ADP-Slice: line, normalized to \"S<n>\"."
+      change_status:
+        type: "object"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"slice\": the change ticket's status, as status gives it for a change ticket; null when a finding in the change takes it away. Its fields are status's, without blockers."
+        fields:
+          value:
+            type: "string"
+            always: "true"
+            description: "The change's status, one of status.value's values for an open change ticket, or \"closed\"."
+          close_reason:
+            type: "string"
+            nullable: "true"
+            always: "true"
+            description: "As status.close_reason."
+          open_prs:
+            type: "array"
+            always: "true"
+            description: "The open PRs, based on the default branch, that name the change ticket, such as a design amendment's."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+          merged_prs:
+            type: "array"
+            always: "true"
+            description: "The PRs merged into the default branch that name the change ticket, such as its spec and design PRs."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
       slices:
         type: "array"
         nullable: "true"
@@ -110,6 +183,12 @@ commands:
               nullable: "true"
               always: "true"
               description: "The number of the slice ticket whose ADP-Slice: id is this slice's, or null when no slice ticket has it."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "The slice ticket's status, as status gives it for a slice ticket; null when the slice has no ticket, or a finding in the change takes it away."
+              fields: *status_fields
       findings:
         type: "array"
         always: "true"

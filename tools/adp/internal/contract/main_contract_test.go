@@ -21,11 +21,12 @@ import (
 
 // scratch is the repository the suite runs against, and how to reach it.
 var scratch struct {
-	repo  repository.Repository
-	token string
-	gql   *api.GraphQLClient
-	rest  *api.RESTClient
-	tag   string // in every title this run creates, so leftovers are recognisable
+	repo   repository.Repository
+	token  string
+	gql    *api.GraphQLClient
+	rest   *api.RESTClient
+	tag    string // in every title this run creates, so leftovers are recognisable
+	branch string // the default branch
 }
 
 func TestMain(m *testing.M) {
@@ -64,6 +65,7 @@ func setUp(ctx context.Context) error {
 	if p := s.Problems(); len(p) > 0 {
 		return fmt.Errorf("%s isn't set up for the suite, so no test ran:\n  - %s", name, strings.Join(p, "\n  - "))
 	}
+	scratch.branch = s.DefaultBranch
 	return nil
 }
 

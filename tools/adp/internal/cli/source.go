@@ -68,3 +68,11 @@ func (s *source) Tree(ctx context.Context, repo model.Repo) ([]string, error) {
 func (s *source) Contents(ctx context.Context, repo model.Repo, paths []string) (map[string][]byte, error) {
 	return gitsnap.Contents(ctx, s.dir, repo, paths)
 }
+
+func (s *source) OpenPRs(ctx context.Context, _ model.Repo) ([]model.PR, error) {
+	return s.reader.OpenPRs(ctx)
+}
+
+func (s *source) Timeline(ctx context.Context, _ model.Repo, tickets []int) (map[int][]model.PR, error) {
+	return s.reader.Timeline(ctx, tickets)
+}

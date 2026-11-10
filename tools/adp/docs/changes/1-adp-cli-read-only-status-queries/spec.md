@@ -269,7 +269,7 @@ The scenario table is the CLI's test fixtures and the regression suite for later
 - `#5` is a PR. No issue `#99` exists.
 - No PR names any issue.
 
-Rows give only what differs from the base state. A row in which `#10` has no change folder or no `design.md` also has no sub-issues, unless it says otherwise (S21, S22), since its slice tickets would be `unknown-slice`. "No status" means the status is absent and the row's findings are reported in its place.
+Rows give only what differs from the base state. A row in which `#10` has no change folder or no `design.md` also has no sub-issues, unless it says otherwise (S21, S22), since its slice tickets would be `unknown-slice`; and a row in which `#10` is closed (C16, S14) has its slice tickets closed too, unless it says otherwise (S17), since an open one would be `open-slice-under-closed-change`. "No status" means the status is absent and the row's findings are reported in its place.
 
 ### 3.1 Kinds
 

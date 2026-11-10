@@ -41,6 +41,8 @@ Below, `R` is the scratch repository, such as `smoyerx/adp-scratch`. Use a repos
               if [ "$n" = 1 ] && [ "$ok" = 1 ]; then echo PASS; else echo "FAIL: lines=$n valid=$ok"; exit 1; fi
     ```
 
+    Keep a `README.md` on the default branch too: one test deletes it on a PR's branch, which is never merged, to read a deleted file.
+
 4. **Add a ruleset requiring `adp-check`** on the default branch, with no bypass actors:
 
     ```bash

@@ -5,6 +5,7 @@ package contract
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"reflect"
 	"slices"
 	"strings"
@@ -165,6 +166,14 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 		`contract/docs/changes/2-a "b"/notes.md`: "notes: ü\n",
 	}
 	p, branch := newPRWithFiles(t, "files", "ADP-Ticket: none", files)
+	// A file on the default branch, deleted on the PR's branch (X7).
+	const deleted = "README.md"
+	sha, err := ghRun("api", "repos/{owner}/{repo}/contents/"+deleted+"?ref="+branch, "--jq", ".sha")
+	if err != nil {
+		t.Fatalf("the scratch repository's default branch needs a %s for this test: %v\n%s", deleted, err, sha)
+	}
+	gh(t, "api", "-X", "DELETE", "repos/{owner}/{repo}/contents/"+deleted,
+		"-f", "message=Delete "+deleted, "-f", "sha="+strings.TrimSpace(sha), "-f", "branch="+branch)
 	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
 	pr, err := r.PR(context.Background(), p)
 	if err != nil {
@@ -173,6 +182,9 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 	head := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
 	if pr.Number != p || pr.State != "OPEN" || pr.Base != scratch.branch || pr.Body != "ADP-Ticket: none" || pr.HeadOID != head {
 		t.Errorf("PR = %+v, want #%d, OPEN, base %s, its description, head %s", pr, p, scratch.branch, head)
+	}
+	if !slices.Contains(pr.Files, model.PRFile{Path: deleted, ChangeType: "DELETED"}) {
+		t.Errorf("files %+v lack %s as DELETED", pr.Files, deleted)
 	}
 	var paths []string
 	for path := range files {
@@ -191,5 +203,44 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("head contents = %q, want %q", got, want)
+	}
+}
+
+// The reader tells an issue from a PR, and both from a number that is
+// neither, which the fixtures for L9, P2, P7, C10 and X2 assume.
+func TestReaderTellsIssuesAndPRsApart(t *testing.T) {
+	rec := newRecorder(t)
+	ctx := context.Background()
+	i := newIssue(t, "issue", "An issue.")
+	p := newPR(t, "pr", "ADP-Ticket: none")
+	missing := max(i, p) + 100000
+	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+
+	for _, c := range []struct {
+		n    int
+		isPR bool
+	}{{p, true}, {missing, false}} {
+		_, err := r.Issues(ctx, []int{c.n})
+		var ni *model.NotIssueError
+		if !errors.As(err, &ni) || ni.Number != c.n || ni.IsPR != c.isPR {
+			t.Errorf("reader: Issues(#%d) error = %v, want a NotIssueError with IsPR %v", c.n, err, c.isPR)
+		}
+	}
+	issues, notIssues, err := r.Overview(ctx, []int{i, p, missing})
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	if issues[i] == nil || issues[p] != nil || !slices.Equal(sorted(notIssues...), sorted(p, missing)) {
+		t.Errorf("reader: Overview read #%d as %+v and gave %v as not issues; want #%d an issue, and #%d and #%d not", i, issues[i], notIssues, i, p, missing)
+	}
+	for _, c := range []struct {
+		n       int
+		isIssue bool
+	}{{i, true}, {missing, false}} {
+		_, err := r.PR(ctx, c.n)
+		var np *model.NotPRError
+		if !errors.As(err, &np) || np.Number != c.n || np.IsIssue != c.isIssue {
+			t.Errorf("reader: PR(#%d) error = %v, want a NotPRError with IsIssue %v", c.n, err, c.isIssue)
+		}
 	}
 }

@@ -36,12 +36,13 @@ tools/adp/
 
 ### Location independence
 
-Everything ADP has lives under `tools/adp/`, except two workflow files, since GitHub runs workflows only from `.github/workflows/` at the repository root:
+Everything ADP has lives under `tools/adp/`, except three workflow files, since GitHub runs workflows only from `.github/workflows/` at the repository root:
 
 - `adp-check.yml`, the `adp-check` check every PR gets (below);
-- `adp-test.yml`, ADP's own CI: `go test ./...` in `tools/adp` on Linux and macOS, on PRs that change `tools/adp/**` (spec §4, criterion 1).
+- `adp-test.yml`, ADP's own CI: `go test ./...` in `tools/adp` on Linux and macOS, on PRs that change `tools/adp/**` (spec §4, criterion 1);
+- `adp-live.yml`, the live tests (Test seams), run on demand and on PRs that change them.
 
-Moving ADP to another repository is one subtree move plus those two files, whose `tools/adp` paths are updated if the subtree's path changes. A reusable workflow for other repositories comes with release and installation (#3).
+Moving ADP to another repository is one subtree move plus those three files, whose `tools/adp` paths are updated if the subtree's path changes. A reusable workflow for other repositories comes with release and installation (#3).
 
 ### Facts, rules and output
 
@@ -135,14 +136,14 @@ The scenario table (spec §3) runs offline through the real command entry point,
 ### GitHub seam
 
 - **The GitHub contract suite** (`go test -tags contract ./internal/contract/...`) runs by hand against the scratch repository named by `ADP_SCRATCH_REPO` (smoyerx/adp-scratch for now), with a write token in `ADP_SCRATCH_TOKEN`, separate from the CLI's and limited to that repository (spec §2.11). It creates each state with `gh` and reads it back **through the CLI's own GitHub reader**, so it tests GitHub's behavior and the reader's queries together, and each fixture assumption traces to a test that asserts it. On failure, a test prints the raw GraphQL response beside the facts it expected, so a reader bug and a change in GitHub's behavior can be told apart. It first checks the scratch repository's setup (public, a ruleset requiring `adp-check` with no bypass actors, the stub `adp-check` workflow) and stops with a clear message if anything is missing. The setup steps, written for a person with admin rights, are in `internal/contract/README.md`. Tests capture the numbers of what they create and close what they opened. Procedures come from `tools/adp/bootstrap-prototypes/github-contract/`.
-- **The live tests** (`go test -tags live ./internal/live/...`) build the CLI and run every command against this repository with a read-only token in `ADP_READONLY_TOKEN` (E6), and run `adp list` in a fresh full clone with the same before-and-after checks as the git seam (E7).
+- **The live tests** (`go test -tags live ./internal/live/...`) build the CLI and run every command against this repository with a read-only token in `ADP_READONLY_TOKEN` (E6), in a fresh full clone, with the same before-and-after checks as the git seam (E7). `adp-live.yml` runs them on `workflow_dispatch` and on PRs that change them, with `permissions: {contents: read, issues: read, pull-requests: read}` and the workflow's own token as `ADP_READONLY_TOKEN`, so no personal token is kept for them. Run by hand without `ADP_READONLY_TOKEN`, they use the developer's `gh` login and check E7 only, since a token that can write can't show the CLI never writes.
 
 ### Acceptance criteria
 
 | Spec §4 | Met by |
 |---|---|
 | 1. Every CLI row is an automated test, offline, on Linux and macOS | The scenario seam and the git seam; each slice adds its rows, and `adp-test.yml`, added in S1, runs them on Linux and macOS |
-| 2. E6 and E7 against live GitHub with a read-only token | The live tests, run by hand (S9) |
+| 2. E6 and E7 against live GitHub with a read-only token | The live tests, run by `adp-live.yml` (S9) |
 | 3. The JSON reference covers every command and finding, validated by tests, and a reviewer confirms a skill could be written from it | The field and catalogue tests; the reviewer's check is in S9 |
 | 4. The contract suite covers §2.11 and passes; every fixture assumption traces to a contract test | The contract suite, grown in S2, S4 and S8, run by hand in S9 |
 | 5. The `adp-check` workflow passes a valid field and fails an invalid one | S8's second PR, shown on test PRs in this repository |
@@ -203,6 +204,6 @@ Each slice adds its own `--json` output, its part of `references/adp-json.yaml`,
 
 ### S9: Live acceptance against this repository
 
-- **Delivers:** the `live` tests, E6 and E7 against this repository with a read-only token; a full contract-suite run; `adp list 1` in this repository; the review of the skill rows (spec §3.10) and of the reference document; and removal of `tools/adp/bootstrap-prototypes/`, once the contract suite covers every case in it.
+- **Delivers:** the `live` tests and `adp-live.yml`, E6 and E7 against this repository with a read-only token; a full contract-suite run; `adp list 1` in this repository; the review of the skill rows (spec §3.10) and of the reference document; and removal of `tools/adp/bootstrap-prototypes/`, once the contract suite covers every case in it.
 - **Acceptance:** spec §4's criteria 2, 4, 6 and 7 are met, and a reviewer confirms a skill could be written from `references/adp-json.yaml` alone (criterion 3).
 - **Blocked by:** S6, S7, S8

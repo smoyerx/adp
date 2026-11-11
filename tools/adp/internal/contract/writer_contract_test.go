@@ -5,11 +5,14 @@ package contract
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"adp/internal/github"
+	"adp/internal/grammar"
 	"adp/internal/model"
 )
 
@@ -79,5 +82,57 @@ func TestWriterAddLabelKeepsOthers(t *testing.T) {
 	slices.Sort(labels)
 	if want := []string{model.LabelChange, model.LabelQuickfix}; !slices.Equal(labels, want) {
 		t.Errorf("labels %q, want %q", labels, want)
+	}
+}
+
+// #32's spec §2.11: a PR created with a base, head, title and body reports
+// that base and a description whose ADP-Ticket: line parses as written. It
+// also checks the branch read adp pr makes first: a pushed branch's head on
+// GitHub, and none for a branch GitHub doesn't have.
+func TestWriterCreatesPR(t *testing.T) {
+	ctx := context.Background()
+	ticket := newIssue(t, "ticket", "Ticket.")
+	branch := newBranch(t, fmt.Sprintf("adp-contract-create-pr-%d", time.Now().UnixNano()), scratch.branch)
+	putFile(t, branch, "contract/"+branch+".txt", scratch.tag+"\n")
+
+	rec := newRecorder(t)
+	reader := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+	want := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
+	if got, err := reader.BranchHead(ctx, branch); err != nil || got != want {
+		t.Errorf("BranchHead(%s) = %q, %v; want %q", branch, got, err, want)
+	}
+	if got, err := reader.BranchHead(ctx, branch+"-never-pushed"); err != nil || got != "" {
+		t.Errorf("BranchHead of a missing branch = %q, %v; want none", got, err)
+	}
+
+	title := scratch.tag + ": writer opens a PR"
+	body := "## Metadata\nADP-Ticket: #" + num(ticket) + "\n\n## Description\n\nOpened by the contract suite.\n"
+	before := mutations(rec)
+	ref, err := newWriter(rec).CreatePR(ctx, model.Repo{}, model.NewPR{Base: scratch.branch, Head: branch, Title: title, Body: body})
+	if err != nil {
+		t.Fatalf("CreatePR: %v", err)
+	}
+	t.Cleanup(func() {
+		if out, err := ghRun("pr", "close", num(ref.Number)); err != nil {
+			t.Logf("couldn't close PR #%d: %v\n%s", ref.Number, err, out)
+		}
+	})
+	if got := mutations(rec) - before; got != 1 {
+		t.Errorf("sent %d mutations, want one", got)
+	}
+	if !strings.HasSuffix(ref.URL, "/pull/"+num(ref.Number)) {
+		t.Errorf("URL %q doesn't end with /pull/%d", ref.URL, ref.Number)
+	}
+
+	pr, err := reader.PR(ctx, ref.Number)
+	if err != nil {
+		t.Fatalf("reading PR #%d back: %v", ref.Number, err)
+	}
+	if pr.State != "OPEN" || pr.Base != scratch.branch || pr.Title != title || pr.Body != body {
+		t.Errorf("PR #%d reads back as %s, base %s, title %q, body %q; want OPEN, %s, %q, %q",
+			ref.Number, pr.State, pr.Base, pr.Title, pr.Body, scratch.branch, title, body)
+	}
+	if line := grammar.ParseTicketLine(pr.Body); !line.Names(ticket) {
+		t.Errorf("the description's ADP-Ticket: line reads as %+v, want #%d", line, ticket)
 	}
 }

@@ -28,7 +28,8 @@ func CheckedDesigns(pr model.PR) []string {
 }
 
 // Check works out why PR pr fails adp check (spec §2.8): its ADP-Ticket:
-// field, and each design.md CheckedDesigns gives, read at the PR's head
+// field, any closing-keyword phrase in its title or description (#32's
+// spec §2.7), and each design.md CheckedDesigns gives, read at the PR's head
 // into f.Files. f.NotIssues holds the number the field names, when that
 // isn't an issue. Each failure is a Finding with the code adp list reports
 // for the same shape; none means it passes.
@@ -49,6 +50,11 @@ func Check(f *model.Facts, pr model.PR) []Finding {
 					Message: fmt.Sprintf("`ADP-Ticket:` names #%d, which isn't an issue in this repository", n)})
 			}
 		}
+	}
+	// A PR with any ADP-Ticket: line, valid or not, fails for each
+	// closing-keyword phrase (#32's spec §2.7).
+	if line.Status != grammar.LineMissing {
+		out = append(out, closingPhraseFailures(pr.Title, pr.Body, "the description", []int{pr.Number})...)
 	}
 	for _, path := range CheckedDesigns(pr) {
 		if _, problems := grammar.ParseDesign(f.Files[path]); len(problems) > 0 {

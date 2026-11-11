@@ -8,8 +8,8 @@
 #
 # Files:
 #   common.yaml:  what every command shares: the envelope, the shapes, and
-#                 the catalogues of findings, hints and warnings. Every
-#                 skill reads it.
+#                 the catalogues of findings, hints, warnings and refusals.
+#                 Every skill reads it.
 #   <command>.yaml, such as list.yaml or check.yaml: the forms of that one
 #                 command. A skill reads the file of each command it runs,
 #                 never the whole directory.
@@ -29,6 +29,9 @@
 #   hints:     each hint code a write plan's reports give, and its hint
 #              (common.yaml).
 #   warnings:  each warning code a write plan gives, and when (common.yaml).
+#   refusals:  each reason code adp pr refuses for that isn't a finding's,
+#              and its hint (common.yaml). adp check's closing-keyword
+#              failure has the same code and hint.
 #
 # Each field gives:
 #   type:        string, integer, boolean, object or array.
@@ -69,11 +72,11 @@ envelope:
       code:
         type: "string"
         always: "false"
-        description: "Present for the errors a skill acts on, with the fields each gives: \"write-plan-changed\" (an apply run refused, since a named write no longer holds or isn't one the command makes; nothing was written; writes lists each such write with its reason; run the write plan again) or \"write-failed\" (a write failed partway through an apply run; writes lists every named write, in the order tried, with made; message says what failed; running the write plan again shows what's left). Absent for any other error, which has only a message."
+        description: "Present for the errors a skill acts on, with the fields each gives: \"write-plan-changed\" (an apply run refused, since a named write no longer holds or isn't one the command makes; nothing was written; writes lists each such write with its reason; run the write plan again), \"write-failed\" (a write failed partway through an apply run; writes lists every named write, in the order tried, with made; message says what failed; running the write plan again shows what's left), or \"pr-refused\" (adp pr refused, and opened no PR; reasons lists every reason found; fix each one, then run adp pr again). Absent for any other error, which has only a message."
       writes:
         type: "array"
         always: "false"
-        description: "Present when code is present: the writes the error concerns."
+        description: "Present when code is \"write-plan-changed\" or \"write-failed\": the writes the error concerns."
         items:
           type: "object"
           always: "true"
@@ -92,6 +95,27 @@ envelope:
               type: "boolean"
               always: "false"
               description: "Present when code is \"write-failed\": true when the write was made before the failure. A create that was made has its issue's number."
+      reasons:
+        type: "array"
+        always: "false"
+        description: "Present when code is \"pr-refused\": every reason adp pr refused, in order: each closing-keyword phrase, the title's first and then the body file's by line; an ADP-Ticket: line in the body file; the ticket given; then the branch."
+        items:
+          type: "object"
+          always: "true"
+          description: "One reason."
+          fields:
+            code:
+              type: "string"
+              always: "true"
+              description: "Why: \"closing-keyword\" (the title or the body file has a closing-keyword phrase; one reason per phrase), \"adp-ticket-line\" (the body file has a line starting with ADP-Ticket:), \"pr-names-non-issue\", \"pr-names-closed\" or \"pr-names-outside-adp\" (the ticket given isn't an issue, is a closed ADP ticket, or is outside ADP: the finding the PR would be once open), \"default-branch\" (the current branch is the default branch), \"not-pushed\" (the current branch isn't on GitHub, or is at another commit there than here), or \"detached-head\" (there is no current branch; the default-branch and not-pushed reasons aren't checked then)."
+            message:
+              type: "string"
+              always: "true"
+              description: "What is wrong, for people. For closing-keyword, it names the phrase and where it is: the title, or the body file's line."
+            hint:
+              type: "string"
+              always: "true"
+              description: "What to do about it: the code's hint in refusals below, or, for a finding's code, in findings below."
 
 shapes:
   write:
@@ -455,3 +479,15 @@ warnings:
     description: "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."
   - code: "spec-may-overpromise"
     description: "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."
+
+refusals:
+  - code: "closing-keyword"
+    hint: "Reword it so that no form of close, fix or resolve comes directly before an issue reference, such as \"`closeout` closes ticket 10\" or \"the ticket (#10) is closed by `closeout`\". The `ADP-Ticket:` field names the ticket, and `closeout` closes it (Closing keywords)."
+  - code: "adp-ticket-line"
+    hint: "Remove the `ADP-Ticket:` line from the body: `adp pr` writes the field from `--ticket`."
+  - code: "default-branch"
+    hint: "Create a branch for the work, push it, and open the PR from that branch."
+  - code: "not-pushed"
+    hint: "Push the branch first, such as with `git push -u origin <branch>`, then open the PR again."
+  - code: "detached-head"
+    hint: "Check out the branch that holds the work, or create one at this commit, push it, and open the PR from it."

@@ -353,7 +353,7 @@ func prPage(hasNext bool, cursor string, files ...string) string {
 	}
 	next, _ := json.Marshal(hasNext)
 	return `{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":40,"state":"OPEN","baseRefName":"main",` +
-		`"body":"ADP-Ticket: #11","headRefOid":"beef","files":{"pageInfo":{"hasNextPage":` + string(next) +
+		`"title":"Fix #12","body":"ADP-Ticket: #11","headRefOid":"beef","files":{"pageInfo":{"hasNextPage":` + string(next) +
 		`,"endCursor":"` + cursor + `"},"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
 }
 
@@ -366,7 +366,7 @@ func TestPRWithFilesPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := model.PR{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11", HeadOID: "beef", Files: []model.PRFile{
+	want := model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Fix #12", Body: "ADP-Ticket: #11", HeadOID: "beef", Files: []model.PRFile{
 		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PR = %+v, want %+v", got, want)
@@ -451,5 +451,29 @@ func TestHeadContentsFails(t *testing.T) {
 				t.Errorf("err = %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+// BranchHead reads a branch's head on GitHub for adp pr, and "" for a
+// branch GitHub doesn't have.
+func TestBranchHead(t *testing.T) {
+	for _, tt := range []struct {
+		name, data string
+		want       string
+	}{
+		{"pushed", `{"repository":{"ref":{"target":{"oid":"beef"}}}}`, "beef"},
+		{"not on GitHub", `{"repository":{"ref":null}}`, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &fakeClient{t: t, responses: []fakeResponse{{match: `"qualifiedName":"refs/heads/work/s3"`, data: tt.data}}}
+			got, err := NewReader(c, "o", "r").BranchHead(context.Background(), "work/s3")
+			if err != nil || got != tt.want {
+				t.Errorf("BranchHead = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "qualifiedName", data: `{}`, err: errors.New("rate limited")}}}
+	if _, err := NewReader(c, "o", "r").BranchHead(context.Background(), "work"); err == nil || !strings.Contains(err.Error(), "rate limited") {
+		t.Errorf("err = %v, want the read's error", err)
 	}
 }

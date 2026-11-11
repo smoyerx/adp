@@ -30,6 +30,23 @@ func NewWriter(client Client, owner, name string) *Writer {
 	return &Writer{client: client, owner: owner, name: name, labels: map[string]string{}, issues: map[int]string{}}
 }
 
+// lookupRepo reads the repository's id, unless it is already known.
+func (w *Writer) lookupRepo(ctx context.Context) error {
+	if w.repoID != "" {
+		return nil
+	}
+	const q = `query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { id } }`
+	var resp struct{ Repository *struct{ ID string } }
+	if err := w.client.DoWithContext(ctx, q, map[string]any{"owner": w.owner, "name": w.name}, &resp); err != nil {
+		return readError("ids for the write", err)
+	}
+	if resp.Repository == nil {
+		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
+	}
+	w.repoID = resp.Repository.ID
+	return nil
+}
+
 // lookup reads the ids of the repository, the label and, when issue isn't 0,
 // the issue, in one query, unless they are already known.
 func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
@@ -133,4 +150,31 @@ func (w *Writer) AddLabel(ctx context.Context, _ model.Repo, n int, label string
 		AddLabelsToLabelable struct{ ClientMutationID *string }
 	}
 	return w.mutate(ctx, fmt.Sprintf("adding %s to #%d", label, n), q, map[string]any{"input": input}, &resp)
+}
+
+// CreatePR opens a pull request from pr.Head to pr.Base, both branches of
+// this repository.
+func (w *Writer) CreatePR(ctx context.Context, _ model.Repo, pr model.NewPR) (model.PRRef, error) {
+	if err := w.lookupRepo(ctx); err != nil {
+		return model.PRRef{}, err
+	}
+	const q = `mutation($input: CreatePullRequestInput!) { createPullRequest(input: $input) { pullRequest { number url } } }`
+	input := map[string]any{"repositoryId": w.repoID, "baseRefName": pr.Base, "headRefName": pr.Head,
+		"title": pr.Title, "body": pr.Body, "draft": pr.Draft}
+	var resp struct {
+		CreatePullRequest struct {
+			PullRequest struct {
+				Number int
+				URL    string
+			}
+		}
+	}
+	if err := w.mutate(ctx, "opening a PR from "+pr.Head, q, map[string]any{"input": input}, &resp); err != nil {
+		return model.PRRef{}, err
+	}
+	out := resp.CreatePullRequest.PullRequest
+	if out.Number == 0 {
+		return model.PRRef{}, errors.New("opening a PR on GitHub: no PR number in the response")
+	}
+	return model.PRRef{Number: out.Number, URL: out.URL}, nil
 }

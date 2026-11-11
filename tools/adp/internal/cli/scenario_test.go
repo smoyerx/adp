@@ -32,6 +32,11 @@ type fake struct {
 	// from 1, that fails.
 	calls  []string
 	failAt int
+
+	// For adp pr (pr_test.go): the clone's current branch, "" when
+	// detached, and its head; and each branch's head on GitHub.
+	branch, localHead string
+	remoteHeads       map[string]string
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -169,6 +174,10 @@ func base() *fake {
 		errs:      map[string]error{},
 		checkPRs:  map[int]*model.PR{},
 		headFiles: map[string][]byte{},
+
+		branch:      "work",
+		localHead:   "w0rk",
+		remoteHeads: map[string]string{"main": "0123abcd", "work": "w0rk"},
 	}
 	f.issue(10, "", model.LabelChange)
 	f.issue(11, "ADP-Slice: S1")
@@ -435,6 +444,9 @@ type row struct {
 
 	// Write rows run a write command (quickfix_test.go).
 	write *writeWant
+
+	// adp pr rows (pr_test.go).
+	pr *prWant
 }
 
 // answers reports whether the row expects an answer rather than an error.
@@ -1087,6 +1099,10 @@ func TestScenarios(t *testing.T) {
 			}
 			if r.write != nil {
 				runWriteRow(t, ref, r, seen)
+				return
+			}
+			if r.pr != nil {
+				runPRRow(t, ref, r, seen)
 				return
 			}
 			if r.check != nil {

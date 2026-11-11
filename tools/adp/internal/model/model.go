@@ -52,6 +52,7 @@ type PR struct {
 	Body   string
 
 	// Read only for adp check.
+	Title   string   // the current title
 	HeadOID string   // the head commit
 	Files   []PRFile // the files it changes
 }
@@ -116,6 +117,12 @@ type Source interface {
 	// head repository, which may be a fork. Every path must be a text file
 	// there.
 	HeadContents(ctx context.Context, repo Repo, pr int, oid string, paths []string) (map[string][]byte, error)
+	// CurrentBranch gives the clone's current branch and its head commit;
+	// the branch is "" on a detached head. It reads only the local clone.
+	CurrentBranch(ctx context.Context) (branch, oid string, err error)
+	// BranchHead reads branch's head commit on GitHub, or "" when GitHub
+	// has no such branch.
+	BranchHead(ctx context.Context, repo Repo, branch string) (string, error)
 	// Timeline reads, for each ticket, the PRs in this repository that
 	// cross-reference it on its timeline, each PR once, in any state.
 	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)
@@ -161,12 +168,28 @@ func (e *NotPRError) Error() string {
 }
 
 // Writer makes ADP's writes to the tracker, one method per write, in ADP's
-// terms: issue numbers and label names, never the tracker's own ids. Only
-// an apply run calls it (#32's spec §2.3).
+// terms: issue numbers, label and branch names, never the tracker's own
+// ids. Only an apply run, or adp pr, calls it (#32's spec §2.3, §2.5).
 type Writer interface {
 	// CreateIssue creates an issue with the title, body and label in one
 	// request, and returns its number.
 	CreateIssue(ctx context.Context, repo Repo, title, body, label string) (int, error)
 	// AddLabel adds the label to an issue, keeping its other labels.
 	AddLabel(ctx context.Context, repo Repo, issue int, label string) error
+	// CreatePR opens a pull request, for adp pr.
+	CreatePR(ctx context.Context, repo Repo, pr NewPR) (PRRef, error)
+}
+
+// NewPR is a pull request for CreatePR to open: from branch Head to branch
+// Base, both in the repository.
+type NewPR struct {
+	Base, Head  string
+	Title, Body string
+	Draft       bool
+}
+
+// PRRef is a pull request CreatePR opened.
+type PRRef struct {
+	Number int
+	URL    string
 }

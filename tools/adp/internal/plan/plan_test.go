@@ -173,6 +173,10 @@ func (r *recorder) AddLabel(_ context.Context, _ model.Repo, n int, label string
 	return r.call(fmt.Sprintf("label #%d %s", n, label))
 }
 
+func (r *recorder) CreatePR(_ context.Context, _ model.Repo, pr model.NewPR) (model.PRRef, error) {
+	return model.PRRef{}, r.call("pr " + pr.Head)
+}
+
 func TestApplyOrderAndResult(t *testing.T) {
 	w := &recorder{}
 	writes := []Write{{Op: OpLabel, Issue: 30, Label: "x"}, {Op: OpCreate, Label: "y", Title: "T"}}

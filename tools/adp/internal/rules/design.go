@@ -28,10 +28,8 @@ type Finding struct {
 
 // Hint is the finding's hint, from the catalogue.
 func (f Finding) Hint() string {
-	for _, s := range Catalogue {
-		if s.Code == f.Code {
-			return s.Hint
-		}
+	if h, ok := hint(f.Code); ok {
+		return h
 	}
 	panic("rules: finding not in the catalogue: " + f.Code)
 }

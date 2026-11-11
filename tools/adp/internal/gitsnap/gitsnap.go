@@ -181,3 +181,32 @@ func parseRemoteURL(raw string) (host, owner, name string, ok bool) {
 	}
 	return strings.ToLower(host), strings.ToLower(parts[0]), strings.ToLower(parts[1]), true
 }
+
+// CurrentBranch gives the clone's current branch, by its short name, and
+// its head commit, for adp pr (#32's design, adp pr). The branch is "" on a
+// detached head. It only reads.
+func CurrentBranch(ctx context.Context, dir string) (branch, oid string, err error) {
+	if _, err := run(ctx, dir, "rev-parse", "--git-dir"); err != nil {
+		return "", "", ErrNotClone
+	}
+	// symbolic-ref -q exits 1, saying nothing, when HEAD is detached.
+	cmd := exec.CommandContext(ctx, "git", "symbolic-ref", "-q", "HEAD")
+	cmd.Dir = dir
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	var exit *exec.ExitError
+	switch err := cmd.Run(); {
+	case err == nil:
+		branch = strings.TrimPrefix(strings.TrimSpace(stdout.String()), "refs/heads/")
+	case errors.As(err, &exit) && exit.ExitCode() == 1 && stderr.Len() == 0:
+		// detached
+	default:
+		return "", "", fmt.Errorf("git symbolic-ref: %s", strings.TrimSpace(stderr.String()+" "+err.Error()))
+	}
+	out, err := run(ctx, dir, "rev-parse", "--verify", "-q", "HEAD^{commit}")
+	if err != nil {
+		return "", "", fmt.Errorf("the current branch %s has no commit yet", branch)
+	}
+	return branch, strings.TrimSpace(string(out)), nil
+}

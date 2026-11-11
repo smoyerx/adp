@@ -89,7 +89,9 @@ func state(t *testing.T, dir string) string {
 	gitDir := git(t, dir, "rev-parse", "--absolute-git-dir")
 	var b strings.Builder
 	fmt.Fprintf(&b, "refs:\n%s\n", git(t, dir, "for-each-ref", "--format=%(refname) %(objectname) %(symref)"))
-	fmt.Fprintf(&b, "HEAD: %s\n", git(t, dir, "symbolic-ref", "-q", "HEAD"))
+	// symbolic-ref exits 1 on a detached head, which is a state too.
+	symref, _ := exec.Command("git", "-C", dir, "symbolic-ref", "-q", "HEAD").Output()
+	fmt.Fprintf(&b, "HEAD: %s\n", strings.TrimSpace(string(symref)))
 	fmt.Fprintf(&b, "HEAD oid: %s\n", git(t, dir, "rev-parse", "HEAD"))
 	for _, f := range []string{"FETCH_HEAD", "index", "shallow"} {
 		data, err := os.ReadFile(filepath.Join(gitDir, f))
@@ -221,6 +223,74 @@ func TestSnapshot(t *testing.T) {
 			t.Errorf("E7: a failed fetch changed the clone")
 		}
 	})
+}
+
+// The branch reads adp pr makes (#32's design, Git seam): the current
+// branch and its head commit, read-only, on a branch and on a detached head.
+func TestCurrentBranch(t *testing.T) {
+	ctx := context.Background()
+	check := func(t *testing.T, dir, wantBranch, wantOID string) {
+		t.Helper()
+		before := state(t, dir)
+		branch, oid, err := CurrentBranch(ctx, dir)
+		if err != nil || branch != wantBranch || oid != wantOID {
+			t.Errorf("CurrentBranch = %q, %q, %v; want %q, %q", branch, oid, err, wantBranch, wantOID)
+		}
+		if after := state(t, dir); after != before {
+			t.Errorf("W5: reading the branch changed the clone\nbefore:\n%s\nafter:\n%s", before, after)
+		}
+	}
+
+	t.Run("default branch", func(t *testing.T) {
+		w := newWorld(t)
+		check(t, w.clone, "main", git(t, w.clone, "rev-parse", "HEAD"))
+	})
+
+	t.Run("work branch ahead of its remote", func(t *testing.T) {
+		w := newWorld(t)
+		git(t, w.clone, "checkout", "-q", "-b", "work/s3")
+		commitFile(t, w.clone, "work.txt")
+		check(t, w.clone, "work/s3", git(t, w.clone, "rev-parse", "HEAD"))
+	})
+
+	t.Run("from a subdirectory", func(t *testing.T) {
+		w := newWorld(t)
+		check(t, filepath.Join(w.clone, "docs"), "main", git(t, w.clone, "rev-parse", "HEAD"))
+	})
+
+	t.Run("detached head", func(t *testing.T) {
+		w := newWorld(t)
+		git(t, w.clone, "checkout", "-q", "--detach")
+		check(t, w.clone, "", git(t, w.clone, "rev-parse", "HEAD"))
+	})
+
+	t.Run("no commit yet", func(t *testing.T) {
+		isolateGit(t)
+		dir := t.TempDir()
+		git(t, dir, "init", "-q", "-b", "main")
+		before := state0(t, dir)
+		if _, _, err := CurrentBranch(ctx, dir); err == nil {
+			t.Errorf("CurrentBranch on an unborn branch: no error")
+		}
+		if after := state0(t, dir); after != before {
+			t.Errorf("W5: the failed read changed the repository")
+		}
+	})
+
+	t.Run("not a clone", func(t *testing.T) {
+		isolateGit(t)
+		if _, _, err := CurrentBranch(ctx, t.TempDir()); !errors.Is(err, ErrNotClone) {
+			t.Errorf("err = %v, want ErrNotClone", err)
+		}
+	})
+}
+
+// state0 is state for a repository with no commit, which has no HEAD to
+// resolve: its refs, config and status.
+func state0(t *testing.T, dir string) string {
+	t.Helper()
+	refs, _ := exec.Command("git", "-C", dir, "for-each-ref").Output()
+	return string(refs) + git(t, dir, "config", "--list", "--local") + git(t, dir, "status", "--porcelain", "--untracked-files=all")
 }
 
 func TestParseRemoteURL(t *testing.T) {

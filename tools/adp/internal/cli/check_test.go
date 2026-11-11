@@ -61,7 +61,7 @@ func (f *fake) HeadContents(_ context.Context, _ model.Repo, n int, oid string, 
 // checkPR makes #40 a PR with the given description, and with each file a
 // "TYPE path" pair, such as "MODIFIED docs/changes/10-pay/design.md".
 func (f *fake) checkPR(body string, files ...string) {
-	pr := &model.PR{Number: 40, State: "OPEN", Base: "main", Body: body, HeadOID: "4040beef"}
+	pr := &model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Add card payments", Body: body, HeadOID: "4040beef"}
 	for _, file := range files {
 		typ, path, _ := strings.Cut(file, " ")
 		pr.Files = append(pr.Files, model.PRFile{Path: path, ChangeType: typ})
@@ -69,6 +69,9 @@ func (f *fake) checkPR(body string, files ...string) {
 	f.prs[40] = true
 	f.checkPRs[40] = pr
 }
+
+// titled gives #40 a title, after checkPR.
+func titled(title string) func(*fake) { return func(f *fake) { f.checkPRs[40].Title = title } }
 
 // headFile gives a file's content at #40's head.
 func (f *fake) headFile(path string, data []byte) { f.headFiles[path] = data }
@@ -143,6 +146,20 @@ func checkRows() []row {
 		checkRow("X8/two-designs", ok, []string{"ADDED " + design40, "MODIFIED " + design10},
 			and(headDesign(design40, "D4"), headDesign(design10, "D13")),
 			fail([]string{"design-invalid " + design10, "design-invalid " + design40})),
+
+		// #32's spec §3.6: closing-keyword phrases, X10–X14.
+		checkRow("X10", "ADP-Ticket: #11\n\nSome text.\n\nCloses #12", nil, nil,
+			fail([]string{"closing-keyword"}, "`Closes #12`", "line 5 of the description")),
+		checkRow("X11", ok, nil, titled("Fix #12"), fail([]string{"closing-keyword"}, "`Fix #12`", "the title")),
+		checkRow("X12", "ADP-Ticket: none\nfixes #12", nil, nil, fail([]string{"closing-keyword"}, "`fixes #12`", "line 2")),
+		checkRow("X13", "Bumps a dependency.\n\nFixes https://github.com/up/stream/issues/1", nil, nil, pass()),
+		checkRow("X13/title", "Bumps a dependency.", nil, titled("Fix #12"), pass()),
+		checkRow("X14", "## Metadata\nADP-Ticket: #<num>\n\nCloses #12", nil, nil,
+			fail([]string{"pr-field-invalid", "closing-keyword"}, "isn't valid", "`Closes #12`")),
+		checkRow("X14/title-and-lines", "ADP-Ticket: #11\nfix #12, resolves #13", []string{"MODIFIED " + design10},
+			and(titled("Closes #12"), headDesign(design10, "D4")),
+			fail([]string{"closing-keyword", "closing-keyword", "closing-keyword", "design-invalid " + design10},
+				"the title", "`fix #12`", "`resolves #13`")),
 
 		// The PR from the Actions event.
 		{id: "X1/from-event", args: []string{"check"}, form: "check", check: &checkWant{passed: true},

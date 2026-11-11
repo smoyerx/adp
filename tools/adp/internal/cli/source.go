@@ -107,6 +107,14 @@ func (s *source) HeadContents(ctx context.Context, _ model.Repo, pr int, oid str
 	return s.reader.HeadContents(ctx, pr, oid, paths)
 }
 
+func (s *source) CurrentBranch(ctx context.Context) (string, string, error) {
+	return gitsnap.CurrentBranch(ctx, s.dir)
+}
+
+func (s *source) BranchHead(ctx context.Context, _ model.Repo, branch string) (string, error) {
+	return s.reader.BranchHead(ctx, branch)
+}
+
 // NewWriter returns the real Writer for the real Source src: GitHub through
 // the same client, host and login as src's reader. Every command calls
 // src.Repo before it writes, which connects it.
@@ -135,4 +143,12 @@ func (w writer) AddLabel(ctx context.Context, repo model.Repo, issue int, label 
 		return err
 	}
 	return c.AddLabel(ctx, repo, issue, label)
+}
+
+func (w writer) CreatePR(ctx context.Context, repo model.Repo, pr model.NewPR) (model.PRRef, error) {
+	c, err := w.client()
+	if err != nil {
+		return model.PRRef{}, err
+	}
+	return c.CreatePR(ctx, repo, pr)
 }

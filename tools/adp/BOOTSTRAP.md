@@ -4,7 +4,7 @@
 
 ## State
 
-- **Progress** (2026-11-10):
+- **Progress** (2026-11-11):
     - The change ticket is smoyerx/adp#1, "adp CLI: read-only status queries", labeled `adp:change`. The labels `adp:change` and `adp:quickfix` were created with it.
     - Its spec, `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, and the `tools/adp` glossary, `tools/adp/docs/glossary.md`, merged in PR #2 (`20a0607`). adp.md wasn't amended.
     - Its design, `design.md` in the same folder, nine ADRs in `tools/adp/docs/adr/`, and three glossary terms merged in PR #6 (`d4f5116`). adp.md and `spec.md` weren't amended.

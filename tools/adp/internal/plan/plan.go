@@ -118,13 +118,18 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
-	// Only adp implement's write plan gives these.
+	// Only adp implement's and adp abandon's write plans give these.
 	Warnings []Warning
 	Change   *ChangeEvidence // a slice ticket with a status; nil otherwise
 	// Only adp closeout's: the acceptance criteria, when it closes the
 	// change; nil otherwise.
 	Criteria *Criteria
 	adrs     []string // the change's ADRs, for its closing comment
+	// Only adp abandon's: the open PRs that stop it, each ticket's merged
+	// PRs, and the ADRs named for a change or quickfix ticket.
+	Stops  []Stop
+	Merged []Merged
+	ADRs   []string
 }
 
 // target works out issue n's kind, state, status and findings, as adp list
@@ -345,6 +350,8 @@ func exact(p WritePlan, named []Write) []Refusal {
 // why is the reason the new write plan doesn't make a named write.
 func why(p WritePlan) string {
 	switch {
+	case len(p.Stops) > 0:
+		return p.Stops[0].Message
 	case len(p.Reports) > 0:
 		return p.Reports[0].Message
 	case len(p.Findings) > 0:

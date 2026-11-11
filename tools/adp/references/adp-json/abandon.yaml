@@ -1,0 +1,133 @@
+# The JSON reference document for the `adp` CLI: `adp abandon`.
+# The format, the envelope, the shapes, the hints and the warnings are in common.yaml.
+
+commands:
+  "abandon <N>":
+    command: "abandon"
+    description: "`adp abandon <N>` without --apply: the write plan for closing work that won't be finished (#32's spec §2.4, adp.md §5 Abandoning). Read-only. Given an open change ticket, it closes each of its open slice tickets, then the change ticket, as not planned, and posts the change's closing comment. Given an open slice ticket, it closes that ticket only, as not planned, and the change continues; it may give warnings (unblocks-dependents, spec-may-overpromise). Given an open quickfix ticket, it closes it as not planned. It decides from kinds and PRs, not status: a finding is listed and doesn't stop it, except a finding that leaves a kind unsure, which gives no writes and the findings: an issue with no kind, such as both-labels, or a change ticket with not-a-slice-ticket or duplicate-slice-id. An open PR, on any base, naming the target or, for a change, any of its slice tickets, stops it: no writes, and stops lists the PRs. A closed issue (nothing-to-abandon) or an open issue outside ADP (abandon-outside-adp) gives no writes and a report. A number that is a pull request, or no issue, is an error."
+    result:
+      target:
+        type: "object"
+        always: "true"
+        description: "The issue given."
+        shape: "target"
+      commit:
+        type: "string"
+        always: "true"
+        description: "The default branch's head commit the write plan was read from."
+      writes:
+        type: "array"
+        always: "true"
+        description: "The writes an apply run would make once a human confirms them, in the order made; empty for none: the closes of slice tickets in number order, or of the slice or quickfix ticket given, each with reason not_planned, then, for a change, the change ticket's close (change true) and its closing comment (op comment, body the comment's text). The human confirms the whole write plan or none of it; there is no deselection."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write."
+          shape: "write"
+      warnings:
+        type: "array"
+        always: "true"
+        description: "The consequences the developer weighs before confirming; empty for none. Given only for a slice ticket, and never with stops: unblocks-dependents, one for each slice of the change that the slice blocks and that isn't finished, its message naming the slice and its ticket; and spec-may-overpromise, unless the design already marks the slice dropped or the change ticket is closed. A warning doesn't stop the write plan."
+        items:
+          type: "object"
+          always: "true"
+          description: "One warning. Its assignees and prs are empty."
+          shape: "warning"
+      stops:
+        type: "array"
+        always: "true"
+        description: "The open PRs that stop the write plan, one entry for each ticket an open PR names; empty for none. When it isn't empty, writes is empty: nothing is closed until each PR is merged or closed. Listed alongside merged and adrs."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ticket that open PRs name."
+          fields:
+            issue:
+              type: "integer"
+              always: "true"
+              description: "The ticket: the target, or one of a change's slice tickets."
+            prs:
+              type: "array"
+              always: "true"
+              description: "The open PRs, on any base, whose ADP-Ticket: field names the ticket, in number order."
+              items:
+                type: "integer"
+                always: "true"
+                description: "A PR's number."
+            code:
+              type: "string"
+              always: "true"
+              description: "\"open-pr-names-ticket\", a code in hints."
+            message:
+              type: "string"
+              always: "true"
+              description: "What was found, for people, such as \"#12 is named by open PR #41\"."
+            hint:
+              type: "string"
+              always: "true"
+              description: "What to do: the code's hint in hints."
+      merged:
+        type: "array"
+        always: "true"
+        description: "What merged, which stays merged: the target and, for a change, each of its slice tickets, open or closed, in that order, with the slice tickets in number order; empty when the write plan gives a report or a finding leaves a kind unsure. Merged work is never reverted: removing merged code takes a quickfix that reverts it."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ticket and its merged PRs."
+          fields:
+            issue:
+              type: "integer"
+              always: "true"
+              description: "The ticket."
+            state:
+              type: "string"
+              always: "true"
+              description: "\"open\" or \"closed\": the ticket's state on GitHub."
+            prs:
+              type: "array"
+              always: "true"
+              description: "The PRs merged into the default branch whose ADP-Ticket: field names the ticket, in number order; empty for none."
+              items:
+                type: "integer"
+                always: "true"
+                description: "A PR's number."
+      adrs:
+        type: "array"
+        always: "true"
+        description: "For a change or quickfix ticket, the ADRs named for it, as \"list <N>\"'s adrs gives them; empty for a slice ticket, or when merged is empty. They stay accepted. One that no longer holds without the work is superseded by a new ADR. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ADR."
+          shape: "adr"
+      reports:
+        type: "array"
+        always: "true"
+        description: "A closed issue (nothing-to-abandon) or an open issue outside ADP (abandon-outside-adp), with its hint; empty otherwise."
+        items:
+          type: "object"
+          always: "true"
+          description: "One report."
+          shape: "report"
+      findings:
+        type: "array"
+        always: "true"
+        description: "The findings about the issue, as \"list <N>\" gives them. They don't stop the write plan, except those that leave a kind unsure (see the description above)."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+  "abandon --apply":
+    command: "abandon"
+    description: "`adp abandon <N> --apply --close <N>[,<N>…]` names every issue the write plan closes, the change ticket included, in any order. It works the write plan out again and makes the closes, and for a change its closing comment after the change ticket's close, only if the named issues are exactly the write plan's closes. Otherwise it writes nothing and gives the error write-plan-changed, such as when an open PR now names one of the tickets, or the set differs. A failed write gives the error write-failed, with each write and whether it was made; if only the comment failed, the change ticket is closed, and the comment write's body is the text to post. Exit status 0 only once every write is made."
+    result:
+      made:
+        type: "array"
+        always: "true"
+        description: "Each write made, in the order made, with its evidence and, for the comment, the text posted."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write made."
+          shape: "write"

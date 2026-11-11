@@ -96,7 +96,7 @@ func closeoutChange(f *model.Facts, n int, p *WritePlan) {
 			Message: fmt.Sprintf("#%d is named by open %s", n, prList(open))})
 	}
 
-	after := withClosed(f, closing)
+	after := withClosed(f, closing, model.CloseCompleted)
 	ready, delivered := changeVerdict(after, n)
 	switch {
 	case ready && delivered:
@@ -126,10 +126,10 @@ func statusReport(n int, s *rules.Status) Report {
 	return r
 }
 
-// withClosed is a copy of f in which the given issues are closed as
-// completed: the state the change will be in once they close (#32's design,
+// withClosed is a copy of f in which the given issues are closed with
+// reason: the state the change will be in once they close (#32's design,
 // Write commands). f itself is unchanged.
-func withClosed(f *model.Facts, closing []int) *model.Facts {
+func withClosed(f *model.Facts, closing []int, reason model.CloseReason) *model.Facts {
 	c := *f
 	c.Issues = make(map[int]*model.Issue, len(f.Issues))
 	for n, i := range f.Issues {
@@ -137,7 +137,7 @@ func withClosed(f *model.Facts, closing []int) *model.Facts {
 	}
 	for _, n := range closing {
 		i := *f.Issues[n]
-		i.State, i.StateReason = "CLOSED", string(model.CloseCompleted)
+		i.State, i.StateReason = "CLOSED", string(reason)
 		c.Issues[n] = &i
 	}
 	return &c
@@ -197,30 +197,58 @@ func plural(n int, one, many string) string {
 func changeWrites(f *model.Facts, n int, adrs []string) []Write {
 	return []Write{
 		{Op: OpClose, Issue: n, Reason: model.CloseCompleted, Change: true, MergedPRs: rules.MergedPRsNaming(f, n)},
-		{Op: OpComment, Issue: n, Body: closingComment(f, n, adrs)},
+		{Op: OpComment, Issue: n, Body: closingComment(f, n, "adp closeout", model.CloseCompleted, adrs)},
 	}
 }
 
 // closingComment is change n's closing comment, for people (#32's design,
-// Closing comments): each slice with its ticket and how it finished, and
-// the change's ADRs.
-func closingComment(f *model.Facts, n int, adrs []string) string {
+// Closing comments): which command closed it and how, each slice with its
+// ticket and how it finished, any slice ticket whose slice the design
+// doesn't define, and the change's ADRs. f is the state once the change's
+// tickets close.
+func closingComment(f *model.Facts, n int, command string, reason model.CloseReason, adrs []string) string {
 	var b strings.Builder
-	b.WriteString("Closed as *completed* by `adp closeout`.\n\n| Slice | Ticket | Finished |\n|---|---|---|\n")
-	for _, s := range rules.Change(f, n).Slices {
-		ticket, finished := "—", "dropped"
+	fmt.Fprintf(&b, "Closed as *%s* by `%s`.\n\n", reasonText(string(reason)), command)
+	listed := map[int]bool{}
+	var rows []string
+	for _, s := range rules.ChangeSlices(f, n) {
+		ticket, finished := "—", "no ticket"
+		switch {
+		case s.Dropped != nil:
+			finished = "dropped"
+		case s.Ticket != 0:
+			finished = reasonText(f.Issues[s.Ticket].StateReason)
+		}
 		if s.Ticket != 0 {
 			ticket = fmt.Sprintf("#%d", s.Ticket)
+			listed[s.Ticket] = true
 		}
-		if s.Dropped == nil && s.Ticket != 0 {
-			finished = strings.ReplaceAll(strings.ToLower(f.Issues[s.Ticket].StateReason), "_", " ")
+		rows = append(rows, fmt.Sprintf("| %s: %s | %s | %s |\n", s.ID, s.Title, ticket, finished))
+	}
+	for _, t := range rules.SliceTickets(f, n) {
+		if !listed[t] {
+			rows = append(rows, fmt.Sprintf("| %s | #%d | %s |\n", rules.KindOf(f, t).SliceID, t, reasonText(f.Issues[t].StateReason)))
 		}
-		fmt.Fprintf(&b, "| %s: %s | %s | %s |\n", s.ID, s.Title, ticket, finished)
+	}
+	if len(rows) == 0 {
+		b.WriteString("No slices.\n")
+	} else {
+		b.WriteString("| Slice | Ticket | Finished |\n|---|---|---|\n")
+		b.WriteString(strings.Join(rows, ""))
 	}
 	if len(adrs) > 0 {
 		fmt.Fprintf(&b, "\nADRs: %s\n", strings.Join(adrs, ", "))
 	}
 	return b.String()
+}
+
+// reasonText is a close reason for people, such as "not planned"; "open"
+// for an issue still open.
+func reasonText(r string) string {
+	if r == "" {
+		return "open"
+	}
+	return strings.ReplaceAll(strings.ToLower(r), "_", " ")
 }
 
 // CheckCloseout checks adp closeout's named writes against its new write
@@ -259,7 +287,7 @@ func CheckCloseout(f *model.Facts, p WritePlan, named []Write) ([]Write, []Refus
 		case p.Target.State != "open" || p.Target.Status == nil:
 			reason = why(p)
 		default:
-			after := withClosed(f, closing)
+			after := withClosed(f, closing, model.CloseCompleted)
 			switch ready, delivered := changeVerdict(after, n); {
 			case !ready:
 				reason = notReady(after, n)

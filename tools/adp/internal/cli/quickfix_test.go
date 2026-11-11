@@ -100,11 +100,15 @@ type writeWant struct {
 	states map[int]string
 	// A write plan run after the row's run, and its writes.
 	rerun, rerunWrites []string
+
+	// adp abandon's write plan: its stops ("#N code #PR…"), merged
+	// entries ("#N state #PR…") and ADR names, checked whole.
+	stops, merged, adrs []string
 }
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -311,6 +315,18 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 					t.Errorf("stdout lacks report %s with its hint:\n%s", code, res.Stdout)
 				}
 			}
+			for _, st := range w.stops {
+				code := strings.Fields(st)[1]
+				hint := plan.Report{Code: code}.Hint()
+				if !strings.Contains(res.Stdout, "stop "+code) || !strings.Contains(res.Stdout, "hint: "+hint) {
+					t.Errorf("stdout lacks stop %s with its hint:\n%s", code, res.Stdout)
+				}
+			}
+			for _, a := range w.adrs {
+				if !strings.Contains(res.Stdout, a) {
+					t.Errorf("stdout lacks ADR %s:\n%s", a, res.Stdout)
+				}
+			}
 			if len(w.writes) == 0 && w.made == nil && !strings.Contains(res.Stdout, "writes: none") {
 				t.Errorf("stdout doesn't say there are no writes:\n%s", res.Stdout)
 			}
@@ -376,7 +392,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" {
+		if r.args[0] == "implement" || r.args[0] == "abandon" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}
@@ -386,7 +402,21 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				t.Errorf("change %q, want %q", got, w.change)
 			}
 		}
-		if r.args[0] == "closeout" {
+		if r.args[0] == "abandon" {
+			for name, pair := range map[string]struct {
+				got  []string
+				want []string
+			}{
+				"stops":  {listOf(result["stops"], stopSummary), w.stops},
+				"merged": {listOf(result["merged"], mergedSummary), w.merged},
+				"adrs":   {listOf(result["adrs"], adrName), w.adrs},
+			} {
+				if !slices.Equal(pair.got, orEmpty(pair.want)) {
+					t.Errorf("%s %q, want %q", name, pair.got, pair.want)
+				}
+			}
+		}
+		if r.args[0] == "closeout" || r.args[0] == "abandon" {
 			if got := criteriaSummary(result["acceptance_criteria"]); w.criteria != "" && got != w.criteria {
 				t.Errorf("acceptance criteria %q, want %q", got, w.criteria)
 			}

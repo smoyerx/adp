@@ -62,7 +62,7 @@ Each skill does what adp.md §7 says for its short name. This section adds only 
 | `adp-list` | `adp list` in any of its forms | Read-only. Presents the CLI's answer and, for each finding, its hint. |
 | `adp-quickfix` | `adp quickfix` | The eligibility interview is short: one ticket's worth, and no ADR-worthy decision (the ADR tests). If the work doesn't fit, it suggests the full flow and the developer decides; until change B ships `spec`, the full flow starts by hand. `--adr` is refused with a message that it arrives with `adr` (§2.12). After the apply, it says that implementation is ad hoc or through `adp-implement`, and that `adp-closeout` closes the ticket. |
 | `adp-implement` | `adp implement`, `adp pr` | Below. |
-| `adp-closeout` | `adp closeout` | Shows the tickets the write plan would close, each with the PRs that name it, and the human deselects any whose work isn't complete. If the change would then be Ready to close, it shows the acceptance criteria from the write plan and asks the human to confirm them. Both answers come before one apply run. It ends by showing the reports, each with its next step. |
+| `adp-closeout` | `adp closeout` | Shows the tickets the write plan would close, each with the PRs that name it, and the human deselects any whose work isn't complete. If the change would then be Ready to close, it shows the acceptance criteria from the write plan, or, if `spec.md` has none, says so and names `spec.md`, and asks the human to confirm the change meets them. Both answers come before one apply run. It ends by showing the reports, each with its next step. |
 | `adp-abandon` | `adp abandon` | Shows the whole write plan, with the merged PRs, the ADRs and the warnings, and asks for one confirmation. If the write plan stops on open PRs, it lists them with the hint and asks nothing. |
 
 **`adp-implement`,** in order:
@@ -124,7 +124,7 @@ Apply: `--apply --assign`, with `--label` when the write plan adds the label. It
 | A slice ticket | No writes; adp.md §5's hint. |
 | A closed ticket | No writes. *New hint:* "Nothing to close." |
 
-Evidence: each ticket's merged PRs, and, when the write plan closes the change, the text of the acceptance criteria. That text is `spec.md`'s top-level section headed `Acceptance criteria`, found the way #1's spec §2.6.2 finds the Slices section, or the whole `spec.md` if it has no such section.
+Evidence: each ticket's merged PRs, and, when the write plan closes the change, the text of the acceptance criteria. That text is `spec.md`'s section headed `Acceptance criteria`, found and ended the way #1's spec §2.6.2 finds the Slices section, except that the heading may start with a section number, such as `## 4. Acceptance criteria`. If `spec.md` has no such section, the write plan says so and gives no text; the change can still be closed.
 
 *New:* when every slice is dropped or closed as *not planned*, the write plan doesn't close the change. It reports that nothing was delivered, with the hint to run `abandon` on the change ticket (adp.md §5 Closing).
 
@@ -291,8 +291,9 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | CL12 | Base | `adp closeout 10` | No writes; reports `#11` Ready to start and `#12` Blocked, each with its hint |
 | CL13 | `#10` closed | `adp closeout 10` | No writes; hint: nothing to close |
 | CL14 | `S1` dropped, `#11` closed *not planned*; `#12` closed *not planned*; no open PR names `#10` | `adp closeout 10` | No writes; report: nothing was delivered, run `abandon` |
-| CL15 | As CL3; `spec.md` has no `Acceptance criteria` section | `adp closeout 10` | Evidence is the whole `spec.md` |
+| CL15 | As CL3; `spec.md` has no `Acceptance criteria` section | `adp closeout 10` | As CL3, but the evidence says `spec.md` has no acceptance criteria, with no text |
 | CL16 | As CL1 | `adp closeout 10 --apply --close 11,30` | Refuses: `#30` isn't in the write plan |
+| CL17 | As CL3; `spec.md`'s heading is `## 4. Acceptance criteria` | `adp closeout 10` | Evidence is that section's text |
 
 ### 3.4 `adp abandon`
 

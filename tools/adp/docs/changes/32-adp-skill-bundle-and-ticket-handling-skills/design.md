@@ -281,7 +281,7 @@ Each slice adds its commands' `--json` output and their files in `references/adp
 ### S5: `adp closeout` and `adp-closeout` close finished tickets and changes
 
 - **Delivers:** `Writer.Close` and `Writer.Comment`; the Acceptance criteria section reader; "would be Ready to close" on copied facts; closing comments; `adp closeout`; the `adp-closeout` skill. Contract tests for closing as *completed* and *not planned*, and for posting a closing comment (spec §2.11, the third behavior). From here on, this change's slice tickets are closed with `adp-closeout`.
-- **Acceptance:** rows CL1–CL16, W3 and W4 pass, with their JSON validated; the new contract tests pass; SK16–SK20, SK33 and SK34 are reviewed.
+- **Acceptance:** rows CL1–CL17, W3 and W4 pass, with their JSON validated; the new contract tests pass; SK16–SK20, SK33 and SK34 are reviewed.
 - **Blocked by:** S2
 
 ### S6: `adp abandon` and `adp-abandon` close work that won't be finished

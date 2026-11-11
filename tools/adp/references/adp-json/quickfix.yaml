@@ -1,0 +1,58 @@
+# The JSON reference document for the `adp` CLI: `adp quickfix`.
+# The format, the envelope, the shapes and the hints are in common.yaml.
+
+commands:
+  "quickfix [<N>]":
+    command: "quickfix"
+    description: "`adp quickfix [<N>] [--adr]` without --apply: the write plan for taking work on the fast path (#32's spec §2.4). Read-only. With no <N>, it creates a quickfix ticket. Given an open issue outside ADP, it adopts it by adding adp:quickfix. Given an open quickfix ticket with a status, it has no writes: that is already the ticket; with --adr, only if no PR names it, and otherwise a report says so. Any other issue gives no writes and a report: an ADP ticket (already-adp-ticket), or a closed issue (closed-stays-closed). An issue with no kind, or a quickfix ticket a finding concerns, gives no writes and the findings. --adr changes only which quickfix tickets it takes. A number that is a pull request, or no issue, is an error."
+    result:
+      target:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue given; null when no <N> was given."
+        shape: "target"
+      commit:
+        type: "string"
+        always: "true"
+        description: "The default branch's head commit the write plan was read from."
+      writes:
+        type: "array"
+        always: "true"
+        description: "The writes an apply run would make once a human confirms them; empty for none. At most one: a create with no <N>, or a label for an issue outside ADP."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write."
+          shape: "write"
+      reports:
+        type: "array"
+        always: "true"
+        description: "Why an issue isn't taken, each with its hint; empty otherwise. When it isn't empty, writes is empty."
+        items:
+          type: "object"
+          always: "true"
+          description: "One report."
+          shape: "report"
+      findings:
+        type: "array"
+        always: "true"
+        description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a quickfix ticket, or about an issue with no kind, gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+  "quickfix --apply":
+    command: "quickfix"
+    description: "`adp quickfix --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and adp:quickfix, in one request; it never refuses. `adp quickfix <N> --apply --adopt` works the write plan out again and adds adp:quickfix to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. A failed write gives the error write-failed. Exit status 0 only once every write is made."
+    result:
+      made:
+        type: "array"
+        always: "true"
+        description: "Each write made, in the order made: one."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write made; a create has its new issue's number."
+          shape: "write"

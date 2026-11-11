@@ -159,3 +159,14 @@ func (e *NotPRError) Error() string {
 	}
 	return fmt.Sprintf("#%d isn't a pull request in this repository", e.Number)
 }
+
+// Writer makes ADP's writes to the tracker, one method per write, in ADP's
+// terms: issue numbers and label names, never the tracker's own ids. Only
+// an apply run calls it (#32's spec §2.3).
+type Writer interface {
+	// CreateIssue creates an issue with the title, body and label in one
+	// request, and returns its number.
+	CreateIssue(ctx context.Context, repo Repo, title, body, label string) (int, error)
+	// AddLabel adds the label to an issue, keeping its other labels.
+	AddLabel(ctx context.Context, repo Repo, issue int, label string) error
+}

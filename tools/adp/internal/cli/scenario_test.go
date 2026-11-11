@@ -27,6 +27,11 @@ type fake struct {
 
 	checkPRs  map[int]*model.PR // the PRs adp check reads by number
 	headFiles map[string][]byte // files at those PRs' heads, by path
+
+	// As a Writer (quickfix_test.go): each call, in order, and the call,
+	// from 1, that fails.
+	calls  []string
+	failAt int
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -427,6 +432,9 @@ type row struct {
 	// Evidence rows check list <N>'s state, prs and tickets, which don't
 	// depend on findings, as evidenceSummary gives them.
 	evidence []string
+
+	// Write rows run a write command (quickfix_test.go).
+	write *writeWant
 }
 
 // answers reports whether the row expects an answer rather than an error.
@@ -1071,18 +1079,28 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range rows {
+	for _, r := range append(clone2(rows), quickfixRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {
 				r.given(f)
 			}
+			if r.write != nil {
+				runWriteRow(t, ref, r, seen)
+				return
+			}
 			if r.check != nil {
 				runCheckRow(t, ref, r, f, seen)
 				return
 			}
+			// Only write rows write.
+			defer func() {
+				if len(f.calls) > 0 {
+					t.Errorf("wrote %q", f.calls)
+				}
+			}()
 			// Text.
-			res := Run(context.Background(), r.args, r.env, f)
+			res := Run(context.Background(), r.args, r.env, nil, f, f)
 			if r.answers() {
 				if res.Code != 0 || res.Stderr != "" {
 					t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
@@ -1138,7 +1156,7 @@ func TestScenarios(t *testing.T) {
 			}
 
 			// JSON (E8 for error rows).
-			res = Run(context.Background(), append(clone(r.args), "--json"), r.env, f)
+			res = Run(context.Background(), append(clone(r.args), "--json"), r.env, nil, f, f)
 			var doc map[string]any
 			if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 				t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
@@ -1300,16 +1318,18 @@ func checkDesignResult(t *testing.T, result map[string]any, slices []string, pro
 
 func clone(s []string) []string { return append([]string(nil), s...) }
 
+func clone2(rs []row) []row { return append([]row(nil), rs...) }
+
 func TestVersionAndHelp(t *testing.T) {
 	t.Run("E9", func(t *testing.T) {
-		res := Run(context.Background(), []string{"--version"}, nil, nil)
+		res := Run(context.Background(), []string{"--version"}, nil, nil, nil, nil)
 		if res.Code != 0 || res.Stdout != adp.Version()+"\n" {
 			t.Errorf("adp --version: exit %d, stdout %q", res.Code, res.Stdout)
 		}
 	})
-	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {"check", "--help"}, {}} {
+	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {"check", "--help"}, {"quickfix", "--help"}, {}} {
 		t.Run("E10/"+strings.Join(args, "_"), func(t *testing.T) {
-			res := Run(context.Background(), args, nil, nil)
+			res := Run(context.Background(), args, nil, nil, nil, nil)
 			if res.Code != 0 || !strings.Contains(res.Stdout, "Usage:") {
 				t.Errorf("adp %v: exit %d, stdout %q, stderr %q", args, res.Code, res.Stdout, res.Stderr)
 			}

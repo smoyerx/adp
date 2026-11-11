@@ -17,6 +17,7 @@ import (
 	"adp"
 	"adp/internal/grammar"
 	"adp/internal/model"
+	"adp/internal/plan"
 	"adp/internal/rules"
 )
 
@@ -27,12 +28,17 @@ type Result struct {
 	Code   int
 }
 
-// Run runs adp with args. env is the process environment; src supplies the
-// facts.
-func Run(ctx context.Context, args, env []string, src model.Source) Result {
+// Run runs adp with args. env is the process environment and stdin its
+// standard input; src supplies the facts, and w makes the writes an apply
+// run names.
+func Run(ctx context.Context, args, env []string, stdin io.Reader, src model.Source, w model.Writer) Result {
 	var stdout, stderr bytes.Buffer
 	var asJSON bool
-	root := newRoot(src, env, &asJSON)
+	if stdin == nil {
+		stdin = strings.NewReader("")
+	}
+	root := newRoot(src, w, env, &asJSON)
+	root.SetIn(stdin)
 	root.SetArgs(args)
 	root.SetOut(&stdout)
 	root.SetErr(&stderr)
@@ -48,7 +54,7 @@ func Run(ctx context.Context, args, env []string, src model.Source) Result {
 	// may not have been parsed, so look for it in args too.
 	stdout.Reset()
 	if asJSON || wantsJSON(args) {
-		writeJSON(&stdout, envelope{Version: adp.Version(), Command: commandName(root, args), Error: &errorDoc{Message: err.Error()}})
+		writeJSON(&stdout, envelope{Version: adp.Version(), Command: commandName(root, args), Error: errorJSON(err)})
 	} else {
 		fmt.Fprintf(&stderr, "adp: %s\n", err)
 	}
@@ -84,7 +90,30 @@ type envelope struct {
 }
 
 type errorDoc struct {
-	Message string `json:"message"`
+	Message string           `json:"message"`
+	Code    string           `json:"code,omitempty"`
+	Writes  []map[string]any `json:"writes,omitempty"`
+}
+
+// errorJSON is the error object: a message, and for the errors a skill acts
+// on, a code and the writes concerned (#32's spec §2.9).
+func errorJSON(err error) *errorDoc {
+	doc := &errorDoc{Message: err.Error()}
+	var changed *plan.WritePlanChangedError
+	var failed *plan.WriteFailedError
+	switch {
+	case errors.As(err, &changed):
+		doc.Code = "write-plan-changed"
+		for _, r := range changed.Refusals {
+			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(r.Write), "reason": r.Reason})
+		}
+	case errors.As(err, &failed):
+		doc.Code = "write-failed"
+		for i, w := range failed.Writes {
+			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(w), "made": failed.Made[i]})
+		}
+	}
+	return doc
 }
 
 func writeJSON(w io.Writer, v any) {
@@ -98,11 +127,15 @@ func writeJSON(w io.Writer, v any) {
 	w.Write(buf.Bytes())
 }
 
-func newRoot(src model.Source, env []string, asJSON *bool) *cobra.Command {
+func newRoot(src model.Source, w model.Writer, env []string, asJSON *bool) *cobra.Command {
 	root := &cobra.Command{
-		Use:           "adp",
-		Short:         "Answer ADP's read-only questions about issues, changes and ADRs",
-		Long:          "adp works out ADP kinds and statuses from GitHub and the default branch.\nIt never writes to GitHub, and never changes the working tree, the index or any ref.",
+		Use:   "adp",
+		Short: "Answer ADP's questions about issues, changes and ADRs, and make ADP's writes",
+		Long: `adp works out ADP kinds and statuses from GitHub and the default branch.
+Its write commands, such as adp quickfix, print a write plan and write nothing; given
+--apply and the writes a human confirmed, they work the write plan out again and make
+those writes only if they still hold. adp never changes the working tree, the index or
+any ref.`,
 		Version:       adp.Version(),
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -111,7 +144,7 @@ func newRoot(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON))
 	return root
 }
 
@@ -531,47 +564,46 @@ type ticketRow struct {
 	prs     rules.TicketPRs
 }
 
-func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, error) {
+// readIssue reads what adp list <N> reads for issue n (#1's spec §2.4):
+// the issue, its parent and siblings, the default branch's paths, and, for
+// an ADP ticket, its change's design.md, the open PRs and the PRs that
+// cross-reference its tickets; for any other issue, the open PRs. It also
+// returns the ADRs named for a change or quickfix ticket.
+func readIssue(ctx context.Context, src model.Source, n int) (*model.Facts, []adr, error) {
 	if err := src.RequireClone(ctx); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	repo, err := src.Repo(ctx)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	issues, err := src.Issues(ctx, repo, []int{n})
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	paths, err := src.Tree(ctx, repo)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	facts := &model.Facts{Repo: repo, Issues: issues, Paths: paths}
-	r := &issueReport{number: n, kind: rules.KindOf(facts, n), state: strings.ToLower(issues[n].State), findings: []rules.Finding{}}
 
 	// The tickets whose PRs give the status: a quickfix ticket, or the
 	// change ticket the issue is or is in, with its sub-issues. Any other
 	// issue has no status, but open PRs can still give findings about it.
 	var tickets []int
 	change := 0
-	switch r.kind.Name {
+	switch kind := rules.KindOf(facts, n); kind.Name {
 	case rules.KindQuickfix:
 		tickets = []int{n}
 	case rules.KindChange:
 		change = n
 	case rules.KindSlice:
-		change = r.kind.Change
+		change = kind.Change
 	default:
 		if facts.OpenPRs, err = src.OpenPRs(ctx, repo); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		for _, f := range rules.Findings(facts) {
-			if slices.Contains(f.Issues, n) {
-				r.findings = append(r.findings, f)
-			}
-		}
-		return r, nil
+		return facts, nil, nil
 	}
 	var design []string
 	if change != 0 {
@@ -585,14 +617,40 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	if change == n || change == 0 {
 		named = namedFor(paths, n)
 	}
-	if r.adrs, facts.Files, err = readADRs(ctx, src, repo, named, design...); err != nil {
-		return nil, err
+	var adrs []adr
+	if adrs, facts.Files, err = readADRs(ctx, src, repo, named, design...); err != nil {
+		return nil, nil, err
 	}
 	if facts.OpenPRs, err = src.OpenPRs(ctx, repo); err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if facts.Referencing, err = src.Timeline(ctx, repo, tickets); err != nil {
+		return nil, nil, err
+	}
+	return facts, adrs, nil
+}
+
+func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, error) {
+	facts, adrs, err := readIssue(ctx, src, n)
+	if err != nil {
 		return nil, err
+	}
+	r := &issueReport{number: n, kind: rules.KindOf(facts, n), state: strings.ToLower(facts.Issues[n].State),
+		findings: []rules.Finding{}, adrs: adrs}
+	change := 0
+	switch r.kind.Name {
+	case rules.KindQuickfix:
+	case rules.KindChange:
+		change = n
+	case rules.KindSlice:
+		change = r.kind.Change
+	default:
+		for _, f := range rules.Findings(facts) {
+			if slices.Contains(f.Issues, n) {
+				r.findings = append(r.findings, f)
+			}
+		}
+		return r, nil
 	}
 
 	prs := rules.PRsNaming(facts, n)
@@ -605,7 +663,7 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 		r.tickets = []ticketRow{}
 		for _, t := range rules.SliceTickets(facts, n) {
 			r.tickets = append(r.tickets, ticketRow{number: t, sliceID: rules.KindOf(facts, t).SliceID,
-				state: strings.ToLower(issues[t].State), prs: rules.PRsNaming(facts, t)})
+				state: strings.ToLower(facts.Issues[t].State), prs: rules.PRsNaming(facts, t)})
 		}
 	}
 	c := rules.Change(facts, change)

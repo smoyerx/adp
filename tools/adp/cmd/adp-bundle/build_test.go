@@ -48,12 +48,12 @@ func sharedFiles(t *testing.T) map[string][]byte {
 }
 
 // B1: one directory per skill, each with SKILL.md and a references/ holding
-// every shared file and glossary.md, byte for byte. In S1, the bundle has
-// only adp-list.
+// every shared file and glossary.md, byte for byte. Until S7, the bundle
+// has the skills built so far.
 func TestB1SkillDirectories(t *testing.T) {
 	out := buildReal(t)
 	shared := sharedFiles(t)
-	for _, name := range []string{"adp-list"} {
+	for _, name := range []string{"adp-list", "adp-quickfix"} {
 		dir := filepath.Join(out, name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -77,8 +77,8 @@ func TestB1SkillDirectories(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "adp-list" {
-		t.Errorf("built %v, want [adp-list]", names)
+	if strings.Join(names, ",") != "adp-list,adp-quickfix" {
+		t.Errorf("built %v, want [adp-list adp-quickfix]", names)
 	}
 }
 

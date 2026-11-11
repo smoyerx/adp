@@ -1,4 +1,4 @@
-// Command adp answers ADP's read-only questions. See internal/cli.
+// Command adp answers ADP's questions and makes ADP's writes. See internal/cli.
 package main
 
 import (
@@ -17,7 +17,8 @@ func main() {
 		os.Exit(1)
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
-	res := cli.Run(ctx, os.Args[1:], os.Environ(), cli.NewSource(dir))
+	src := cli.NewSource(dir)
+	res := cli.Run(ctx, os.Args[1:], os.Environ(), os.Stdin, src, cli.NewWriter(src))
 	stop()
 	os.Stdout.WriteString(res.Stdout)
 	os.Stderr.WriteString(res.Stderr)

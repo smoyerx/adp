@@ -1,0 +1,158 @@
+package github
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/cli/go-gh/v2/pkg/api"
+
+	"adp/internal/model"
+)
+
+// writeClient answers the writer's requests in order, recording each.
+type writeClient struct {
+	t       *testing.T
+	answers []fakeResponse // match is a substring the request must contain
+	sent    []string       // each request's query, then its variables' JSON
+}
+
+func (c *writeClient) DoWithContext(_ context.Context, query string, vars map[string]any, resp any) error {
+	v, _ := json.Marshal(vars)
+	c.sent = append(c.sent, query+"\n"+string(v))
+	if len(c.answers) == 0 {
+		c.t.Fatalf("unexpected request %s with %s", query, v)
+	}
+	a := c.answers[0]
+	c.answers = c.answers[1:]
+	if !strings.Contains(query, a.match) && !strings.Contains(string(v), a.match) {
+		c.t.Fatalf("request %s with %s, want one with %q", query, v, a.match)
+	}
+	if a.data != "" {
+		if err := json.Unmarshal([]byte(a.data), resp); err != nil {
+			c.t.Fatalf("bad fixture %q: %v", a.match, err)
+		}
+	}
+	return a.err
+}
+
+var repo = model.Repo{Host: "github.com", Owner: "o", Name: "r"}
+
+func TestCreateIssueOneLookupOneMutation(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
+	}}
+	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	if err != nil || n != 31 {
+		t.Fatalf("got %d, %v; want 31", n, err)
+	}
+	if len(c.sent) != 2 {
+		t.Fatalf("sent %d requests, want a lookup and one mutation", len(c.sent))
+	}
+	if strings.Contains(c.sent[0], "mutation") || strings.Contains(c.sent[0], "issue(number") {
+		t.Errorf("the lookup is a query for the repository and label only:\n%s", c.sent[0])
+	}
+	for _, want := range []string{`"label":"adp:quickfix"`, `"owner":"o"`, `"name":"r"`} {
+		if !strings.Contains(c.sent[0], want) {
+			t.Errorf("lookup lacks %s:\n%s", want, c.sent[0])
+		}
+	}
+	for _, want := range []string{"mutation", `"repositoryId":"R1"`, `"title":"T"`, `"body":"B"`, `"labelIds":["L1"]`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+}
+
+func TestAddLabel(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I30"}}}`},
+		{match: "addLabelsToLabelable", data: `{"addLabelsToLabelable":{"clientMutationId":null}}`},
+	}}
+	if err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"mutation", `"labelableId":"I30"`, `"labelIds":["L1"]`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+	if !strings.Contains(c.sent[0], `"number":30`) {
+		t.Errorf("lookup doesn't name #30:\n%s", c.sent[0])
+	}
+}
+
+// The ids are cached: a second write needs no lookup for what it knows.
+func TestLookupIsCached(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"number":32}}}`},
+	}}
+	w := NewWriter(c, "o", "r")
+	for _, want := range []int{31, 32} {
+		if n, err := w.CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix); err != nil || n != want {
+			t.Fatalf("got %d, %v; want %d", n, err, want)
+		}
+	}
+}
+
+func TestMissingLabel(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
+	}}
+	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	if err == nil || !strings.Contains(err.Error(), "adp:quickfix") || !strings.Contains(err.Error(), "setup checklist") {
+		t.Fatalf("err = %v, want one naming the label and the setup checklist", err)
+	}
+	if len(c.sent) != 1 {
+		t.Errorf("sent %d requests; a missing label stops before any mutation", len(c.sent))
+	}
+}
+
+func TestMissingIssue(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issue"}}}}
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":null}}`, err: notFound},
+	}}
+	err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 99, model.LabelQuickfix)
+	var nie *model.NotIssueError
+	if !errors.As(err, &nie) || nie.Number != 99 {
+		t.Fatalf("err = %v, want a NotIssueError for #99", err)
+	}
+}
+
+// W2's shape: GitHub refusing a write, as a GraphQL FORBIDDEN error or an
+// HTTP 403, is reported as refused.
+func TestRefusedWrite(t *testing.T) {
+	for name, refusal := range map[string]error{
+		"FORBIDDEN": &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "Resource not accessible by integration"}}},
+		"403":       &api.HTTPError{StatusCode: http.StatusForbidden, Message: "Forbidden"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := &writeClient{t: t, answers: []fakeResponse{
+				{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I30"}}}`},
+				{match: "addLabelsToLabelable", err: refusal},
+			}}
+			err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix)
+			if err == nil || !strings.Contains(err.Error(), "GitHub refused the write") {
+				t.Fatalf("err = %v, want GitHub refused the write", err)
+			}
+		})
+	}
+}
+
+func TestOtherWriteError(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "createIssue", err: errors.New("boom")},
+	}}
+	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	if err == nil || !strings.Contains(err.Error(), "boom") || strings.Contains(err.Error(), "refused") {
+		t.Fatalf("err = %v", err)
+	}
+}

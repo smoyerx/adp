@@ -57,7 +57,7 @@ func TestE1NoLogin(t *testing.T) {
 	})
 	t.Run("through Run", func(t *testing.T) {
 		noLogin(t)
-		res := Run(context.Background(), []string{"list", "10"}, nil, NewSource("."))
+		res := Run(context.Background(), []string{"list", "10"}, nil, nil, NewSource("."), nil)
 		if res.Code != 1 || res.Stdout != "" || res.Stderr != "adp: not logged in to GitHub: run `gh auth login`\n" {
 			t.Errorf("got exit %d, stdout %q, stderr %q", res.Code, res.Stdout, res.Stderr)
 		}

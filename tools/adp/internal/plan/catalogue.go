@@ -8,6 +8,14 @@ const (
 	HintChangeTicket      = "change-ticket"
 	HintBlocked           = "blocked"
 	HintClosedTicket      = "closed-ticket"
+	HintSliceTicket       = "slice-ticket"
+	HintInProgress        = "in-progress"
+	HintReadyToStart      = "ready-to-start"
+	HintNeedsTickets      = "needs-tickets"
+	HintNotDesigned       = "not-designed"
+	HintNothingToClose    = "nothing-to-close"
+	HintNothingDelivered  = "nothing-delivered"
+	HintOutsideADP        = "outside-adp"
 )
 
 // Warning codes a write plan gives.
@@ -33,6 +41,14 @@ var Hints = []HintSpec{
 	{HintChangeTicket, "Pick a slice ticket that is Ready to start (`list <change>`)."},
 	{HintBlocked, "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."},
 	{HintClosedTicket, "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."},
+	{HintSliceTicket, "Re-run on its change ticket."},
+	{HintInProgress, "Merge or close its open PR, then re-run."},
+	{HintReadyToStart, "Implement it (`implement`), or drop it (`abandon` on the ticket)."},
+	{HintNeedsTickets, "Run `tickets`; or mark the slice dropped in a design amendment PR (§4)."},
+	{HintNotDesigned, "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."},
+	{HintNothingToClose, "Nothing to close."},
+	{HintNothingDelivered, "Run `abandon` on the change ticket."},
+	{HintOutsideADP, "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."},
 }
 
 func hint(code string) string {

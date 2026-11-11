@@ -183,9 +183,21 @@ type Writer interface {
 	AddLabel(ctx context.Context, repo Repo, issue int, label string) error
 	// Assign adds the viewer to an issue's assignees, keeping the others.
 	Assign(ctx context.Context, repo Repo, issue int) error
+	// Close closes an issue with a close reason.
+	Close(ctx context.Context, repo Repo, issue int, reason CloseReason) error
+	// Comment posts a comment on an issue.
+	Comment(ctx context.Context, repo Repo, issue int, body string) error
 	// CreatePR opens a pull request, for adp pr.
 	CreatePR(ctx context.Context, repo Repo, pr NewPR) (PRRef, error)
 }
+
+// CloseReason is why an issue is closed, as GitHub's stateReason.
+type CloseReason string
+
+const (
+	CloseCompleted  CloseReason = "COMPLETED"
+	CloseNotPlanned CloseReason = "NOT_PLANNED"
+)
 
 // NewPR is a pull request for CreatePR to open: from branch Head to branch
 // Base, both in the repository.

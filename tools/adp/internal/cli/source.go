@@ -157,6 +157,22 @@ func (w writer) Assign(ctx context.Context, repo model.Repo, issue int) error {
 	return c.Assign(ctx, repo, issue)
 }
 
+func (w writer) Close(ctx context.Context, repo model.Repo, issue int, reason model.CloseReason) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.Close(ctx, repo, issue, reason)
+}
+
+func (w writer) Comment(ctx context.Context, repo model.Repo, issue int, body string) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.Comment(ctx, repo, issue, body)
+}
+
 func (w writer) CreatePR(ctx context.Context, repo model.Repo, pr model.NewPR) (model.PRRef, error) {
 	c, err := w.client()
 	if err != nil {

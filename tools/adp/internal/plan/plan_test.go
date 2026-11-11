@@ -177,6 +177,14 @@ func (r *recorder) Assign(_ context.Context, _ model.Repo, n int) error {
 	return r.call(fmt.Sprintf("assign #%d", n))
 }
 
+func (r *recorder) Close(_ context.Context, _ model.Repo, n int, reason model.CloseReason) error {
+	return r.call(fmt.Sprintf("close #%d %s", n, reason))
+}
+
+func (r *recorder) Comment(_ context.Context, _ model.Repo, n int, body string) error {
+	return r.call(fmt.Sprintf("comment #%d %s", n, body))
+}
+
 func (r *recorder) CreatePR(_ context.Context, _ model.Repo, pr model.NewPR) (model.PRRef, error) {
 	return model.PRRef{}, r.call("pr " + pr.Head)
 }

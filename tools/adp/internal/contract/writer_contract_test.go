@@ -177,3 +177,49 @@ func TestWriterCreatesPR(t *testing.T) {
 		t.Errorf("the description's ADP-Ticket: line reads as %+v, want #%d", line, ticket)
 	}
 }
+
+// #32's spec §2.11, the third behavior: closing an issue as completed or
+// not planned sets that stateReason, in one mutation.
+func TestWriterClosesWithReason(t *testing.T) {
+	for _, reason := range []model.CloseReason{model.CloseCompleted, model.CloseNotPlanned} {
+		t.Run(string(reason), func(t *testing.T) {
+			n := newIssue(t, "writer closes as "+string(reason), "")
+			rec := newRecorder(t)
+			if err := newWriter(rec).Close(context.Background(), model.Repo{}, n, reason); err != nil {
+				t.Fatalf("Close: %v", err)
+			}
+			if got := mutations(rec); got != 1 {
+				t.Errorf("sent %d mutations, want one", got)
+			}
+			issue := readIssues(t, rec, n)[n]
+			if issue.State != "CLOSED" || issue.StateReason != string(reason) {
+				t.Errorf("state %s, reason %s; want CLOSED, %s", issue.State, issue.StateReason, reason)
+			}
+		})
+	}
+}
+
+// #32's spec §2.11, the third behavior: closing with a comment posts the
+// comment, after the close, as closeout makes a change ticket's.
+func TestWriterCommentsAfterClose(t *testing.T) {
+	n := newIssue(t, "writer closes, then comments", "")
+	rec := newRecorder(t)
+	w := newWriter(rec)
+	body := "Closed as *completed* by `adp closeout`.\n\n| Slice | Ticket | Finished |\n|---|---|---|\n| S1: One | #1 | completed |\n"
+	if err := w.Close(context.Background(), model.Repo{}, n, model.CloseCompleted); err != nil {
+		t.Fatalf("Close: %v", err)
+	}
+	if err := w.Comment(context.Background(), model.Repo{}, n, body); err != nil {
+		t.Fatalf("Comment: %v", err)
+	}
+	if got := readIssues(t, rec, n)[n]; got.State != "CLOSED" || got.StateReason != string(model.CloseCompleted) {
+		t.Errorf("state %s, reason %s; want CLOSED, COMPLETED", got.State, got.StateReason)
+	}
+	var comments []struct{ Body string }
+	if err := json.Unmarshal(viewJSON(t, n, "comments")["comments"], &comments); err != nil {
+		t.Fatalf("comments: %v", err)
+	}
+	if len(comments) != 1 || comments[0].Body != body {
+		t.Errorf("comments %q, want exactly %q", comments, body)
+	}
+}

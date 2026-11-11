@@ -26,6 +26,7 @@ type refDoc struct {
 	Findings []refFinding
 	Hints    []refHint
 	Warnings []refWarning
+	Refusals []refHint
 }
 
 // refFile is one file of the directory, decoded strictly.
@@ -36,6 +37,7 @@ type refFile struct {
 	Findings []refFinding          `yaml:"findings"`
 	Hints    []refHint             `yaml:"hints"`
 	Warnings []refWarning          `yaml:"warnings"`
+	Refusals []refHint             `yaml:"refusals"`
 }
 
 type refHint struct {
@@ -111,17 +113,17 @@ func readReference(dir string) (*refDoc, []string) {
 		}
 		if name == "common" {
 			sawCommon = true
-			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil || f.Hints == nil || f.Warnings == nil {
-				bad("common.yaml needs envelope, shapes, findings, hints and warnings")
+			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil || f.Hints == nil || f.Warnings == nil || f.Refusals == nil {
+				bad("common.yaml needs envelope, shapes, findings, hints, warnings and refusals")
 			}
 			if f.Commands != nil {
 				bad("common.yaml holds no commands; each command's forms go in its own file")
 			}
-			doc.Envelope, shapes, doc.Findings, doc.Hints, doc.Warnings = f.Envelope, f.Shapes, f.Findings, f.Hints, f.Warnings
+			doc.Envelope, shapes, doc.Findings, doc.Hints, doc.Warnings, doc.Refusals = f.Envelope, f.Shapes, f.Findings, f.Hints, f.Warnings, f.Refusals
 			continue
 		}
-		if f.Envelope != nil || f.Shapes != nil || f.Findings != nil || f.Hints != nil || f.Warnings != nil {
-			bad("%s.yaml: envelope, shapes, findings, hints and warnings go only in common.yaml", name)
+		if f.Envelope != nil || f.Shapes != nil || f.Findings != nil || f.Hints != nil || f.Warnings != nil || f.Refusals != nil {
+			bad("%s.yaml: envelope, shapes, findings, hints, warnings and refusals go only in common.yaml", name)
 		}
 		if len(f.Commands) == 0 {
 			bad("%s.yaml has no commands", name)
@@ -417,6 +419,18 @@ func TestCatalogue(t *testing.T) {
 	if !slices.Equal(warnings, wantWarnings) {
 		t.Errorf("warnings:\n  reference %q\n  CLI       %q", warnings, wantWarnings)
 	}
+	// adp pr's refusals that aren't findings, and adp check's
+	// closing-keyword failure (#32's spec §2.5, §2.7).
+	var refusals, wantRefusals []string
+	for _, r := range doc.Refusals {
+		refusals = append(refusals, r.Code+": "+r.Hint)
+	}
+	for _, r := range rules.Refusals {
+		wantRefusals = append(wantRefusals, r.Code+": "+r.Hint)
+	}
+	if !slices.Equal(refusals, wantRefusals) {
+		t.Errorf("refusals:\n  reference %q\n  CLI       %q", refusals, wantRefusals)
+	}
 }
 
 // TestShapeFieldsSeenOnce checks that a field a shape gives counts as seen
@@ -440,6 +454,7 @@ shapes:
 findings: []
 hints: []
 warnings: []
+refusals: []
 `, "list": `commands:
   "list":
     command: "list"
@@ -496,6 +511,7 @@ shapes:
 findings: []
 hints: []
 warnings: []
+refusals: []
 `
 	const list = `commands:
   "list":

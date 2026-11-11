@@ -156,3 +156,37 @@ func TestOtherWriteError(t *testing.T) {
 		t.Fatalf("err = %v", err)
 	}
 }
+
+// CreatePR looks up only the repository's id, then sends one
+// createPullRequest with the base, head, title, body and draft.
+func TestCreatePR(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `repository(owner: $owner, name: $name) { id }`, data: `{"repository":{"id":"R1"}}`},
+		{match: "createPullRequest", data: `{"createPullRequest":{"pullRequest":{"number":45,"url":"https://github.com/o/r/pull/45"}}}`},
+	}}
+	pr := model.NewPR{Base: "main", Head: "work", Title: "T", Body: "## Metadata\nADP-Ticket: #11\n", Draft: true}
+	got, err := NewWriter(c, "o", "r").CreatePR(context.Background(), repo, pr)
+	if err != nil || got != (model.PRRef{Number: 45, URL: "https://github.com/o/r/pull/45"}) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if len(c.sent) != 2 || strings.Contains(c.sent[0], "label") || strings.Contains(c.sent[0], "mutation") {
+		t.Fatalf("want a lookup of the repository's id only, then one mutation; sent:\n%s", strings.Join(c.sent, "\n\n"))
+	}
+	for _, want := range []string{"mutation", `"repositoryId":"R1"`, `"baseRefName":"main"`, `"headRefName":"work"`,
+		`"title":"T"`, `"body":"## Metadata\nADP-Ticket: #11\n"`, `"draft":true`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+}
+
+func TestCreatePRRefused(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `{ id }`, data: `{"repository":{"id":"R1"}}`},
+		{match: "createPullRequest", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
+	}}
+	_, err := NewWriter(c, "o", "r").CreatePR(context.Background(), repo, model.NewPR{Base: "main", Head: "work", Title: "T"})
+	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (opening a PR from work)") {
+		t.Fatalf("err = %v, want GitHub refused the write", err)
+	}
+}

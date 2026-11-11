@@ -574,8 +574,8 @@ func (r *Reader) Timeline(ctx context.Context, tickets []int) (map[int][]model.P
 	return out, nil
 }
 
-// PR reads PR n with its current description, head commit and changed
-// files, by their paths at the head. A number that isn't a PR is a
+// PR reads PR n with its current title and description, head commit and
+// changed files, by their paths at the head. A number that isn't a PR is a
 // *model.NotPRError.
 func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 	const q = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
@@ -583,7 +583,7 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
     issueOrPullRequest(number: $number) {
       __typename
       ... on PullRequest {
-        number state baseRefName body headRefOid
+        number state baseRefName title body headRefOid
         files(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { path changeType } }
       }
     }
@@ -597,6 +597,7 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 				IssueOrPullRequest *struct {
 					TypeName string `json:"__typename"`
 					prNode
+					Title      string
 					HeadRefOID string `json:"headRefOid"`
 					Files      struct {
 						PageInfo pageInfo
@@ -624,7 +625,7 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 		}
 		if after == nil {
 			out = node.pr()
-			out.HeadOID = node.HeadRefOID
+			out.Title, out.HeadOID = node.Title, node.HeadRefOID
 		}
 		for _, f := range node.Files.Nodes {
 			out.Files = append(out.Files, model.PRFile{Path: f.Path, ChangeType: f.ChangeType})
@@ -695,4 +696,27 @@ func (r *Reader) HeadContents(ctx context.Context, pr int, oid string, paths []s
 		}
 	}
 	return out, nil
+}
+
+// BranchHead reads the head commit of branch on GitHub, or "" when GitHub
+// has no such branch, for adp pr (#32's design, adp pr). GitHub's own view
+// is read, not a remote-tracking ref, which can be stale.
+func (r *Reader) BranchHead(ctx context.Context, branch string) (string, error) {
+	const q = `query($owner: String!, $name: String!, $qualifiedName: String!) {
+  repository(owner: $owner, name: $name) { ref(qualifiedName: $qualifiedName) { target { oid } } }
+}`
+	var resp struct {
+		Repository *struct {
+			Ref *struct{ Target struct{ OID string } }
+		}
+	}
+	vars := r.vars()
+	vars["qualifiedName"] = "refs/heads/" + branch
+	if err := r.do(ctx, "branch "+branch, q, vars, &resp); err != nil {
+		return "", err
+	}
+	if resp.Repository == nil || resp.Repository.Ref == nil {
+		return "", nil
+	}
+	return resp.Repository.Ref.Target.OID, nil
 }

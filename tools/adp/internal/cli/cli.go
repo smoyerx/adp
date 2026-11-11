@@ -93,15 +93,22 @@ type errorDoc struct {
 	Message string           `json:"message"`
 	Code    string           `json:"code,omitempty"`
 	Writes  []map[string]any `json:"writes,omitempty"`
+	Reasons []map[string]any `json:"reasons,omitempty"`
 }
 
 // errorJSON is the error object: a message, and for the errors a skill acts
-// on, a code and the writes concerned (#32's spec §2.9).
+// on, a code and the writes or reasons concerned (#32's spec §2.9).
 func errorJSON(err error) *errorDoc {
 	doc := &errorDoc{Message: err.Error()}
 	var changed *plan.WritePlanChangedError
 	var failed *plan.WriteFailedError
+	var refused *prRefusedError
 	switch {
+	case errors.As(err, &refused):
+		doc.Code = "pr-refused"
+		for _, r := range refused.Reasons {
+			doc.Reasons = append(doc.Reasons, map[string]any{"code": r.Code, "message": r.Message, "hint": r.Hint()})
+		}
 	case errors.As(err, &changed):
 		doc.Code = "write-plan-changed"
 		for _, r := range changed.Refusals {
@@ -134,8 +141,8 @@ func newRoot(src model.Source, w model.Writer, env []string, asJSON *bool) *cobr
 		Long: `adp works out ADP kinds and statuses from GitHub and the default branch.
 Its write commands, such as adp quickfix, print a write plan and write nothing; given
 --apply and the writes a human confirmed, they work the write plan out again and make
-those writes only if they still hold. adp never changes the working tree, the index or
-any ref.`,
+those writes only if they still hold. adp pr opens a PR. adp never changes the working
+tree, the index or any ref.`,
 		Version:       adp.Version(),
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -144,7 +151,7 @@ any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newPR(src, w, asJSON))
 	return root
 }
 

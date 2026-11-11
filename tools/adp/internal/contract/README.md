@@ -1,6 +1,6 @@
 # GitHub contract suite
 
-The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer and read it back through the reader and `gh`, so they test the mutations too.
+The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer, opening PRs included, and read it back through the reader and `gh`, so they test the mutations too.
 
 ## Setup
 
@@ -80,7 +80,7 @@ ADP_SCRATCH_REPO=smoyerx/adp-scratch ADP_SCRATCH_TOKEN=<the token> \
   go test -count=1 -timeout 15m -tags contract -v ./internal/contract/...
 ```
 
-A run takes about 7 minutes, most of it in the PR tests, which wait for the stub `adp-check` to run after each edit, and to pass before merging, and for GitHub to record each cross-reference. The stub workflow, not the real `adp check`, is what runs in the scratch repository: these tests check GitHub's behavior, which the real workflow relies on.
+A run takes about 9 minutes, most of it in the PR tests, which wait for the stub `adp-check` to run after each edit, and to pass before merging, for GitHub to record each cross-reference, and for it to close the issues a merged PR's closing-keyword phrases name. The stub workflow, not the real `adp check`, is what runs in the scratch repository: these tests check GitHub's behavior, which the real workflow relies on.
 
 `ADP_SCRATCH_REPO` is `owner/name`, or `host/owner/name` for a host other than github.com. The suite gives `gh` the token through `GH_TOKEN`, so your own `gh` login isn't used.
 

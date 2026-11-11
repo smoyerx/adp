@@ -4,7 +4,7 @@
 commands:
   "check":
     command: "check"
-    description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current description and the files it changes, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
+    description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current title and description and the files it changes, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
     result:
       pr:
         type: "integer"
@@ -13,28 +13,28 @@ commands:
       passed:
         type: "boolean"
         always: "true"
-        description: "True when the PR passes: it has no ADP-Ticket: line, or one valid line that is none or names an issue in the repository, in any state and of any kind; and every change folder's design.md it adds or changes fits the slice format at the PR's head. False exactly when failures isn't empty."
+        description: "True when the PR passes: it has no ADP-Ticket: line, or one valid line that is none or names an issue in the repository, in any state and of any kind; a PR with any ADP-Ticket: line, valid or not, has no closing-keyword phrase in its title or description; and every change folder's design.md it adds or changes fits the slice format at the PR's head. False exactly when failures isn't empty."
       failures:
         type: "array"
         always: "true"
-        description: "Every reason the PR fails, ordered: the ADP-Ticket: field first, then each design.md by path; empty when it passes."
+        description: "Every reason the PR fails, ordered: the ADP-Ticket: field first, then each closing-keyword phrase, the title's first and then the description's by line, then each design.md by path; empty when it passes."
         items:
           type: "object"
           always: "true"
-          description: "One failure. Its code is that of the finding adp list reports for the same shape, with that finding's hint."
+          description: "One failure. Its code is that of the finding adp list reports for the same shape, with that finding's hint, or closing-keyword, which adp list doesn't report."
           fields:
             code:
               type: "string"
               always: "true"
-              description: "\"pr-field-invalid\" (the ADP-Ticket: line isn't valid, or there is more than one), \"pr-names-non-issue\" (the line names a number that is a PR or no issue), or \"design-invalid\" (a design.md doesn't fit the slice format)."
+              description: "\"pr-field-invalid\" (the ADP-Ticket: line isn't valid, or there is more than one), \"pr-names-non-issue\" (the line names a number that is a PR or no issue), \"closing-keyword\" (the PR has an ADP-Ticket: line, and its title or description has a closing-keyword phrase; one failure per phrase), or \"design-invalid\" (a design.md doesn't fit the slice format)."
             message:
               type: "string"
               always: "true"
-              description: "What is wrong, for people."
+              description: "What is wrong, for people. For closing-keyword, it names the phrase and where it is: the title, or the description's line."
             hint:
               type: "string"
               always: "true"
-              description: "What to do about it: the hint for code in findings."
+              description: "What to do about it: the hint for code in findings, or, for closing-keyword, in refusals."
             path:
               type: "string"
               nullable: "true"

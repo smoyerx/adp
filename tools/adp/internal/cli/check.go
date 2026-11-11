@@ -24,17 +24,19 @@ var errCheckFailed = errors.New("adp check failed")
 func newCheck(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [<PR>]",
-		Short: "Check a PR's ADP-Ticket: field and any design.md it changes, for CI",
+		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases and any design.md it changes, for CI",
 		Long: `adp check checks pull request <PR>, or with no number, the PR of the GitHub Actions
 pull_request event it runs in. It fails when the PR's description has an ADP-Ticket: line that
 isn't valid, more than one ADP-Ticket: line, or a line that names a number that isn't an issue
-in the repository, or when the PR adds or changes a change folder's design.md and the version
-at the PR's head doesn't fit the slice format. It passes otherwise, including a PR with no
-ADP-Ticket: line. It exits 1 when the check fails.
+in the repository; when a PR with any ADP-Ticket: line has a closing-keyword phrase, such as
+"fixes" before an issue reference, anywhere in its title or description; or when the PR adds
+or changes a change folder's design.md and the version at the PR's head doesn't fit the slice
+format. It passes otherwise, including a PR with no ADP-Ticket: line. It exits 1 when the
+check fails.
 
-It reads the PR's current description and files from GitHub, and needs no clone. In GitHub
-Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the repository
-as gh does.`,
+It reads the PR's current title, description and files from GitHub, and needs no clone. In
+GitHub Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the
+repository as gh does.`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return errors.New("adp check takes at most one PR number")

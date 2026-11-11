@@ -124,7 +124,7 @@ shapes:
       op:
         type: "string"
         always: "true"
-        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run) or \"label\" (add label to issue, keeping its other labels)."
+        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run), \"label\" (add label to issue, keeping its other labels) or \"assign\" (add the current user as an assignee of issue, keeping its other assignees)."
       issue:
         type: "integer"
         nullable: "true"
@@ -180,6 +180,33 @@ shapes:
         type: "string"
         always: "true"
         description: "The next step: the code's hint in hints below."
+  warning:
+    description: "Something the developer weighs before the write plan's writes are made, such as the ticket being someone else's. A skill names it, with its assignees or PRs, and asks whether to continue."
+    fields:
+      code:
+        type: "string"
+        always: "true"
+        description: "The warning's code, one of those in warnings below."
+      message:
+        type: "string"
+        always: "true"
+        description: "What was found, for people, such as \"#11 is assigned to @ann\"."
+      assignees:
+        type: "array"
+        always: "true"
+        description: "For assigned-to-other, the logins of the assignees other than the current user; empty otherwise."
+        items:
+          type: "string"
+          always: "true"
+          description: "A GitHub login."
+      prs:
+        type: "array"
+        always: "true"
+        description: "For open-pr, the open PRs that name the ticket, in number order; empty otherwise."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
   prs:
     description: "The PRs whose ADP-Ticket: field names a ticket, open on any base and merged into the default branch."
     fields:
@@ -469,6 +496,12 @@ hints:
     hint: "A closed ticket stays closed; file a new quickfix that mentions it."
   - code: "quickfix-named-by-pr"
     hint: "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow (Switching paths)."
+  - code: "change-ticket"
+    hint: "Pick a slice ticket that is Ready to start (`list <change>`)."
+  - code: "blocked"
+    hint: "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."
+  - code: "closed-ticket"
+    hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."
 
 warnings:
   - code: "assigned-to-other"

@@ -27,7 +27,11 @@ var scratch struct {
 	rest   *api.RESTClient
 	tag    string // in every title this run creates, so leftovers are recognisable
 	branch string // the default branch
+	setup  Setup
 }
+
+// otherAssignee is an assignable user that isn't the token's (README, step 6).
+func otherAssignee() string { return scratch.setup.OtherAssignee() }
 
 func TestMain(m *testing.M) {
 	if err := setUp(context.Background()); err != nil {
@@ -65,7 +69,7 @@ func setUp(ctx context.Context) error {
 	if p := s.Problems(); len(p) > 0 {
 		return fmt.Errorf("%s isn't set up for the suite, so no test ran:\n  - %s", name, strings.Join(p, "\n  - "))
 	}
-	scratch.branch = s.DefaultBranch
+	scratch.branch, scratch.setup = s.DefaultBranch, s
 	return nil
 }
 
@@ -115,6 +119,19 @@ func readSetup(ctx context.Context) (Setup, error) {
 		if s.Workflow, err = base64.StdEncoding.DecodeString(strings.ReplaceAll(file.Content, "\n", "")); err != nil {
 			return s, fmt.Errorf("decoding adp-check.yml: %w", err)
 		}
+	}
+
+	var user struct{ Login string }
+	if err := scratch.rest.DoWithContext(ctx, http.MethodGet, "user", nil, &user); err != nil {
+		return s, err
+	}
+	s.Viewer = user.Login
+	var assignees []struct{ Login string }
+	if err := scratch.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees?per_page=100", nil, &assignees); err != nil {
+		return s, err
+	}
+	for _, a := range assignees {
+		s.Assignees = append(s.Assignees, a.Login)
 	}
 
 	out, err := exec.CommandContext(ctx, "gh", "--version").Output()

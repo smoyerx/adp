@@ -50,6 +50,8 @@ func goodSetup(t *testing.T) Setup {
 		Workflow:      []byte(goodWorkflow),
 		Labels:        []string{"bug", "adp:change", "adp:quickfix"},
 		GhVersion:     "gh version 2.103.3 (2026-10-26)\nhttps://github.com/cli/cli/releases/tag/v2.103.3\n",
+		Viewer:        "scratch-owner",
+		Assignees:     []string{"scratch-owner", "scratch-helper"},
 	}
 }
 
@@ -117,6 +119,8 @@ func TestProblems(t *testing.T) {
 		{"label missing", func(s *Setup) { s.Labels = []string{"adp:change"} }, "adp:quickfix"},
 		{"old gh", func(s *Setup) { s.GhVersion = "gh version 2.99.0 (2026-06-01)" }, "2.103.3"},
 		{"unreadable gh version", func(s *Setup) { s.GhVersion = "" }, "2.103.3"},
+		{"no other assignable user", func(s *Setup) { s.Assignees = []string{"scratch-owner"} }, "step 6"},
+		{"other assignable user differs only in case", func(s *Setup) { s.Assignees = []string{"scratch-owner", "Scratch-Owner"} }, "step 6"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -144,5 +148,12 @@ func TestProblemsListsEveryProblem(t *testing.T) {
 	s.Visibility, s.Rulesets, s.Workflow = "PRIVATE", nil, nil
 	if got := s.Problems(); len(got) != 3 {
 		t.Fatalf("want 3 problems, got %q", got)
+	}
+}
+
+func TestOtherAssignee(t *testing.T) {
+	s := goodSetup(t)
+	if got := s.OtherAssignee(); got != "scratch-helper" {
+		t.Errorf("OtherAssignee = %q, want scratch-helper", got)
 	}
 }

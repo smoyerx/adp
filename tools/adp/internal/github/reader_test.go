@@ -477,3 +477,37 @@ func TestBranchHead(t *testing.T) {
 		t.Errorf("err = %v, want the read's error", err)
 	}
 }
+
+func TestIssuesAssignees(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{
+		{match: "i8: issueOrPullRequest", data: `{"repository":{"i8":{"__typename":"Issue",` +
+			node("I8", 8, "", labels()) + `,"assignees":{"nodes":[{"login":"ann"},{"login":"me"}]}` +
+			`,"parent":null,"subIssues":{"pageInfo":{"hasNextPage":false},"nodes":[{` + node("I9", 9, "", labels()) + `}]}}}}`},
+	}}
+	got, err := NewReader(c, "o", "r").Issues(context.Background(), []int{8})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"ann", "me"}; !reflect.DeepEqual(got[8].Assignees, want) {
+		t.Errorf("#8's assignees = %v, want %v", got[8].Assignees, want)
+	}
+	if got[9].Assignees != nil {
+		t.Errorf("#9's assignees = %v, want nil", got[9].Assignees)
+	}
+	if !strings.Contains(c.queries[0], "assignees(first: 10) { nodes { login } }") {
+		t.Errorf("the query doesn't read assignees: %s", c.queries[0])
+	}
+}
+
+func TestViewer(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "viewer", data: `{"viewer":{"login":"me"}}`}}}
+	got, err := NewReader(c, "o", "r").Viewer(context.Background())
+	if err != nil || got != "me" {
+		t.Errorf("Viewer = %q, %v, want me", got, err)
+	}
+	c = &fakeClient{t: t, responses: []fakeResponse{{match: "viewer", data: `{}`, err: errors.New("rate limited")}}}
+	_, err = NewReader(c, "o", "r").Viewer(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "reading the current user from GitHub: rate limited") {
+		t.Errorf("err = %v, want the read error", err)
+	}
+}

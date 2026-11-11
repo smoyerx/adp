@@ -1,0 +1,143 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/spf13/cobra"
+
+	"adp"
+	"adp/internal/grammar"
+	"adp/internal/model"
+	"adp/internal/plan"
+)
+
+func newImplement(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
+	var apply, assign, label bool
+	cmd := &cobra.Command{
+		Use:   "implement <N> [--apply --assign [--label]]",
+		Short: "Plan, or make, the writes that take a ticket for the current user to build",
+		Long: `adp implement prints its write plan and writes nothing. Given an open slice ticket
+that isn't Blocked, or an open quickfix ticket, with a status, the write plan assigns the
+current user to it, unless they already are. Given an open issue outside ADP, it also adds
+adp:quickfix. It warns when the ticket is assigned to someone else, or an open PR names it.
+A change ticket, a Blocked slice ticket or a closed issue gives no writes, with a report
+and its hint. For a slice ticket, it gives the change's folder, spec and design, and the
+slice, to read at the commit it gives.
+
+With --apply, it makes the writes a human confirmed:
+  adp implement <N> --apply --assign [--label]
+works the write plan out again and makes the writes only if they are still exactly its
+writes, --label naming the adp:quickfix label; otherwise it writes nothing and says why.
+
+Run it inside a clone of the repository. <N> may have a leading #.`,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return errors.New("adp implement takes one issue number")
+			}
+			return nil
+		},
+		RunE: func(cmd *cobra.Command, args []string) error {
+			n, ok := grammar.ParseIssueNumber(args[0])
+			if !ok {
+				return fmt.Errorf("%q isn't an issue number", args[0])
+			}
+			switch {
+			case !apply && (assign || label):
+				return errors.New("--assign and --label go only with --apply")
+			case !apply:
+				p, err := implementPlan(cmd.Context(), src, n)
+				if err != nil {
+					return err
+				}
+				if *asJSON {
+					writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "implement", Result: implementPlanJSON(p)})
+				} else {
+					planText(cmd.OutOrStdout(), p)
+				}
+				return nil
+			case !assign && !label:
+				return errors.New("--apply needs the writes to make: --assign, and --label when the write plan adds adp:quickfix")
+			case label && !assign:
+				return errors.New("--label goes with --assign")
+			}
+
+			var named []plan.Write
+			if label {
+				named = append(named, plan.Write{Op: plan.OpLabel, Issue: n, Label: model.LabelQuickfix})
+			}
+			named = append(named, plan.Write{Op: plan.OpAssign, Issue: n})
+			made, err := applyImplement(cmd.Context(), src, w, n, named)
+			if err != nil {
+				return err
+			}
+			if *asJSON {
+				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "implement", Result: madeJSON(made)})
+			} else {
+				madeText(cmd.OutOrStdout(), made)
+			}
+			return nil
+		},
+	}
+	f := cmd.Flags()
+	f.BoolVar(&apply, "apply", false, "make the named writes, if they are still exactly the write plan's")
+	f.BoolVar(&assign, "assign", false, "with --apply: assign the current user to issue <N>")
+	f.BoolVar(&label, "label", false, "with --apply and --assign: add adp:quickfix to issue <N>")
+	return cmd
+}
+
+// implementPlan reads what adp list <N> reads, and the current user, and
+// works out the write plan.
+func implementPlan(ctx context.Context, src model.Source, n int) (plan.WritePlan, error) {
+	facts, _, err := readIssue(ctx, src, n)
+	if err != nil {
+		return plan.WritePlan{}, err
+	}
+	if facts.Viewer, err = src.Viewer(ctx, facts.Repo); err != nil {
+		return plan.WritePlan{}, err
+	}
+	return plan.Implement(facts, n), nil
+}
+
+// applyImplement works the write plan out again, checks the named writes
+// against it, and makes them.
+func applyImplement(ctx context.Context, src model.Source, w model.Writer, n int, named []plan.Write) ([]plan.Write, error) {
+	p, err := implementPlan(ctx, src, n)
+	if err != nil {
+		return nil, err
+	}
+	if refusals := plan.CheckImplement(p, named); len(refusals) > 0 {
+		return nil, &plan.WritePlanChangedError{Refusals: refusals}
+	}
+	repo, err := src.Repo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return plan.Apply(ctx, w, repo, named)
+}
+
+// implementPlanJSON is adp implement's write plan: planJSON's, with its
+// warnings and change (implement.yaml).
+func implementPlanJSON(p plan.WritePlan) map[string]any {
+	out := planJSON(p)
+	warnings := []map[string]any{}
+	for _, w := range p.Warnings {
+		assignees, prs := w.Assignees, w.PRs
+		if assignees == nil {
+			assignees = []string{}
+		}
+		if prs == nil {
+			prs = []int{}
+		}
+		warnings = append(warnings, map[string]any{"code": w.Code, "message": w.Message, "assignees": assignees, "prs": prs})
+	}
+	out["warnings"] = warnings
+	var change any
+	if c := p.Change; c != nil {
+		change = map[string]any{"ticket": c.Ticket, "folder": c.Folder, "spec": c.Spec, "design": c.Design,
+			"slice": map[string]any{"id": c.SliceID, "title": c.SliceTitle}}
+	}
+	out["change"] = change
+	return out
+}

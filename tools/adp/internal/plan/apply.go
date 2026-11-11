@@ -10,9 +10,9 @@ import (
 )
 
 // opOrder is the fixed order of an apply run's writes (#32's design, Write
-// commands): creates, then labels. Later write commands add assignments
-// and closes, the change ticket last.
-var opOrder = map[Op]int{OpCreate: 0, OpLabel: 1}
+// commands): creates, then labels, then assignments. Later write commands
+// add closes, the change ticket last.
+var opOrder = map[Op]int{OpCreate: 0, OpLabel: 1, OpAssign: 2}
 
 // Order sorts writes into the fixed order, by issue number within an op.
 func Order(writes []Write) []Write {
@@ -39,6 +39,8 @@ func Apply(ctx context.Context, w model.Writer, repo model.Repo, writes []Write)
 			ordered[i].Issue, err = w.CreateIssue(ctx, repo, wr.Title, wr.Body, wr.Label)
 		case OpLabel:
 			err = w.AddLabel(ctx, repo, wr.Issue, wr.Label)
+		case OpAssign:
+			err = w.Assign(ctx, repo, wr.Issue)
 		default:
 			err = fmt.Errorf("unknown write %q", wr.Op)
 		}

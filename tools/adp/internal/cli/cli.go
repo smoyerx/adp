@@ -151,7 +151,7 @@ tree, the index or any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newPR(src, w, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newPR(src, w, asJSON))
 	return root
 }
 

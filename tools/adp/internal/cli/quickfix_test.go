@@ -49,6 +49,15 @@ func (f *fake) AddLabel(_ context.Context, _ model.Repo, n int, label string) er
 	return nil
 }
 
+func (f *fake) Assign(_ context.Context, _ model.Repo, n int) error {
+	if err := f.record(fmt.Sprintf("assign #%d", n)); err != nil {
+		return err
+	}
+	i := f.facts.Issues[n]
+	i.Assignees = append(i.Assignees, f.viewer)
+	return nil
+}
+
 // writeWant is what a write row expects.
 type writeWant struct {
 	plan    []string    // run first, as the write plan the apply follows; it must have writes
@@ -70,12 +79,20 @@ type writeWant struct {
 	errWrites []string // its writes, as errWriteSummary gives them
 
 	wrote []string // the Writer's calls; none when nil
+
+	// adp implement's write plan: its warnings ("code ann" or "code #40"),
+	// and its change as changeSummary gives it, checked when not "".
+	warnings []string
+	change   string
+	// Each issue's assignees after the run, when not nil.
+	assignees map[int][]string
 }
 
+// writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := "quickfix [<N>]"
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>"}[args[0]]
 	if slices.Contains(args, "--apply") {
-		form = "quickfix --apply"
+		form = args[0] + " --apply"
 	}
 	return row{id: id, given: given, args: args, form: form, write: &w}
 }
@@ -212,6 +229,11 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(f.calls, w.wrote) && (len(f.calls) > 0 || len(w.wrote) > 0) {
 			t.Errorf("json=%v: wrote %q, want %q", asJSON, f.calls, w.wrote)
 		}
+		for n, want := range w.assignees {
+			if got := f.facts.Issues[n].Assignees; !slices.Equal(got, want) {
+				t.Errorf("json=%v: #%d's assignees %q, want %q", asJSON, n, got, want)
+			}
+		}
 
 		if !asJSON {
 			if w.errCode != "" {
@@ -228,6 +250,17 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 			}
 			if res.Code != 0 || res.Stderr != "" {
 				t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
+			}
+			for _, s := range w.warnings {
+				code, _, _ := strings.Cut(s, " ")
+				if !strings.Contains(res.Stdout, code) {
+					t.Errorf("stdout lacks warning %q:\n%s", code, res.Stdout)
+				}
+			}
+			if w.change != "" && w.change != "null" {
+				if folder := strings.Fields(w.change)[1]; !strings.Contains(res.Stdout, folder) {
+					t.Errorf("stdout lacks the change folder %q:\n%s", folder, res.Stdout)
+				}
 			}
 			for _, s := range append(append(clone(w.writes), w.made...), w.findings...) {
 				if !strings.Contains(res.Stdout, s) {
@@ -251,7 +284,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 			t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
 		}
-		if doc["command"] != "quickfix" {
+		if doc["command"] != r.args[0] {
 			t.Errorf("command = %v", doc["command"])
 		}
 		ref.check(t, r.form, doc, seen)
@@ -294,6 +327,16 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		findings := listOf(result["findings"], func(v any) string { return v.(map[string]any)["code"].(string) })
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
+		}
+		if r.args[0] == "implement" {
+			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
+				t.Errorf("warnings %q, want %q", got, w.warnings)
+			}
+		}
+		if w.change != "" {
+			if got := changeSummary(result["change"]); got != w.change {
+				t.Errorf("change %q, want %q", got, w.change)
+			}
 		}
 		if result["commit"] != "0123abcd" {
 			t.Errorf("commit = %v", result["commit"])

@@ -8,6 +8,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (§7 Interviewing)
 
+**Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's. (§7 Packaging, #32's spec §2.3)
+
 **Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI. *Avoid:* plugin, which is one harness's packaging. (§7 Packaging)
 
 **Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project. (§3)
@@ -15,6 +17,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Change folder** — The folder `<docs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory. (§4 Layout, §5 Issue kinds)
 
 **Change ticket** — An issue with the `adp:change` label. It holds a change's intent and work state, and its slice tickets are its sub-issues. Its number names the change's folder and ADRs. (§5 Issue kinds)
+
+**Closing comment** — The comment the `adp` CLI posts on a change ticket it closes: which command closed it, each slice with its ticket and how it finished, and the change's ADRs. For people; no skill reads it. (§5 Status, #32's spec §2.4)
 
 **Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does. (§5 Closing keywords, #32's spec §2.6)
 
@@ -28,6 +32,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Hint** — The suggested resolution a finding carries. It helps, but is never a complete list of fixes. (§5 Needs attention)
 
+**Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (§7 Implementation, #32's spec §2.2)
+
 **Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name. (§5 Issue kinds)
 
 **Metadata line** — A line on GitHub that ADP reads: `ADP-Ticket:` in a PR's description, or `ADP-Slice:` in a slice ticket's body. One line per fact, read strictly. Everything else ADP writes on GitHub is for people and is never read. (§5 Metadata lines)
@@ -39,6 +45,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (§7). (§5 Issue kinds, §5 PRs)
 
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (§5 Issue kinds, Principle 10)
+
+**Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (§5 Needs attention, #32's spec §2.3)
 
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*. (CLI spec §3)
 

@@ -27,7 +27,7 @@ tools/adp/
     adp-closeout/SKILL.md
     adp-abandon/SKILL.md
   references/
-    adp-json.yaml       the JSON reference document, extended
+    adp-json/           the JSON reference document: common.yaml and one file per command
     cli.md              read by every skill
     writes.md           read by the four writing skills
     pull-requests.md    read by every skill that opens a PR
@@ -51,10 +51,10 @@ Each SKILL.md has the Agent Skills spec's required frontmatter, `name` equal to 
 
 | File | Read by | Holds |
 |---|---|---|
-| `cli.md` | Every skill | **Version:** run `adp --version` before any other CLI call; on a mismatch, or no `adp`, stop with #1's spec §2.2 hint to install the matching CLI. **Calling the CLI:** always `--json`; read `adp-json.yaml` and `glossary.md` together to interpret it; decide only from the JSON. **Errors:** the envelope's `error`, and what to do for each `code`. **Reporting:** how to present a finding with its hint, a warning with its question, and a report with its next step, in the CLI's words. |
+| `cli.md` | Every skill | **Version:** run `adp --version` before any other CLI call; on a mismatch, or no `adp`, stop with #1's spec §2.2 hint to install the matching CLI. **Calling the CLI:** always `--json`; read `adp-json/common.yaml` and the file of each command the skill runs, never the whole directory; consult `glossary.md` for a term it can't interpret; decide only from the JSON. **Errors:** the envelope's `error`, and what to do for each `code`. **Reporting:** how to present a finding with its hint, a warning with its question, and a report with its next step, in the CLI's words. |
 | `writes.md` | `adp-quickfix`, `adp-implement`, `adp-closeout`, `adp-abandon` | Write plan, confirm, apply (spec §2.3): show the write plan's writes, warnings, reports, stops and findings; ask for confirmation; map what was confirmed to the apply flags; on `write-plan-changed`, say which writes no longer hold and why, and start over from the write plan; on `write-failed`, say what was and wasn't made, and that a new write plan shows what's left. |
 | `pull-requests.md` | `adp-implement` (later `spec`, `design`, `adr`) | Opening a PR only through `adp pr`, after pushing the branch; which ticket a PR names (adp.md §5 PRs); closing-keyword phrases and how to reword one; on `pr-refused`, fix each reason and retry, never open the PR another way (SK35). |
-| `adp-json.yaml` | Every skill | As in #1's design, extended below. |
+| `adp-json/` | Every skill, `common.yaml` and its commands' files | The JSON reference document, split by command (below). |
 | `glossary.md` | Every skill | `tools/adp/docs/glossary.md`, copied by the build. |
 
 **Bodies the CLI needs from a skill** go through stdin: `--body-file -` reads the body from standard input, so no skill writes a temporary file (`adp quickfix --apply --create`, `adp pr`).
@@ -155,7 +155,27 @@ The error object for a refusal is `pr-refused`, with a `reasons` list, each a co
 
 ### The JSON reference document
 
-`references/adp-json.yaml` gains an entry for each write command's write plan and apply result, for `adp pr`'s output, `hints` and `warnings` catalogues beside `findings`, and the error object's `code` with each code's fields (spec §2.9). A write plan's result, in outline:
+The JSON reference document is the directory `references/adp-json/`, maintained as separate files in the source, which the build copies like any other reference. A skill reads only what it needs, and each slice edits only its command's file.
+
+```text
+references/adp-json/
+  common.yaml      envelope; error object and its codes; shapes; findings, hints and warnings
+  list.yaml        adp list, every form
+  check.yaml       adp check
+  quickfix.yaml    adp quickfix: write plan and apply result
+  implement.yaml
+  closeout.yaml
+  abandon.yaml
+  pr.yaml          adp pr
+```
+
+- **Shapes.** A value that appears in several commands' output, a status, slice, finding or ADR now, and a write, warning or report from S2, is written once under `common.yaml`'s `shapes`, and a field refers to it by name with `shape: "<name>"`. That replaces the YAML aliases `adp-json.yaml` uses, which can't cross files. A skill already has `common.yaml` in hand, so the reference costs no extra read.
+- **One home per entry.** Each command file holds only `commands` entries for its own command's forms. The header comment that explains the format is in `common.yaml`.
+- **The CLI's `--json` help** names the directory.
+
+#1's spec and design name `adp-json.yaml`; #32's spec governs where they differ. S1 splits the existing file, so no slice adds to it first.
+
+The write-command files hold each command's write plan and apply result, `pr.yaml` holds `adp pr`'s output, and `common.yaml` gains the `hints` and `warnings` catalogues beside `findings` and the error object's `code` with each code's fields (spec §2.9). A write plan's result, in outline:
 
 ```json
 {"target": {"number": 10, "kind": "change", "status": "in-progress"},
@@ -192,7 +212,7 @@ Spec §3's CLI rows run offline through `cli.Run`, as in #1's design, with a fak
 - **It applies each write to the fake's facts:** a close sets the state and reason, a label is added. A row can then run the write plan again, as W3 does.
 - **It can fail the nth call** with a given error (W2's shape offline, W3).
 - **Changes between plan and apply.** Rows such as Q10, I12, CL7 and AB11 build the write plan's state, change the fixture, then run the apply.
-- **JSON.** Every write plan, apply result and error is checked against `adp-json.yaml`, field by field, as before (W6), and the `hints` and `warnings` catalogues are compared with `plan`'s tables.
+- **JSON.** The field and catalogue tests read every file in `references/adp-json/` as one document: each is decoded strictly, a command form defined in two files or outside its command's file fails, and every `shape` reference must resolve. Every output is then checked field by field, as before (W6), every documented field must appear in some row, and the `hints` and `warnings` catalogues are compared with `plan`'s tables.
 - **`adp pr`** rows use a fake for the git facts too: `Source` gains the current branch and head, and the real implementation is `gitsnap`'s.
 
 ### Bundle seam
@@ -232,12 +252,12 @@ Tests in `cmd/adp-bundle` build the embedded source into a temporary directory:
 
 ## Slices
 
-Each slice adds its commands' `--json` output and their part of `references/adp-json.yaml`, its scenario rows, each tested under its id, and its skill, with its skill rows reviewed against adp.md, the spec and the JSON reference. A GitHub behavior gets its contract test in the slice that first relies on it. A slice's Acceptance names only rows it can fully pass.
+Each slice adds its commands' `--json` output and their files in `references/adp-json/`, its scenario rows, each tested under its id, and its skill, with its skill rows reviewed against adp.md, the spec and the JSON reference. A GitHub behavior gets its contract test in the slice that first relies on it. A slice's Acceptance names only rows it can fully pass.
 
 ### S1: Walking skeleton: the bundle builds and `adp-list` runs in Claude Code
 
-- **Delivers:** `cmd/adp-bundle` and `bundle.go`, building the embedded source with its version and copied references; the validator; `references/cli.md`; the `adp-list` skill; the `.gitignore` line. In this repository, `adp-list` loads from `.claude/skills/` and reports #32 through the CLI.
-- **Acceptance:** B2–B4 pass, and B1 passes for `adp-list` (the other skills arrive in later slices); the version, placeholder and only-its-own-skills tests pass; `skills-ref` accepts the built `adp-list`; B5 checked by hand with a CLI built at another version; Claude Code loads `adp-list` and it reports #32's status.
+- **Delivers:** `cmd/adp-bundle` and `bundle.go`, building the embedded source with its version and copied references; the validator; `references/adp-json.yaml` split into `references/adp-json/` (`common.yaml`, `list.yaml`, `check.yaml`), with the shared shapes moved to `common.yaml`, and the field and catalogue tests reading the directory; `references/cli.md`; the `adp-list` skill; the `.gitignore` line. In this repository, `adp-list` loads from `.claude/skills/` and reports #32 through the CLI.
+- **Acceptance:** #1's scenario rows pass unchanged against the split reference; B2–B4 pass, and B1 passes for `adp-list` (the other skills arrive in later slices); the version, placeholder and only-its-own-skills tests pass; `skills-ref` accepts the built `adp-list`; B5 checked by hand with a CLI built at another version; Claude Code loads `adp-list` and it reports #32's status.
 - **Blocked by:** none
 
 ### S2: `adp quickfix` and `adp-quickfix` create or adopt a quickfix ticket
@@ -273,5 +293,5 @@ Each slice adds its commands' `--json` output and their part of `references/adp-
 ### S7: Live acceptance and real use of the skills on #5
 
 - **Delivers:** the live tests for W1, W2 and W5; a full contract-suite run; the bundle with all five skills loaded in Claude Code; the review of the JSON reference and of every skill row; #5 taken through `adp-quickfix`, `adp-implement` and `adp-closeout`, with `adp-list` reporting #5 and #32 along the way.
-- **Acceptance:** spec §4's criteria 2, 4, 5, 8 (apart from closing #32, which follows this slice) and 10 are met, B1 passes in full, and a reviewer confirms a skill could be written from `references/adp-json.yaml` and the glossary alone (criterion 3).
+- **Acceptance:** spec §4's criteria 2, 4, 5, 8 (apart from closing #32, which follows this slice) and 10 are met, B1 passes in full, and a reviewer confirms a skill could be written from `references/adp-json/` and the glossary alone (criterion 3).
 - **Blocked by:** S4, S6

@@ -17,6 +17,7 @@ type Op string
 const (
 	OpCreate Op = "create" // create an issue with a label
 	OpLabel  Op = "label"  // add a label to an issue
+	OpAssign Op = "assign" // add the current user to an issue's assignees
 )
 
 // Write is one write a write plan makes, or an apply run names.
@@ -44,6 +45,8 @@ func (w Write) String() string {
 		return "create an issue labeled " + w.Label
 	case OpLabel:
 		return fmt.Sprintf("add %s to #%d", w.Label, w.Issue)
+	case OpAssign:
+		return fmt.Sprintf("assign the current user to #%d", w.Issue)
 	}
 	return string(w.Op)
 }
@@ -68,6 +71,24 @@ type Report struct {
 // Hint is the report's hint, from Hints.
 func (r Report) Hint() string { return hint(r.Code) }
 
+// Warning is something a developer should weigh before a write plan's
+// writes are made, such as the ticket being someone else's (#32's spec
+// §2.4). Assignees and PRs are the warning's evidence.
+type Warning struct {
+	Code      string // a code in Warnings
+	Message   string
+	Assignees []string // assigned-to-other: the other assignees' logins
+	PRs       []int    // open-pr: the open PRs that name the ticket
+}
+
+// ChangeEvidence is a slice ticket's change: what the developer reads to
+// build the slice, at the write plan's commit.
+type ChangeEvidence struct {
+	Ticket               int // the change ticket
+	Folder, Spec, Design string
+	SliceID, SliceTitle  string
+}
+
 // WritePlan is what a write command would write, and why. It is never
 // stored: an apply run works it out again (ADR-32-apply-re-plans-named-
 // writes).
@@ -77,6 +98,9 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
+	// Only adp implement's write plan gives these.
+	Warnings []Warning
+	Change   *ChangeEvidence // a slice ticket with a status; nil otherwise
 }
 
 // target works out issue n's kind, state, status and findings, as adp list
@@ -163,6 +187,81 @@ func Quickfix(f *model.Facts, n int, adr bool) WritePlan {
 	return p
 }
 
+// Implement is adp implement's write plan for issue n (#32's spec §2.4):
+// assign the current user, f.Viewer, to a slice or quickfix ticket that can
+// be started, and also label an outside issue adp:quickfix.
+func Implement(f *model.Facts, n int) WritePlan {
+	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
+	t, findings := target(f, n)
+	p.Target, p.Findings = t, findings
+	if t.Kind.Name == rules.KindSlice && t.Status != nil {
+		p.Change = changeEvidence(f, t.Kind.Change, n)
+	}
+	report := func(code, msg string) {
+		p.Reports = append(p.Reports, Report{Issue: n, Status: t.Status, Code: code, Message: msg})
+	}
+	switch {
+	case t.Kind.Name == rules.KindNone:
+		return p
+	case t.State == "closed":
+		report(HintClosedTicket, fmt.Sprintf("#%d is closed", n))
+		return p
+	case t.Kind.Name == rules.KindChange:
+		report(HintChangeTicket, fmt.Sprintf("#%d is a change ticket", n))
+		return p
+	case t.Kind.Name != rules.KindOutside && t.Status == nil:
+		return p // a finding takes the status away: no writes
+	case t.Status != nil && t.Status.Value == rules.StatusBlocked:
+		report(HintBlocked, fmt.Sprintf("#%d is Blocked by %s", n, strings.Join(t.Status.Blockers, ", ")))
+		return p
+	case t.Kind.Name == rules.KindOutside:
+		p.Writes = append(p.Writes, Write{Op: OpLabel, Issue: n, Label: model.LabelQuickfix})
+	}
+
+	issue := f.Issues[n]
+	var others []string
+	assigned := false
+	for _, a := range issue.Assignees {
+		if strings.EqualFold(a, f.Viewer) {
+			assigned = true
+		} else {
+			others = append(others, a)
+		}
+	}
+	if !assigned {
+		p.Writes = append(p.Writes, Write{Op: OpAssign, Issue: n})
+	}
+	if len(others) > 0 {
+		var at []string
+		for _, a := range others {
+			at = append(at, "@"+a)
+		}
+		p.Warnings = append(p.Warnings, Warning{Code: WarningAssignedToOther,
+			Message: fmt.Sprintf("#%d is assigned to %s", n, strings.Join(at, ", ")), Assignees: others, PRs: []int{}})
+	}
+	if t.Status != nil && len(t.Status.OpenPRs) > 0 {
+		p.Warnings = append(p.Warnings, Warning{Code: WarningOpenPR,
+			Message: fmt.Sprintf("#%d is named by open %s", n, prList(t.Status.OpenPRs)), Assignees: []string{}, PRs: t.Status.OpenPRs})
+	}
+	return p
+}
+
+// changeEvidence is slice ticket n's change: its folder, spec and design,
+// and the slice's id and title. Nil when the change has no single folder.
+func changeEvidence(f *model.Facts, change, n int) *ChangeEvidence {
+	folder, ok := rules.FolderOf(f.Paths, change)
+	if !ok {
+		return nil
+	}
+	c := &ChangeEvidence{Ticket: change, Folder: folder.Path, Spec: folder.Path + "spec.md", Design: folder.Path + "design.md"}
+	for _, row := range rules.ChangeSlices(f, change) {
+		if row.Ticket == n {
+			c.SliceID, c.SliceTitle = row.ID, row.Title
+		}
+	}
+	return c
+}
+
 func prList(ns []int) string {
 	var refs []string
 	for _, n := range ns {
@@ -190,6 +289,10 @@ func CheckQuickfix(p WritePlan, named []Write) []Refusal {
 	}
 	return exact(p, named)
 }
+
+// CheckImplement checks adp implement's named writes against its new write
+// plan: they hold only when they are exactly the write plan's.
+func CheckImplement(p WritePlan, named []Write) []Refusal { return exact(p, named) }
 
 // exact refuses unless the named writes are exactly the write plan's.
 func exact(p WritePlan, named []Write) []Refusal {

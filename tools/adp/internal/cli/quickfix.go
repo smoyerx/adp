@@ -236,6 +236,15 @@ func planText(out io.Writer, p plan.WritePlan) {
 			fmt.Fprintf(out, "  %s: %s\n    hint: %s\n", r.Code, r.Message, r.Hint())
 		}
 	}
+	if len(p.Warnings) > 0 {
+		fmt.Fprintln(out, "warnings:")
+		for _, w := range p.Warnings {
+			fmt.Fprintf(out, "  %s: %s\n", w.Code, w.Message)
+		}
+	}
+	if c := p.Change; c != nil {
+		fmt.Fprintf(out, "change: #%d %s (spec.md, design.md), %s: %s\n", c.Ticket, c.Folder, c.SliceID, c.SliceTitle)
+	}
 	if len(p.Findings) > 0 {
 		fmt.Fprintln(out, "needs attention:")
 		writeFindings(out, p.Findings, "  ")

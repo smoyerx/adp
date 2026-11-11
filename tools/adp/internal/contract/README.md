@@ -71,6 +71,14 @@ Below, `R` is the scratch repository, such as `smoyerx/adp-scratch`. Use a repos
 
     It's separate from the CLI's own token, which only reads. Later tests that need more permissions add them to this table.
 
+6. **Add a second assignable user,** so the assign tests can check that assigning keeps the issue's other assignees. Invite a second GitHub account as a collaborator with at least Triage access, then accept the invitation from that account:
+
+    ```bash
+    gh api -X PUT "repos/$R/collaborators/<login>" -f permission=triage
+    ```
+
+    The token needs no new permission: Issues (read and write) covers assignments, and reading the token's own login needs none.
+
 ## Running
 
 Needs `gh` 2.103.3 or later and Go. From `tools/adp`:

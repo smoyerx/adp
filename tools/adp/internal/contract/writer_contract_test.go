@@ -85,6 +85,47 @@ func TestWriterAddLabelKeepsOthers(t *testing.T) {
 	}
 }
 
+// #32's spec §2.11, the assign half of the second behavior: assigning adds
+// the token's user, the viewer the reader reads, in one mutation.
+func TestWriterAssignAddsViewer(t *testing.T) {
+	n := newIssue(t, "writer assigns the viewer", "")
+	rec := newRecorder(t)
+	viewer, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Viewer(context.Background())
+	if err != nil {
+		t.Fatalf("Viewer: %v", err)
+	}
+	if err := newWriter(rec).Assign(context.Background(), model.Repo{}, n); err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+	if got := mutations(rec); got != 1 {
+		t.Errorf("sent %d mutations, want one", got)
+	}
+	if got := readIssues(t, rec, n)[n].Assignees; !slices.Equal(got, []string{viewer}) {
+		t.Errorf("assignees %q, want [%s]", got, viewer)
+	}
+}
+
+// #32's spec §2.11: assigning keeps the issue's other assignees.
+func TestWriterAssignKeepsOthers(t *testing.T) {
+	other := otherAssignee()
+	n := newIssue(t, "writer assigns, keeping others", "", "--assignee", other)
+	rec := newRecorder(t)
+	viewer, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Viewer(context.Background())
+	if err != nil {
+		t.Fatalf("Viewer: %v", err)
+	}
+	if err := newWriter(rec).Assign(context.Background(), model.Repo{}, n); err != nil {
+		t.Fatalf("Assign: %v", err)
+	}
+	got := slices.Clone(readIssues(t, rec, n)[n].Assignees)
+	want := []string{other, viewer}
+	slices.Sort(got)
+	slices.Sort(want)
+	if !slices.Equal(got, want) {
+		t.Errorf("assignees %q, want %q", got, want)
+	}
+}
+
 // #32's spec §2.11: a PR created with a base, head, title and body reports
 // that base and a description whose ADP-Ticket: line parses as written. It
 // also checks the branch read adp pr makes first: a pushed branch's head on

@@ -37,6 +37,9 @@ type fake struct {
 	// detached, and its head; and each branch's head on GitHub.
 	branch, localHead string
 	remoteHeads       map[string]string
+
+	// For adp implement: the current user's login.
+	viewer string
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -83,6 +86,7 @@ func (f *fake) Overview(_ context.Context, _ model.Repo, numbers []int) (map[int
 func (f *fake) copyInto(out map[int]*model.Issue, n int) {
 	if i := f.facts.Issues[n]; i != nil {
 		c := *i
+		c.Assignees = slices.Clone(i.Assignees)
 		out[n] = &c
 	}
 }
@@ -150,6 +154,13 @@ func (f *fake) Timeline(_ context.Context, _ model.Repo, tickets []int) (map[int
 	return out, nil
 }
 
+func (f *fake) Viewer(context.Context, model.Repo) (string, error) {
+	if err := f.errs["Viewer"]; err != nil {
+		return "", err
+	}
+	return f.viewer, nil
+}
+
 // design reads a D row's design.md from testdata/designs.
 func design(name string) []byte {
 	data, err := os.ReadFile(filepath.Join("testdata", "designs", name+".md"))
@@ -178,6 +189,7 @@ func base() *fake {
 		branch:      "work",
 		localHead:   "w0rk",
 		remoteHeads: map[string]string{"main": "0123abcd", "work": "w0rk"},
+		viewer:      "me",
 	}
 	f.issue(10, "", model.LabelChange)
 	f.issue(11, "ADP-Slice: S1")
@@ -1091,7 +1103,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(clone2(rows), quickfixRows...) {
+	for _, r := range append(append(clone2(rows), quickfixRows...), implementRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {

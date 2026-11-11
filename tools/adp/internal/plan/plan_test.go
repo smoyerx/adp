@@ -173,6 +173,10 @@ func (r *recorder) AddLabel(_ context.Context, _ model.Repo, n int, label string
 	return r.call(fmt.Sprintf("label #%d %s", n, label))
 }
 
+func (r *recorder) Assign(_ context.Context, _ model.Repo, n int) error {
+	return r.call(fmt.Sprintf("assign #%d", n))
+}
+
 func (r *recorder) CreatePR(_ context.Context, _ model.Repo, pr model.NewPR) (model.PRRef, error) {
 	return model.PRRef{}, r.call("pr " + pr.Head)
 }
@@ -221,5 +225,120 @@ func TestCataloguesHaveUniqueCodes(t *testing.T) {
 			t.Errorf("warning %+v", w)
 		}
 		seen[w.Code] = true
+	}
+}
+
+func implSummary(p WritePlan) string {
+	s := summary(p)
+	for _, w := range p.Warnings {
+		s += fmt.Sprintf("; warn %s %v %v", w.Code, w.Assignees, w.PRs)
+	}
+	return s
+}
+
+func TestImplement(t *testing.T) {
+	assignees := func(n int, logins ...string) func(*model.Facts) {
+		return func(f *model.Facts) { f.Issues[n].Assignees = logins }
+	}
+	cases := []struct {
+		name   string
+		given  func(*model.Facts)
+		n      int
+		want   string
+		change bool
+	}{
+		{"slice ready", nil, 11, "assign the current user to #11", true},
+		{"slice, viewer assigned", assignees(11, "ME"), 11, "", true},
+		{"slice, viewer and ann", assignees(11, "me", "ann"), 11, "; warn assigned-to-other [ann] []", true},
+		{"slice, ann", assignees(11, "ann"), 11, "assign the current user to #11; warn assigned-to-other [ann] []", true},
+		{"slice, open PR", func(f *model.Facts) {
+			f.OpenPRs = []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11"}}
+		}, 11, "assign the current user to #11; warn open-pr [] [40]", true},
+		{"slice blocked", nil, 12, "#12 blocked", true},
+		{"change", nil, 10, "#10 change-ticket", false},
+		{"closed slice", func(f *model.Facts) { f.Issues[11].State = "CLOSED" }, 11, "#11 closed-ticket", true},
+		{"closed outside", func(f *model.Facts) { f.Issues[30].State = "CLOSED" }, 30, "#30 closed-ticket", false},
+		{"closed change, closed first", func(f *model.Facts) { f.Issues[10].State = "CLOSED" }, 10, "#10 closed-ticket; open-slice-under-closed-change; open-slice-under-closed-change", false},
+		{"outside", nil, 30, "add adp:quickfix to #30; assign the current user to #30", false},
+		{"outside, viewer assigned", assignees(30, "me"), 30, "add adp:quickfix to #30", false},
+		{"outside, open PR: a finding, no warning", func(f *model.Facts) {
+			f.OpenPRs = []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #30"}}
+		}, 30, "add adp:quickfix to #30; assign the current user to #30; pr-names-outside-adp", false},
+		{"quickfix", nil, 20, "assign the current user to #20", false},
+		{"both labels", func(f *model.Facts) { f.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, 30, "both-labels", false},
+		{"duplicate slice id, with ann", func(f *model.Facts) {
+			f.Issues[12].Body = "ADP-Slice: S1"
+			f.Issues[11].Assignees = []string{"ann"}
+		}, 11, "duplicate-slice-id", false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			f := facts()
+			f.Viewer = "me"
+			if c.given != nil {
+				c.given(f)
+			}
+			p := Implement(f, c.n)
+			if got := implSummary(p); got != c.want {
+				t.Errorf("got %q, want %q", got, c.want)
+			}
+			if p.Writes == nil || p.Reports == nil || p.Findings == nil || p.Warnings == nil {
+				t.Errorf("a list is nil: %+v", p)
+			}
+			if (p.Change != nil) != c.change {
+				t.Errorf("change = %+v, want set %v", p.Change, c.change)
+			}
+		})
+	}
+}
+
+func TestImplementChangeEvidence(t *testing.T) {
+	f := facts()
+	f.Viewer = "me"
+	p := Implement(f, 11)
+	want := ChangeEvidence{Ticket: 10, Folder: "docs/changes/10-pay/", Spec: "docs/changes/10-pay/spec.md",
+		Design: "docs/changes/10-pay/design.md", SliceID: "S1", SliceTitle: "One"}
+	if p.Change == nil || *p.Change != want {
+		t.Errorf("change = %+v, want %+v", p.Change, want)
+	}
+	if w := Implement(f, 12).Reports[0]; w.Message != "#12 is Blocked by S1" || w.Hint() == "" {
+		t.Errorf("blocked report %+v", w)
+	}
+	f.Issues[11].Assignees = []string{"ann", "bo"}
+	if w := Implement(f, 11).Warnings[0]; w.Message != "#11 is assigned to @ann, @bo" {
+		t.Errorf("warning %+v", w)
+	}
+	f.OpenPRs = []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11"}}
+	if w := Implement(f, 11).Warnings[1]; w.Message != "#11 is named by open PR #40" {
+		t.Errorf("warning %+v", w)
+	}
+}
+
+func TestCheckImplement(t *testing.T) {
+	f := facts()
+	f.Viewer = "me"
+	assign := Write{Op: OpAssign, Issue: 11}
+	if r := CheckImplement(Implement(f, 11), []Write{assign}); len(r) != 0 {
+		t.Errorf("refused: %+v", r)
+	}
+	f.Issues[11].State = "CLOSED"
+	r := CheckImplement(Implement(f, 11), []Write{assign})
+	if len(r) != 1 || r[0].Reason != "#11 is closed" {
+		t.Errorf("refusals %+v", r)
+	}
+	r = CheckImplement(Implement(facts(), 30), []Write{{Op: OpAssign, Issue: 30}})
+	if len(r) != 1 || r[0].Write.Op != OpLabel || !strings.Contains(r[0].Reason, "not named") {
+		t.Errorf("refusals %+v", r)
+	}
+}
+
+func TestApplyLabelsBeforeAssigns(t *testing.T) {
+	w := &recorder{}
+	writes := []Write{{Op: OpAssign, Issue: 30}, {Op: OpLabel, Issue: 30, Label: "x"}}
+	if _, err := Apply(context.Background(), w, model.Repo{}, writes); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(w.calls, []string{"label #30 x", "assign #30"}) {
+		t.Errorf("calls %q: labels come before assignments", w.calls)
 	}
 }

@@ -20,9 +20,10 @@ type Writer struct {
 	owner  string
 	name   string
 
-	repoID string
-	labels map[string]string // label name → node id
-	issues map[int]string    // issue number → node id
+	repoID   string
+	viewerID string
+	labels   map[string]string // label name → node id
+	issues   map[int]string    // issue number → node id
 }
 
 // NewWriter returns a writer for owner/name.
@@ -96,6 +97,41 @@ func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
 	return nil
 }
 
+// lookupAssign reads the viewer's, the repository's and issue n's ids in one
+// query, unless the viewer's and the issue's are already known.
+func (w *Writer) lookupAssign(ctx context.Context, n int) error {
+	if _, ok := w.issues[n]; ok && w.viewerID != "" {
+		return nil
+	}
+	const q = `query($owner: String!, $name: String!, $number: Int!) {
+  viewer { id }
+  repository(owner: $owner, name: $name) { id issue(number: $number) { id } }
+}`
+	var resp struct {
+		Viewer     struct{ ID string }
+		Repository *struct {
+			ID    string
+			Issue *struct{ ID string }
+		}
+	}
+	err := w.client.DoWithContext(ctx, q, map[string]any{"owner": w.owner, "name": w.name, "number": n}, &resp)
+	var gqlErr *api.GraphQLError
+	if errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "repository.issue") {
+		return &model.NotIssueError{Number: n}
+	}
+	if err != nil {
+		return readError("ids for the write", err)
+	}
+	if resp.Repository == nil {
+		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
+	}
+	if resp.Repository.Issue == nil {
+		return &model.NotIssueError{Number: n}
+	}
+	w.viewerID, w.repoID, w.issues[n] = resp.Viewer.ID, resp.Repository.ID, resp.Repository.Issue.ID
+	return nil
+}
+
 // mutate sends one mutation. GitHub's refusal, a FORBIDDEN error or an HTTP
 // 403, is said as such (#32's spec, W2); no write is retried.
 func (w *Writer) mutate(ctx context.Context, what, q string, vars map[string]any, resp any) error {
@@ -150,6 +186,20 @@ func (w *Writer) AddLabel(ctx context.Context, _ model.Repo, n int, label string
 		AddLabelsToLabelable struct{ ClientMutationID *string }
 	}
 	return w.mutate(ctx, fmt.Sprintf("adding %s to #%d", label, n), q, map[string]any{"input": input}, &resp)
+}
+
+// Assign adds the current user to issue n's assignees; GitHub keeps its
+// other assignees.
+func (w *Writer) Assign(ctx context.Context, _ model.Repo, n int) error {
+	if err := w.lookupAssign(ctx, n); err != nil {
+		return err
+	}
+	const q = `mutation($input: AddAssigneesToAssignableInput!) { addAssigneesToAssignable(input: $input) { clientMutationId } }`
+	input := map[string]any{"assignableId": w.issues[n], "assigneeIds": []string{w.viewerID}}
+	var resp struct {
+		AddAssigneesToAssignable struct{ ClientMutationID *string }
+	}
+	return w.mutate(ctx, fmt.Sprintf("assigning the current user to #%d", n), q, map[string]any{"input": input}, &resp)
 }
 
 // CreatePR opens a pull request from pr.Head to pr.Base, both branches of

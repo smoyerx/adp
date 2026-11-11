@@ -190,3 +190,48 @@ func TestCreatePRRefused(t *testing.T) {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
 	}
 }
+
+// Assign looks up the viewer's and the issue's ids in one query, then sends
+// one addAssigneesToAssignable naming the viewer only, so GitHub keeps the
+// other assignees.
+func TestAssign(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
+		{match: "addAssigneesToAssignable", data: `{"addAssigneesToAssignable":{"clientMutationId":null}}`},
+	}}
+	if err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 11); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.sent) != 2 || strings.Contains(c.sent[0], "mutation") || !strings.Contains(c.sent[0], `"number":11`) {
+		t.Fatalf("want one lookup naming #11, then one mutation; sent:\n%s", strings.Join(c.sent, "\n\n"))
+	}
+	for _, want := range []string{"mutation", `"assignableId":"I11"`, `"assigneeIds":["U1"]`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+}
+
+func TestAssignMissingIssue(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issue"}}}}
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":null}}`, err: notFound},
+	}}
+	err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 99)
+	var nie *model.NotIssueError
+	if !errors.As(err, &nie) || nie.Number != 99 {
+		t.Fatalf("err = %v, want a NotIssueError for #99", err)
+	}
+}
+
+// W2's offline shape for the assign write.
+func TestAssignRefused(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
+		{match: "addAssigneesToAssignable", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
+	}}
+	err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 11)
+	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (assigning the current user to #11)") {
+		t.Fatalf("err = %v, want GitHub refused the write", err)
+	}
+}

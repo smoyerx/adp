@@ -1,0 +1,97 @@
+package cli
+
+import (
+	"fmt"
+	"strings"
+)
+
+// warningSummary is a warning as "code ann bo" or "code #40 #41".
+func warningSummary(v any) string {
+	m := v.(map[string]any)
+	parts := []string{m["code"].(string)}
+	for _, a := range m["assignees"].([]any) {
+		parts = append(parts, a.(string))
+	}
+	for _, n := range m["prs"].([]any) {
+		parts = append(parts, fmt.Sprintf("#%d", int(n.(float64))))
+	}
+	return strings.Join(parts, " ")
+}
+
+// changeSummary is a write plan's change as "#10 <folder> <spec> <design>
+// S1 <title>", or "null".
+func changeSummary(v any) string {
+	m, ok := v.(map[string]any)
+	if !ok {
+		return "null"
+	}
+	slice := m["slice"].(map[string]any)
+	return fmt.Sprintf("#%d %s %s %s %s %s", int(m["ticket"].(float64)), m["folder"], m["spec"], m["design"], slice["id"], slice["title"])
+}
+
+const changeC = "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S1 Walking skeleton — one card payment end to end"
+
+func assignees(n int, logins ...string) func(*fake) {
+	return func(f *fake) { f.facts.Issues[n].Assignees = logins }
+}
+
+// #32's spec §3.7, I1–I13, with the extras the design and plan add.
+var implementRows = []row{
+	writeRow("I1", nil, []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", writes: []string{"assign the current user to #11"}, change: changeC}),
+	writeRow("I2", assignees(11, "me"), []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", change: changeC}),
+	writeRow("I2/also-ann", assignees(11, "me", "ann"), []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", warnings: []string{"assigned-to-other ann"}, change: changeC}),
+	writeRow("I3", assignees(11, "ann"), []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", writes: []string{"assign the current user to #11"},
+			warnings: []string{"assigned-to-other ann"}, change: changeC}),
+	writeRow("I4", func(f *fake) { f.openPR(40, "ADP-Ticket: #11") }, []string{"implement", "11"},
+		writeWant{target: "#11 slice open in_progress", writes: []string{"assign the current user to #11"},
+			warnings: []string{"open-pr #40"}, change: changeC}),
+	writeRow("I5", nil, []string{"implement", "12"},
+		writeWant{target: "#12 slice open blocked", reports: []string{"#12 blocked"},
+			change: "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S2 Declined cards show an error"}),
+	writeRow("I6", nil, []string{"implement", "10"},
+		writeWant{target: "#10 change open in_progress", reports: []string{"#10 change-ticket"}, change: "null"}),
+	writeRow("I7", func(f *fake) { f.closeIssue(11, "COMPLETED") }, []string{"implement", "11"},
+		writeWant{target: "#11 slice closed closed", reports: []string{"#11 closed-ticket"}, change: changeC}),
+	writeRow("I7/outside", func(f *fake) { f.closeIssue(30, "COMPLETED") }, []string{"implement", "30"},
+		writeWant{target: "#30 outside closed none", reports: []string{"#30 closed-ticket"}, change: "null"}),
+	writeRow("I8", nil, []string{"implement", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30", "assign the current user to #30"}, change: "null"}),
+	writeRow("I8/quickfix", nil, []string{"implement", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}, change: "null"}),
+	writeRow("I9", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"implement", "11"},
+		writeWant{target: "#11 none open none", findings: []string{"duplicate-slice-id"}, change: "null"}),
+	writeRow("I10", nil, []string{"implement", "11", "--apply", "--assign"},
+		writeWant{plan: []string{"implement", "11"}, made: []string{"assign the current user to #11"}, wrote: []string{"assign #11"},
+			assignees: map[int][]string{11: {"me"}}}),
+	writeRow("I11", assignees(11, "ann"), []string{"implement", "11", "--apply", "--assign"},
+		writeWant{plan: []string{"implement", "11"}, made: []string{"assign the current user to #11"}, wrote: []string{"assign #11"},
+			assignees: map[int][]string{11: {"ann", "me"}}}),
+	writeRow("I12", nil, []string{"implement", "11", "--apply", "--assign"},
+		writeWant{plan: []string{"implement", "11"}, between: func(f *fake) { f.closeIssue(11, "COMPLETED") },
+			errCode: "write-plan-changed", errWrites: []string{"assign the current user to #11 | #11 is closed"}}),
+	writeRow("I13", nil, []string{"implement", "30", "--apply", "--assign"},
+		writeWant{plan: []string{"implement", "30"},
+			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | the write plan makes this write, but it was not named"}}),
+	writeRow("I8/apply", nil, []string{"implement", "30", "--apply", "--assign", "--label"},
+		writeWant{plan: []string{"implement", "30"}, made: []string{"add adp:quickfix to #30", "assign the current user to #30"},
+			wrote: []string{"label #30 adp:quickfix", "assign #30"}, assignees: map[int][]string{30: {"me"}}}),
+	writeRow("I/write-failed", func(f *fake) { f.failAt = 2 }, []string{"implement", "30", "--apply", "--assign", "--label"},
+		writeWant{plan: []string{"implement", "30"}, errCode: "write-failed",
+			errWrites: []string{"add adp:quickfix to #30 | made", "assign the current user to #30 | not made"},
+			wrote:     []string{"label #30 adp:quickfix", "assign #30"}}),
+	writeRow("I/refused", func(f *fake) { f.failAt = 1 }, []string{"implement", "11", "--apply", "--assign"},
+		writeWant{errCode: "write-failed", errWrites: []string{"assign the current user to #11 | not made"}, wrote: []string{"assign #11"}}),
+	{id: "I/5", args: []string{"implement", "5"}, errMsg: "#5 is a pull request, not an issue"},
+	{id: "I/99", args: []string{"implement", "99"}, errMsg: "#99 isn't an issue in this repository"},
+	{id: "I/usage-none", args: []string{"implement"}, errMsg: "adp implement takes one issue number"},
+	{id: "I/usage-not-a-number", args: []string{"implement", "x"}, errMsg: `"x" isn't an issue number`},
+	{id: "I/usage-two", args: []string{"implement", "11", "12"}, errMsg: "adp implement takes one issue number"},
+	{id: "I/usage-assign-without-apply", args: []string{"implement", "11", "--assign"}, errMsg: "--assign and --label go only with --apply"},
+	{id: "I/usage-apply-naming-nothing", args: []string{"implement", "11", "--apply"},
+		errMsg: "--apply needs the writes to make: --assign, and --label when the write plan adds adp:quickfix"},
+	{id: "I/usage-label-without-assign", args: []string{"implement", "11", "--apply", "--label"}, errMsg: "--label goes with --assign"},
+}

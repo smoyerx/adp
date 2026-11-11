@@ -38,8 +38,9 @@ const pageSize = 100
 
 // IssuesPerQuery is how many issues one query reads by number. GitHub
 // refuses a query that could return more than 500,000 nodes, and each
-// number, with its own and its parent's sub-issues and their labels, could
-// return about 20,400 (design.md, The GitHub reader, Paging). The contract
+// number, with its own and its parent's sub-issues and their labels and
+// assignees, could return 2 × (1+100+10+100×111) = 22,422, so a batch
+// could return 448,440 (design.md, The GitHub reader, Paging). The contract
 // suite sends a batch of this size.
 const IssuesPerQuery = 20
 
@@ -126,6 +127,7 @@ func (r *Reader) Repo(ctx context.Context) (name, oid string, err error) {
 const issueFields = `fragment issueFields on Issue {
   id number state stateReason body
   labels(first: 100) { pageInfo { hasNextPage endCursor } nodes { name } }
+  assignees(first: 10) { nodes { login } }
 }`
 
 const subIssuesConn = `subIssues(first: 100) { pageInfo { hasNextPage endCursor } nodes { ...issueFields } }`
@@ -147,6 +149,7 @@ type issueNode struct {
 	StateReason *string
 	Body        string
 	Labels      labelConn
+	Assignees   struct{ Nodes []struct{ Login string } }
 }
 
 type subIssueConn struct {
@@ -222,9 +225,10 @@ func (r *Reader) byNumber(ctx context.Context, numbers []int, b *builder) ([]mod
 }
 
 // LabeledPerPage is how many open issues one page of the list by label
-// reads. Each, with its labels and its sub-issues' labels, could return
-// about 10,200 nodes, so a page stays under GitHub's limit of 500,000
-// (design.md, The GitHub reader, Paging). The contract suite sends a page
+// reads. Each, with its labels and assignees and its sub-issues', could
+// return 1+100+10+100×111 = 11,211 nodes, so a page of 448,440 stays under
+// GitHub's limit of 500,000 (design.md, The GitHub reader, Paging). GitHub
+// caps an issue at 10 assignees, so they need no paging. The contract suite sends a page
 // of this size.
 const LabeledPerPage = 40
 
@@ -390,6 +394,10 @@ func (b *builder) add(n *issueNode, parent int) {
 	}
 	if parent != 0 {
 		i.Parent = parent
+	}
+	i.Assignees = nil
+	for _, a := range n.Assignees.Nodes {
+		i.Assignees = append(i.Assignees, a.Login)
 	}
 	if !b.labelsRead[n.Number] {
 		b.labelsRead[n.Number] = true
@@ -696,6 +704,16 @@ func (r *Reader) HeadContents(ctx context.Context, pr int, oid string, paths []s
 		}
 	}
 	return out, nil
+}
+
+// Viewer reads the current user's login, for adp implement.
+func (r *Reader) Viewer(ctx context.Context) (string, error) {
+	const q = `query { viewer { login } }`
+	var resp struct{ Viewer struct{ Login string } }
+	if err := r.do(ctx, "the current user", q, nil, &resp); err != nil {
+		return "", err
+	}
+	return resp.Viewer.Login, nil
 }
 
 // BranchHead reads the head commit of branch on GitHub, or "" when GitHub

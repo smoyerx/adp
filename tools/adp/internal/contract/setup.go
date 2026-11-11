@@ -29,7 +29,20 @@ type Setup struct {
 	Rulesets      []Ruleset // each ruleset's REST detail
 	Workflow      []byte    // .github/workflows/adp-check.yml on the default branch; nil if missing
 	Labels        []string
-	GhVersion     string // the output of `gh --version`
+	GhVersion     string   // the output of `gh --version`
+	Viewer        string   // the token's login
+	Assignees     []string // the logins that can be assigned to the repository's issues
+}
+
+// OtherAssignee is the first assignable login that isn't the token's, or
+// "" when there's none.
+func (s Setup) OtherAssignee() string {
+	for _, a := range s.Assignees {
+		if !strings.EqualFold(a, s.Viewer) {
+			return a
+		}
+	}
+	return ""
 }
 
 // Ruleset is the part of a REST repository ruleset the check reads.
@@ -74,6 +87,9 @@ func (s Setup) Problems() []string {
 		if !slices.Contains(s.Labels, l) {
 			p = append(p, fmt.Sprintf("the scratch repository has no %q label: see README, step 2", l))
 		}
+	}
+	if s.OtherAssignee() == "" {
+		p = append(p, "the scratch repository has no assignable user other than the token's: see README, step 6")
 	}
 	if !atLeast(s.GhVersion, MinGhVersion) {
 		p = append(p, fmt.Sprintf("gh %s or later is needed, and `gh --version` says %q: see README, Running", MinGhVersion, firstLine(s.GhVersion)))

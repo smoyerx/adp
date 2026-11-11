@@ -32,6 +32,7 @@ type Issue struct {
 	Body        string
 	Parent      int // 0 when it has none
 	SubIssues   []int
+	Assignees   []string // logins
 }
 
 // HasLabel reports whether the issue has the label, matched by exact name.
@@ -83,6 +84,8 @@ type Facts struct {
 	// such as PRs' numbers: change-folder numbers and numbers open PRs
 	// name, read by the overview.
 	NotIssues []int
+	// Viewer is the current user's login; read only by adp implement.
+	Viewer string
 }
 
 // Source reads facts. The real one reads GitHub and the local clone; tests
@@ -126,6 +129,8 @@ type Source interface {
 	// Timeline reads, for each ticket, the PRs in this repository that
 	// cross-reference it on its timeline, each PR once, in any state.
 	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)
+	// Viewer reads the current user's login.
+	Viewer(ctx context.Context, repo Repo) (string, error)
 }
 
 // NoLoginError says there's no GitHub login or token to use.
@@ -176,6 +181,8 @@ type Writer interface {
 	CreateIssue(ctx context.Context, repo Repo, title, body, label string) (int, error)
 	// AddLabel adds the label to an issue, keeping its other labels.
 	AddLabel(ctx context.Context, repo Repo, issue int, label string) error
+	// Assign adds the viewer to an issue's assignees, keeping the others.
+	Assign(ctx context.Context, repo Repo, issue int) error
 	// CreatePR opens a pull request, for adp pr.
 	CreatePR(ctx context.Context, repo Repo, pr NewPR) (PRRef, error)
 }

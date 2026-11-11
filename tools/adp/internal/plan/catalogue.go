@@ -5,6 +5,15 @@ const (
 	HintAlreadyADPTicket  = "already-adp-ticket"
 	HintClosedStaysClosed = "closed-stays-closed"
 	HintQuickfixNamedByPR = "quickfix-named-by-pr"
+	HintChangeTicket      = "change-ticket"
+	HintBlocked           = "blocked"
+	HintClosedTicket      = "closed-ticket"
+)
+
+// Warning codes a write plan gives.
+const (
+	WarningAssignedToOther = "assigned-to-other"
+	WarningOpenPR          = "open-pr"
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
@@ -21,6 +30,9 @@ var Hints = []HintSpec{
 	{HintAlreadyADPTicket, "Work on a change goes in its slices, and new work gets its own quickfix."},
 	{HintClosedStaysClosed, "A closed ticket stays closed; file a new quickfix that mentions it."},
 	{HintQuickfixNamedByPR, "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow (Switching paths)."},
+	{HintChangeTicket, "Pick a slice ticket that is Ready to start (`list <change>`)."},
+	{HintBlocked, "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."},
+	{HintClosedTicket, "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."},
 }
 
 func hint(code string) string {
@@ -42,8 +54,8 @@ type WarningSpec struct {
 // JSON reference document's warnings section is checked against it by
 // test.
 var Warnings = []WarningSpec{
-	{"assigned-to-other", "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
-	{"open-pr", "adp implement: an open PR names the ticket; the warning lists them."},
+	{WarningAssignedToOther, "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
+	{WarningOpenPR, "adp implement: an open PR names the ticket; the warning lists them."},
 	{"unblocks-dependents", "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
 	{"spec-may-overpromise", "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
 }

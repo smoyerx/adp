@@ -115,6 +115,10 @@ func (s *source) BranchHead(ctx context.Context, _ model.Repo, branch string) (s
 	return s.reader.BranchHead(ctx, branch)
 }
 
+func (s *source) Viewer(ctx context.Context, _ model.Repo) (string, error) {
+	return s.reader.Viewer(ctx)
+}
+
 // NewWriter returns the real Writer for the real Source src: GitHub through
 // the same client, host and login as src's reader. Every command calls
 // src.Repo before it writes, which connects it.
@@ -143,6 +147,14 @@ func (w writer) AddLabel(ctx context.Context, repo model.Repo, issue int, label 
 		return err
 	}
 	return c.AddLabel(ctx, repo, issue, label)
+}
+
+func (w writer) Assign(ctx context.Context, repo model.Repo, issue int) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.Assign(ctx, repo, issue)
 }
 
 func (w writer) CreatePR(ctx context.Context, repo model.Repo, pr model.NewPR) (model.PRRef, error) {

@@ -12,6 +12,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"adp/internal/plan"
 	"adp/internal/rules"
 )
 
@@ -23,6 +24,8 @@ type refDoc struct {
 	Envelope map[string]refField
 	Commands map[string]refCommand
 	Findings []refFinding
+	Hints    []refHint
+	Warnings []refWarning
 }
 
 // refFile is one file of the directory, decoded strictly.
@@ -31,6 +34,18 @@ type refFile struct {
 	Shapes   map[string]refShape   `yaml:"shapes"`
 	Commands map[string]refCommand `yaml:"commands"`
 	Findings []refFinding          `yaml:"findings"`
+	Hints    []refHint             `yaml:"hints"`
+	Warnings []refWarning          `yaml:"warnings"`
+}
+
+type refHint struct {
+	Code string `yaml:"code"`
+	Hint string `yaml:"hint"`
+}
+
+type refWarning struct {
+	Code        string `yaml:"code"`
+	Description string `yaml:"description"`
 }
 
 type refShape struct {
@@ -52,6 +67,12 @@ type refField struct {
 	Shape       string              `yaml:"shape"`
 	Fields      map[string]refField `yaml:"fields"`
 	Items       *refField           `yaml:"items"`
+
+	// Origin is, for a field that a shape gives, the shape and the field's
+	// path in it, such as "shape status.open_prs[]"; "" otherwise. A shape's
+	// field is documented once, so it counts as seen once any site of the
+	// shape produces it.
+	Origin string `yaml:"-"`
 }
 
 type refFinding struct {
@@ -90,17 +111,17 @@ func readReference(dir string) (*refDoc, []string) {
 		}
 		if name == "common" {
 			sawCommon = true
-			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil {
-				bad("common.yaml needs envelope, shapes and findings")
+			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil || f.Hints == nil || f.Warnings == nil {
+				bad("common.yaml needs envelope, shapes, findings, hints and warnings")
 			}
 			if f.Commands != nil {
 				bad("common.yaml holds no commands; each command's forms go in its own file")
 			}
-			doc.Envelope, shapes, doc.Findings = f.Envelope, f.Shapes, f.Findings
+			doc.Envelope, shapes, doc.Findings, doc.Hints, doc.Warnings = f.Envelope, f.Shapes, f.Findings, f.Hints, f.Warnings
 			continue
 		}
-		if f.Envelope != nil || f.Shapes != nil || f.Findings != nil {
-			bad("%s.yaml: envelope, shapes and findings go only in common.yaml", name)
+		if f.Envelope != nil || f.Shapes != nil || f.Findings != nil || f.Hints != nil || f.Warnings != nil {
+			bad("%s.yaml: envelope, shapes, findings, hints and warnings go only in common.yaml", name)
 		}
 		if len(f.Commands) == 0 {
 			bad("%s.yaml has no commands", name)
@@ -123,9 +144,11 @@ func readReference(dir string) (*refDoc, []string) {
 
 	// Expand every shape reference, recursively.
 	used := map[string]bool{}
-	var expand func(path string, f refField, depth int) refField
-	expand = func(path string, f refField, depth int) refField {
+	var expand func(path string, f refField, depth int, origin string) refField
+	expand = func(path string, f refField, depth int, origin string) refField {
+		f.Origin = origin
 		if f.Shape != "" {
+			origin = "shape " + f.Shape
 			s, ok := shapes[f.Shape]
 			switch {
 			case !ok:
@@ -143,13 +166,21 @@ func readReference(dir string) (*refDoc, []string) {
 		}
 		if f.Fields != nil {
 			fields := map[string]refField{}
-			for name, sub := range f.Fields {
-				fields[name] = expand(path+"."+name, sub, depth+1)
+			for name, field := range f.Fields {
+				sub := ""
+				if origin != "" {
+					sub = origin + "." + name
+				}
+				fields[name] = expand(path+"."+name, field, depth+1, sub)
 			}
 			f.Fields = fields
 		}
 		if f.Items != nil {
-			items := expand(path+"[]", *f.Items, depth+1)
+			sub := ""
+			if origin != "" {
+				sub = origin + "[]"
+			}
+			items := expand(path+"[]", *f.Items, depth+1, sub)
 			f.Items = &items
 		}
 		return f
@@ -160,12 +191,12 @@ func readReference(dir string) (*refDoc, []string) {
 		}
 	}
 	for name, f := range doc.Envelope {
-		doc.Envelope[name] = expand(name, f, 0)
+		doc.Envelope[name] = expand(name, f, 0, "")
 	}
 	for form, c := range doc.Commands {
 		result := map[string]refField{}
 		for name, f := range c.Result {
-			result[name] = expand(form+": result."+name, f, 0)
+			result[name] = expand(form+": result."+name, f, 0, "")
 		}
 		c.Result = result
 		doc.Commands[form] = c
@@ -276,6 +307,9 @@ func (d *refDoc) check(t *testing.T, form string, doc map[string]any, seen map[s
 			return
 		}
 		seen[key(form, path)] = true
+		if f.Origin != "" {
+			seen[f.Origin] = true
+		}
 		var got string
 		switch v := v.(type) {
 		case nil:
@@ -315,10 +349,18 @@ func (d *refDoc) check(t *testing.T, form string, doc map[string]any, seen map[s
 // checkAllSeen fails for any documented field no row produced.
 func (d *refDoc) checkAllSeen(t *testing.T, seen map[string]bool) {
 	t.Helper()
+	for _, m := range d.unseen(seen) {
+		t.Errorf("%s is documented, but no scenario row produced it", m)
+	}
+}
+
+// unseen lists the documented fields no row produced. A field a shape gives
+// is seen once any site of the shape produced it.
+func (d *refDoc) unseen(seen map[string]bool) []string {
 	var missing []string
 	var walk func(form string, path []string, f refField)
 	walk = func(form string, path []string, f refField) {
-		if !seen[key(form, path)] {
+		if !seen[key(form, path)] && (f.Origin == "" || !seen[f.Origin]) {
 			missing = append(missing, key(form, path))
 		}
 		for name, sub := range f.Fields {
@@ -337,9 +379,7 @@ func (d *refDoc) checkAllSeen(t *testing.T, seen map[string]bool) {
 		}
 	}
 	sort.Strings(missing)
-	for _, m := range missing {
-		t.Errorf("%s is documented, but no scenario row produced it", m)
-	}
+	return missing
 }
 
 // TestCatalogue checks the reference document's findings against the CLI's
@@ -354,6 +394,86 @@ func TestCatalogue(t *testing.T) {
 		if got.Code != want.Code || got.Hint != want.Hint || !slices.Equal(got.Subjects, want.Subjects) {
 			t.Errorf("finding %d: reference %+v, CLI %+v", i, got, want)
 		}
+	}
+	// The write commands' hints and warnings (#32's design, Hints and
+	// warnings).
+	var hints, warnings []string
+	for _, h := range doc.Hints {
+		hints = append(hints, h.Code+": "+h.Hint)
+	}
+	for _, w := range doc.Warnings {
+		warnings = append(warnings, w.Code+": "+w.Description)
+	}
+	var wantHints, wantWarnings []string
+	for _, h := range plan.Hints {
+		wantHints = append(wantHints, h.Code+": "+h.Hint)
+	}
+	for _, w := range plan.Warnings {
+		wantWarnings = append(wantWarnings, w.Code+": "+w.Description)
+	}
+	if !slices.Equal(hints, wantHints) {
+		t.Errorf("hints:\n  reference %q\n  CLI       %q", hints, wantHints)
+	}
+	if !slices.Equal(warnings, wantWarnings) {
+		t.Errorf("warnings:\n  reference %q\n  CLI       %q", warnings, wantWarnings)
+	}
+}
+
+// TestShapeFieldsSeenOnce checks that a field a shape gives counts as seen
+// once any site of the shape produces it, while a command's own fields are
+// still checked at each site.
+func TestShapeFieldsSeenOnce(t *testing.T) {
+	dir := t.TempDir()
+	files := map[string]string{"common": `envelope:
+  result:
+    type: "object"
+    always: "false"
+    description: "The answer."
+shapes:
+  pair:
+    description: "A pair."
+    fields:
+      a:
+        type: "integer"
+        always: "true"
+        description: "A."
+findings: []
+hints: []
+warnings: []
+`, "list": `commands:
+  "list":
+    command: "list"
+    description: "List."
+    result:
+      p:
+        type: "object"
+        always: "true"
+        description: "A pair."
+        shape: "pair"
+      q:
+        type: "object"
+        always: "true"
+        description: "Another pair."
+        shape: "pair"
+      own:
+        type: "integer"
+        always: "false"
+        description: "The command's own field."
+`}
+	for name, text := range files {
+		if err := os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	doc, problems := readReference(dir)
+	if len(problems) > 0 {
+		t.Fatal(problems)
+	}
+	seen := map[string]bool{}
+	doc.check(t, "list", map[string]any{"result": map[string]any{"p": map[string]any{"a": 1.0}, "q": map[string]any{}}}, seen)
+	got := doc.unseen(seen)
+	if !slices.Equal(got, []string{"list: result.own"}) {
+		t.Errorf("unseen %q, want only the command's own field", got)
 	}
 }
 
@@ -374,6 +494,8 @@ shapes:
         always: "true"
         description: "A."
 findings: []
+hints: []
+warnings: []
 `
 	const list = `commands:
   "list":

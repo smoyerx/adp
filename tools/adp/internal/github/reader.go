@@ -1,5 +1,7 @@
-// Package github reads ADP's facts from GitHub's GraphQL API. It sends only
-// queries, never a mutation (spec §2.9).
+// Package github reads ADP's facts from GitHub's GraphQL API, and makes
+// ADP's writes. The Reader sends only queries, never a mutation (#1's spec
+// §2.9); only the Writer (writer.go) sends mutations, and only in an apply
+// run (#32's spec §2.8).
 package github
 
 import (

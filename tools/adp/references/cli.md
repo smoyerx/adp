@@ -13,7 +13,7 @@ Before any other `adp` call, run `adp --version`. It prints a bare version, such
 
 - **Always pass `--json`.** The text output is for people, and its layout isn't a contract.
 - **Run it inside a clone of the repository.** `adp` reads the default branch's head commit from GitHub. It never reads the working tree or the checked-out branch.
-- **Read only what you need from the JSON reference:** [`adp-json/common.yaml`](adp-json/common.yaml), which holds the format, the envelope, the shared shapes and the findings catalogue, and the file of each command you run, such as [`adp-json/list.yaml`](adp-json/list.yaml). Don't read the whole directory.
+- **Read only what you need from the JSON reference:** [`adp-json/common.yaml`](adp-json/common.yaml), which holds the format, the envelope, the shared shapes and the catalogues of findings, hints and warnings, and the file of each command you run, such as [`adp-json/list.yaml`](adp-json/list.yaml). Don't read the whole directory.
 - **Look up any term** in the JSON reference that you can't interpret, such as slice, finding or status, in [`glossary.md`](glossary.md).
 - **Decide only from the JSON.** Never decide from your own reading of GitHub, git or the working tree. If the JSON doesn't answer the question, say so rather than guess.
 
@@ -23,7 +23,8 @@ Every document is an envelope with `version`, `command`, and either `result` or 
 
 A document with `error` instead of `result` means the command couldn't answer (exit status 1). Nothing else is reported: there is never a partial result.
 
-- Report `error.message` in the CLI's words, and stop.
+- If `error.code` is `write-plan-changed` or `write-failed`, an apply run didn't write everything it was given. Follow [`writes.md`](writes.md#4-when-the-apply-run-doesnt-write).
+- Otherwise, report `error.message` in the CLI's words, and stop.
 - Don't retry with other commands, or read GitHub yourself, to fill the gap.
 - If the message says to run `gh auth login`, tell the developer to run it, then the skill again.
 

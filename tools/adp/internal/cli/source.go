@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 
@@ -20,6 +21,7 @@ import (
 type source struct {
 	dir    string
 	reader *github.Reader
+	writer *github.Writer
 }
 
 // NewSource returns the real Source for a process whose working directory
@@ -65,6 +67,7 @@ func (s *source) connect(ctx context.Context, r repository.Repository) (model.Re
 		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
 	}
 	s.reader = github.NewReader(client, r.Owner, r.Name)
+	s.writer = github.NewWriter(client, r.Owner, r.Name)
 	branch, oid, err := s.reader.Repo(ctx)
 	if err != nil {
 		return model.Repo{}, err
@@ -102,4 +105,34 @@ func (s *source) PR(ctx context.Context, _ model.Repo, n int) (model.PR, error) 
 
 func (s *source) HeadContents(ctx context.Context, _ model.Repo, pr int, oid string, paths []string) (map[string][]byte, error) {
 	return s.reader.HeadContents(ctx, pr, oid, paths)
+}
+
+// NewWriter returns the real Writer for the real Source src: GitHub through
+// the same client, host and login as src's reader. Every command calls
+// src.Repo before it writes, which connects it.
+func NewWriter(src model.Source) model.Writer { return writer{src.(*source)} }
+
+type writer struct{ s *source }
+
+func (w writer) client() (*github.Writer, error) {
+	if w.s.writer == nil {
+		return nil, errors.New("no GitHub connection to write with")
+	}
+	return w.s.writer, nil
+}
+
+func (w writer) CreateIssue(ctx context.Context, repo model.Repo, title, body, label string) (int, error) {
+	c, err := w.client()
+	if err != nil {
+		return 0, err
+	}
+	return c.CreateIssue(ctx, repo, title, body, label)
+}
+
+func (w writer) AddLabel(ctx context.Context, repo model.Repo, issue int, label string) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.AddLabel(ctx, repo, issue, label)
 }

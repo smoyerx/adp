@@ -199,7 +199,7 @@ func runCheckRow(t *testing.T, ref *refDoc, r row, f *fake, seen map[string]bool
 		code = 1
 	}
 	// Text.
-	res := Run(context.Background(), r.args, r.env, f)
+	res := Run(context.Background(), r.args, r.env, nil, f, f)
 	if res.Code != code || res.Stderr != "" {
 		t.Fatalf("exit %d, stderr %q, want exit %d\n%s", res.Code, res.Stderr, code, res.Stdout)
 	}
@@ -220,7 +220,7 @@ func runCheckRow(t *testing.T, ref *refDoc, r row, f *fake, seen map[string]bool
 	}
 
 	// JSON.
-	res = Run(context.Background(), append(clone(r.args), "--json"), r.env, f)
+	res = Run(context.Background(), append(clone(r.args), "--json"), r.env, nil, f, f)
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 		t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
@@ -277,7 +277,7 @@ func TestCheckReadsNoClone(t *testing.T) {
 	f := base()
 	f.checkPR("ADP-Ticket: #11")
 	f.errs["RequireClone"] = fmt.Errorf("not inside a clone")
-	if res := Run(context.Background(), []string{"check", "40"}, nil, f); res.Code != 0 {
+	if res := Run(context.Background(), []string{"check", "40"}, nil, nil, f, f); res.Code != 0 {
 		t.Errorf("adp check outside a clone: exit %d, %s%s", res.Code, res.Stdout, res.Stderr)
 	}
 }

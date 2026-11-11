@@ -8,7 +8,8 @@
 #
 # Files:
 #   common.yaml:  what every command shares: the envelope, the shapes, and
-#                 the findings catalogue. Every skill reads it.
+#                 the catalogues of findings, hints and warnings. Every
+#                 skill reads it.
 #   <command>.yaml, such as list.yaml or check.yaml: the forms of that one
 #                 command. A skill reads the file of each command it runs,
 #                 never the whole directory.
@@ -25,6 +26,9 @@
 #   findings:  each finding code, the kinds of subject it concerns, and its
 #              hint (common.yaml). Section names in hints (Status, Metadata
 #              lines, §8) refer to adp.md.
+#   hints:     each hint code a write plan's reports give, and its hint
+#              (common.yaml).
+#   warnings:  each warning code a write plan gives, and when (common.yaml).
 #
 # Each field gives:
 #   type:        string, integer, boolean, object or array.
@@ -62,8 +66,96 @@ envelope:
         type: "string"
         always: "true"
         description: "What the command couldn't do, and why, for people. With no login, it says to run `gh auth login`."
+      code:
+        type: "string"
+        always: "false"
+        description: "Present for the errors a skill acts on, with the fields each gives: \"write-plan-changed\" (an apply run refused, since a named write no longer holds or isn't one the command makes; nothing was written; writes lists each such write with its reason; run the write plan again) or \"write-failed\" (a write failed partway through an apply run; writes lists every named write, in the order tried, with made; message says what failed; running the write plan again shows what's left). Absent for any other error, which has only a message."
+      writes:
+        type: "array"
+        always: "false"
+        description: "Present when code is present: the writes the error concerns."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write, with what happened to it."
+          fields:
+            write:
+              type: "object"
+              always: "true"
+              description: "The write."
+              shape: "write"
+            reason:
+              type: "string"
+              always: "false"
+              description: "Present when code is \"write-plan-changed\": why the write no longer holds, or that the command doesn't make it, or that the write plan makes it but it wasn't named."
+            made:
+              type: "boolean"
+              always: "false"
+              description: "Present when code is \"write-failed\": true when the write was made before the failure. A create that was made has its issue's number."
 
 shapes:
+  write:
+    description: "One write to GitHub: in a write plan, one it would make; in an apply result or an error, one named in an apply run."
+    fields:
+      op:
+        type: "string"
+        always: "true"
+        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run) or \"label\" (add label to issue, keeping its other labels)."
+      issue:
+        type: "integer"
+        nullable: "true"
+        always: "true"
+        description: "The issue written to. Null for a create until it is made; once made, the new issue's number."
+      label:
+        type: "string"
+        always: "false"
+        description: "Present when op is \"create\" or \"label\": the label the write adds, such as \"adp:quickfix\"."
+  target:
+    description: "The issue a write plan is for, as \"list <N>\" gives it."
+    fields:
+      number:
+        type: "integer"
+        always: "true"
+        description: "The issue's number."
+      kind:
+        type: "string"
+        always: "true"
+        description: "The issue's kind, as \"list <N>\"'s kind: \"change\", \"quickfix\", \"slice\", \"outside\" or \"none\"."
+      state:
+        type: "string"
+        always: "true"
+        description: "\"open\" or \"closed\": the issue's state on GitHub."
+      status:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue's status, as \"list <N>\"'s status; null when it has none: it is outside ADP, it has no kind, or a finding takes it away."
+        shape: "status"
+  report:
+    description: "A normal state the write plan doesn't act on, with its next step (glossary, Report), such as an issue the command doesn't take. Not a finding: it takes away no status. A skill gives it with its hint and changes nothing for it."
+    fields:
+      issue:
+        type: "integer"
+        always: "true"
+        description: "The issue the report is about."
+      status:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue's status, as \"list <N>\"'s status; null when it has none."
+        shape: "status"
+      code:
+        type: "string"
+        always: "true"
+        description: "The report's code, one of those in hints below."
+      message:
+        type: "string"
+        always: "true"
+        description: "What the state is, for people, such as \"#10 is already an ADP ticket (a change ticket)\"."
+      hint:
+        type: "string"
+        always: "true"
+        description: "The next step: the code's hint in hints below."
   prs:
     description: "The PRs whose ADP-Ticket: field names a ticket, open on any base and merged into the default branch."
     fields:
@@ -345,3 +437,21 @@ findings:
   - code: "pr-names-outside-adp"
     subjects: ["pr", "issue"]
     hint: "Add the label for the issue's kind; otherwise, set the PR's `ADP-Ticket:` to the right ticket, or `none`."
+
+hints:
+  - code: "already-adp-ticket"
+    hint: "Work on a change goes in its slices, and new work gets its own quickfix."
+  - code: "closed-stays-closed"
+    hint: "A closed ticket stays closed; file a new quickfix that mentions it."
+  - code: "quickfix-named-by-pr"
+    hint: "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow (Switching paths)."
+
+warnings:
+  - code: "assigned-to-other"
+    description: "adp implement: the ticket is assigned to someone other than the current user; the warning names them."
+  - code: "open-pr"
+    description: "adp implement: an open PR names the ticket; the warning lists them."
+  - code: "unblocks-dependents"
+    description: "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."
+  - code: "spec-may-overpromise"
+    description: "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."

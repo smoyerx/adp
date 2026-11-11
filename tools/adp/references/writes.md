@@ -1,0 +1,46 @@
+# Write plan, confirm, apply
+
+Every ADP skill that writes to GitHub follows this file. The skill never writes to GitHub itself. It runs one of the `adp` write commands, such as `adp quickfix`, which work in two steps:
+
+1. **The write plan.** Run the command without `--apply`. It writes nothing. It prints the writes it would make, and why it would make them.
+2. **The apply run.** Once the developer confirms, run the command again with `--apply`, naming the confirmed writes as flags. It works the write plan out again from current state, and makes the named writes only if they all still hold.
+
+Follow [`cli.md`](cli.md) for every call: run the version check first, always pass `--json`, and read [`adp-json/common.yaml`](adp-json/common.yaml) and the command's own file, such as [`adp-json/quickfix.yaml`](adp-json/quickfix.yaml).
+
+## 1. Show the write plan
+
+A write plan's `result` gives its `target` and the default branch `commit` it read. Depending on the command (see its file), it also gives:
+
+- **`writes`**: what an apply run would do, such as "create an issue labeled adp:quickfix" or "add adp:quickfix to #30". Show each write in plain words.
+- **`reports`**: normal states the command doesn't act on, such as an issue it doesn't take. Give each report's `message` and `hint`, following [Reporting](cli.md#reporting).
+- **`findings`**: shapes that need attention. Give each finding with its hint (cli.md's [Reporting](cli.md#reporting)). Change nothing about them.
+- **`warnings`** and **`stops`**: the files of the commands that give them say what each one means.
+
+An empty `writes` means there is nothing to confirm and nothing to apply. Say why, from the reports and findings. If there are none, the skill's own instructions say what an empty write plan means.
+
+## 2. Confirm
+
+Show the developer every write, along with any text the write will post, such as a new issue's title and body. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
+
+Ask only what the skill's instructions say to ask. Don't add writes of your own, and don't drop any. Only `adp closeout` lets the developer deselect writes. Every other command applies its write plan whole.
+
+## 3. Apply
+
+Run the command with `--apply`, naming exactly the confirmed writes with the flags the skill gives. Pass any body text on standard input with `--body-file -`, never through a temporary file. For example:
+
+```bash
+adp quickfix --apply --create --title "<title>" --body-file - --json <<'EOF'
+<body>
+EOF
+```
+
+On exit 0, the `result` gives each write made, with the issue it made or changed. Report each one, with the issue's number.
+
+## 4. When the apply run doesn't write
+
+An `error` with a `code` tells the skill what happened. Each `error.writes` entry gives a `write` and what happened to it.
+
+- **`write-plan-changed`**: GitHub changed between the confirmation and the apply run, so **nothing was written**. For each entry, say which write no longer holds and its `reason`. Then start over from step 1: run the write plan again, show it, and confirm again. Never re-run `--apply` with the old writes, and never apply by any other means.
+- **`write-failed`**: a write failed partway through. Each entry has `made`. Say which writes were made and which weren't, and give `error.message`. If the message says GitHub refused the write, the developer's login or token can't write to this repository. Running the write plan again shows only what's left, so offer to start over from step 1.
+
+Any other `error` has only a `message`: follow cli.md's [Errors](cli.md#errors).

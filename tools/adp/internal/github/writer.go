@@ -1,0 +1,136 @@
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/cli/go-gh/v2/pkg/api"
+
+	"adp/internal/model"
+)
+
+// Writer makes ADP's writes to one repository with GraphQL mutations, in
+// ADP's terms (#32's design, The GitHub writer). It looks up the node ids a
+// write needs in one query before the write's mutation, and keeps them for
+// later writes.
+type Writer struct {
+	client Client
+	owner  string
+	name   string
+
+	repoID string
+	labels map[string]string // label name → node id
+	issues map[int]string    // issue number → node id
+}
+
+// NewWriter returns a writer for owner/name.
+func NewWriter(client Client, owner, name string) *Writer {
+	return &Writer{client: client, owner: owner, name: name, labels: map[string]string{}, issues: map[int]string{}}
+}
+
+// lookup reads the ids of the repository, the label and, when issue isn't 0,
+// the issue, in one query, unless they are already known.
+func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
+	_, haveLabel := w.labels[label]
+	_, haveIssue := w.issues[issue]
+	if w.repoID != "" && haveLabel && (issue == 0 || haveIssue) {
+		return nil
+	}
+	q := `query($owner: String!, $name: String!, $label: String!) {
+  repository(owner: $owner, name: $name) { id label(name: $label) { id } }
+}`
+	vars := map[string]any{"owner": w.owner, "name": w.name, "label": label}
+	if issue != 0 {
+		q = `query($owner: String!, $name: String!, $label: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { id label(name: $label) { id } issue(number: $number) { id } }
+}`
+		vars["number"] = issue
+	}
+	var resp struct {
+		Repository *struct {
+			ID    string
+			Label *struct{ ID string }
+			Issue *struct{ ID string }
+		}
+	}
+	err := w.client.DoWithContext(ctx, q, vars, &resp)
+	var gqlErr *api.GraphQLError
+	if issue != 0 && errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "repository.issue") {
+		return &model.NotIssueError{Number: issue}
+	}
+	if err != nil {
+		return readError("ids for the write", err)
+	}
+	if resp.Repository == nil {
+		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
+	}
+	if resp.Repository.Label == nil {
+		return fmt.Errorf("the label %s doesn't exist in %s/%s: create it, as the setup checklist says (adp.md §8)", label, w.owner, w.name)
+	}
+	w.repoID, w.labels[label] = resp.Repository.ID, resp.Repository.Label.ID
+	if issue != 0 {
+		if resp.Repository.Issue == nil {
+			return &model.NotIssueError{Number: issue}
+		}
+		w.issues[issue] = resp.Repository.Issue.ID
+	}
+	return nil
+}
+
+// mutate sends one mutation. GitHub's refusal, a FORBIDDEN error or an HTTP
+// 403, is said as such (#32's spec, W2); no write is retried.
+func (w *Writer) mutate(ctx context.Context, what, q string, vars map[string]any, resp any) error {
+	err := w.client.DoWithContext(ctx, q, vars, resp)
+	if err == nil {
+		return nil
+	}
+	var gqlErr *api.GraphQLError
+	var httpErr *api.HTTPError
+	refused := errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusForbidden
+	if errors.As(err, &gqlErr) {
+		for _, e := range gqlErr.Errors {
+			refused = refused || e.Type == "FORBIDDEN"
+		}
+	}
+	if refused {
+		return fmt.Errorf("GitHub refused the write (%s): %w", what, err)
+	}
+	return fmt.Errorf("%s on GitHub: %w", what, err)
+}
+
+// CreateIssue creates an issue with the title, body and label in one
+// request, and returns its number.
+func (w *Writer) CreateIssue(ctx context.Context, _ model.Repo, title, body, label string) (int, error) {
+	if err := w.lookup(ctx, label, 0); err != nil {
+		return 0, err
+	}
+	const q = `mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { number } } }`
+	input := map[string]any{"repositoryId": w.repoID, "title": title, "body": body, "labelIds": []string{w.labels[label]}}
+	var resp struct {
+		CreateIssue struct {
+			Issue struct{ Number int }
+		}
+	}
+	if err := w.mutate(ctx, "creating an issue", q, map[string]any{"input": input}, &resp); err != nil {
+		return 0, err
+	}
+	if resp.CreateIssue.Issue.Number == 0 {
+		return 0, errors.New("creating an issue on GitHub: no issue number in the response")
+	}
+	return resp.CreateIssue.Issue.Number, nil
+}
+
+// AddLabel adds the label to issue n; GitHub keeps its other labels.
+func (w *Writer) AddLabel(ctx context.Context, _ model.Repo, n int, label string) error {
+	if err := w.lookup(ctx, label, n); err != nil {
+		return err
+	}
+	const q = `mutation($input: AddLabelsToLabelableInput!) { addLabelsToLabelable(input: $input) { clientMutationId } }`
+	input := map[string]any{"labelableId": w.issues[n], "labelIds": []string{w.labels[label]}}
+	var resp struct {
+		AddLabelsToLabelable struct{ ClientMutationID *string }
+	}
+	return w.mutate(ctx, fmt.Sprintf("adding %s to #%d", label, n), q, map[string]any{"input": input}, &resp)
+}

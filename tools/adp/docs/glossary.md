@@ -52,6 +52,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely. (§4 Scope)
 
+**Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it. (§4 Document structure, §7 Slicing)
+
 **Slice ticket** — An unlabeled issue that is a sub-issue of a change ticket and has a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. One per slice that isn't dropped. *Avoid:* task, sub-task. (§5 Issue kinds, §5 Tickets)
 
 **Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (§5 Status)

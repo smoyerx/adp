@@ -1,0 +1,51 @@
+# The JSON reference document for the `adp` CLI: `adp check`.
+# The format, the envelope and the shapes are in common.yaml.
+
+commands:
+  "check":
+    command: "check"
+    description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current description and the files it changes, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
+    result:
+      pr:
+        type: "integer"
+        always: "true"
+        description: "The pull request's number."
+      passed:
+        type: "boolean"
+        always: "true"
+        description: "True when the PR passes: it has no ADP-Ticket: line, or one valid line that is none or names an issue in the repository, in any state and of any kind; and every change folder's design.md it adds or changes fits the slice format at the PR's head. False exactly when failures isn't empty."
+      failures:
+        type: "array"
+        always: "true"
+        description: "Every reason the PR fails, ordered: the ADP-Ticket: field first, then each design.md by path; empty when it passes."
+        items:
+          type: "object"
+          always: "true"
+          description: "One failure. Its code is that of the finding adp list reports for the same shape, with that finding's hint."
+          fields:
+            code:
+              type: "string"
+              always: "true"
+              description: "\"pr-field-invalid\" (the ADP-Ticket: line isn't valid, or there is more than one), \"pr-names-non-issue\" (the line names a number that is a PR or no issue), or \"design-invalid\" (a design.md doesn't fit the slice format)."
+            message:
+              type: "string"
+              always: "true"
+              description: "What is wrong, for people."
+            hint:
+              type: "string"
+              always: "true"
+              description: "What to do about it: the hint for code in findings."
+            path:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "For design-invalid, the design.md's path at the PR's head; null otherwise."
+            problems:
+              type: "array"
+              always: "false"
+              description: "Present when code is \"design-invalid\": every way the design.md departs from the slice format, ordered by line."
+              items:
+                type: "object"
+                always: "true"
+                description: "One problem."
+                shape: "problem"

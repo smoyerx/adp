@@ -1,0 +1,347 @@
+# The JSON reference document for the `adp` CLI: common.yaml.
+#
+# Every `adp` command given `--json` prints one JSON document on stdout. The
+# files in this directory document each field of those documents, so a skill
+# can be written against the CLI's output without reading its source. They
+# ship in every skill at the same version as the CLI, and the CLI's tests
+# check the CLI's real output against them.
+#
+# Files:
+#   common.yaml:  what every command shares: the envelope, the shapes, and
+#                 the findings catalogue. Every skill reads it.
+#   <command>.yaml, such as list.yaml or check.yaml: the forms of that one
+#                 command. A skill reads the file of each command it runs,
+#                 never the whole directory.
+#
+# Sections:
+#   envelope:  the fields every document has (common.yaml).
+#   shapes:    values that appear in more than one place, each written once
+#              (common.yaml). A field that gives `shape: "<name>"` is an
+#              object whose fields are that shape's fields; its own type,
+#              nullable, always and description still apply.
+#   commands:  one entry per command form (the command's file). `command`
+#              is the envelope's `command` value; `result` documents the
+#              `result` object.
+#   findings:  each finding code, the kinds of subject it concerns, and its
+#              hint (common.yaml). Section names in hints (Status, Metadata
+#              lines, §8) refer to adp.md.
+#
+# Each field gives:
+#   type:        string, integer, boolean, object or array.
+#   nullable:    "true" when the value may be null.
+#   always:      "true" when the field is present in every document of its
+#                form; "false" when the description says when it is.
+#   description: what it means.
+#   fields:      an object's fields, or shape: a shape that gives them;
+#   items:       an array's elements.
+#
+# Terms such as slice, finding, hint and status are defined in glossary.md.
+#
+# Every scalar is quoted, so YAML reads values such as "#11" or "none" as
+# text.
+
+envelope:
+  version:
+    type: "string"
+    always: "true"
+    description: "The CLI's version, a bare semantic version such as 0.1.0. A skill requires the exact version it was released with."
+  command:
+    type: "string"
+    always: "true"
+    description: "The command run, such as \"list\"."
+  result:
+    type: "object"
+    always: "false"
+    description: "The command's answer, present when it answered (exit status 0). Its fields depend on the command form; see commands."
+  error:
+    type: "object"
+    always: "false"
+    description: "Present instead of result when the command couldn't answer (exit status 1). Nothing else is reported: never a partial result."
+    fields:
+      message:
+        type: "string"
+        always: "true"
+        description: "What the command couldn't do, and why, for people. With no login, it says to run `gh auth login`."
+
+shapes:
+  prs:
+    description: "The PRs whose ADP-Ticket: field names a ticket, open on any base and merged into the default branch."
+    fields:
+      open:
+        type: "array"
+        always: "true"
+        description: "The open PRs, on any base, whose field names the ticket, in number order. Those on a branch other than the default branch are also pr-off-branch findings."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+      merged:
+        type: "array"
+        always: "true"
+        description: "The PRs merged into the default branch whose current field names the ticket, in number order, as \"list <N>\"'s status.merged_prs."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+  status:
+    description: "A ticket's ADP status (adp.md §5 Status) with its evidence."
+    fields:
+      value:
+        type: "string"
+        always: "true"
+        description: "The status. An open slice or quickfix ticket: \"blocked\", \"in_progress\", \"ready_to_close\" or \"ready_to_start\" (a quickfix is never blocked). An open change ticket: \"specifying\" (no change folder on the default branch), \"designing\" (no design.md in it), \"needs_tickets\" (a slice that isn't dropped has no ticket), \"in_progress\" (a slice isn't finished, or an open PR names the change ticket) or \"ready_to_close\". Any closed ticket: \"closed\", with close_reason."
+      close_reason:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "When value is \"closed\": GitHub's close reason in lower case, such as \"completed\" or \"not_planned\"; null while open, or if GitHub gives none."
+      blockers:
+        type: "array"
+        always: "false"
+        description: "Present unless this is a change ticket's status, since a change is never blocked. When value is \"blocked\": the slices in the slice's Blocked by: that aren't finished (neither dropped nor with a closed ticket), in the design's order. Empty otherwise."
+        items:
+          type: "string"
+          always: "true"
+          description: "A slice id, \"S<n>\"."
+      open_prs:
+        type: "array"
+        always: "true"
+        description: "The open PRs, based on the default branch, whose ADP-Ticket: field names this ticket, in number order."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+      merged_prs:
+        type: "array"
+        always: "true"
+        description: "The PRs merged into the default branch whose current ADP-Ticket: field names this ticket, in number order. A PR merged without naming it, such as one that closed it with a closing keyword, isn't here."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+  slice:
+    description: "One slice of a change's design.md, with its ticket and that ticket's status."
+    fields:
+      id:
+        type: "string"
+        always: "true"
+        description: "The slice id, normalized to \"S<n>\"."
+      title:
+        type: "string"
+        always: "true"
+        description: "The slice heading's text after its first colon, with markup removed."
+      blocked_by:
+        type: "array"
+        always: "true"
+        description: "The ids in the slice's Blocked by: item, in the order listed; empty for none. An id may name a dropped slice, which is finished."
+        items:
+          type: "string"
+          always: "true"
+          description: "A slice id, \"S<n>\"."
+      dropped:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "The reason in the slice's Dropped: item, or null when the slice isn't dropped."
+      ticket:
+        type: "integer"
+        nullable: "true"
+        always: "true"
+        description: "The number of the slice ticket whose ADP-Slice: id is this slice's, or null when no slice ticket has it."
+      status:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The slice ticket's status, as \"list <N>\"'s status gives it for a slice ticket; null when the slice has no ticket, or a finding in the change takes it away."
+        shape: "status"
+  open_status:
+    description: "An open ticket's status, without blockers."
+    fields:
+      value:
+        type: "string"
+        always: "true"
+        description: "One of status.value's values in \"list <N>\" for an open ticket of this kind."
+      close_reason:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "Always null here, since only open tickets are listed."
+      open_prs:
+        type: "array"
+        always: "true"
+        description: "The open PRs, based on the default branch, that name the ticket."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+      merged_prs:
+        type: "array"
+        always: "true"
+        description: "The PRs merged into the default branch that name the ticket."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+  finding:
+    description: "One finding, with its hint and what it concerns."
+    fields:
+      code:
+        type: "string"
+        always: "true"
+        description: "The finding's code, one of those in findings below."
+      message:
+        type: "string"
+        always: "true"
+        description: "What was found, for people."
+      hint:
+        type: "string"
+        always: "true"
+        description: "How to resolve it: the code's hint in findings below."
+      issues:
+        type: "array"
+        always: "true"
+        description: "The issues the finding concerns, in number order; see findings below for each code's subjects."
+        items:
+          type: "integer"
+          always: "true"
+          description: "An issue's number."
+      prs:
+        type: "array"
+        always: "true"
+        description: "The open PRs the finding concerns, in number order."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+      folders:
+        type: "array"
+        always: "true"
+        description: "The change folders the finding concerns, each with a trailing slash."
+        items:
+          type: "string"
+          always: "true"
+          description: "A change folder's path, such as \"docs/changes/10-pay/\"."
+      slices:
+        type: "array"
+        always: "true"
+        description: "The slices the finding concerns, by id, in the change the finding belongs to: for duplicate-slice-id the shared id, for unknown-slice the ticket's id, which the design doesn't define, and for open-dropped-slice the dropped slice."
+        items:
+          type: "string"
+          always: "true"
+          description: "A slice id, \"S<n>\"."
+      changes:
+        type: "array"
+        always: "true"
+        description: "The change tickets whose changes the finding belongs to, in number order (spec §2.5): a finding about a change ticket, its change folder or design.md, any sub-issue of it, or a PR whose field names one of these tickets. The finding takes away the status of each change and of every one of its slice tickets."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A change ticket's number."
+      quickfixes:
+        type: "array"
+        always: "true"
+        description: "The quickfix tickets the finding belongs to, in number order: a finding about the quickfix ticket, or a PR whose field names it. The finding takes away that ticket's status. A finding with no changes and no quickfixes blocks nothing."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A quickfix ticket's number."
+      problems:
+        type: "array"
+        always: "false"
+        description: "Present when code is \"design-invalid\": every way design.md departs from the slice format, ordered by line."
+        items:
+          type: "object"
+          always: "true"
+          description: "One problem."
+          shape: "problem"
+  problem:
+    description: "One way a design.md departs from the slice format."
+    fields:
+      line:
+        type: "integer"
+        nullable: "true"
+        always: "true"
+        description: "The line of design.md it is on, from 1, or null for a problem with the whole file, such as having no Slices section."
+      message:
+        type: "string"
+        always: "true"
+        description: "The problem, for people."
+  adr:
+    description: "One ADR on the default branch."
+    fields:
+      name:
+        type: "string"
+        always: "true"
+        description: "How the ADR is referred to: \"ADR-<N>-<slug>\" for a file <N>-<slug>.md, <N> a positive integer with no leading zero; otherwise, such as for an ADR from before ADP was adopted, the file name without .md."
+      path:
+        type: "string"
+        always: "true"
+        description: "The file's path on the default branch, such as \"libs/x/docs/adr/10-use-go.md\"."
+      scope:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "The path above docs/, such as \"libs/x\", or null for the root docs/adr/."
+      status:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "The frontmatter's status, \"accepted\" or \"superseded\"; null when the file has no frontmatter, it doesn't parse, or it has any other status. None of these is a finding."
+      superseded_by:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "The frontmatter's superseded_by, such as \"ADR-12-y\", when it is a non-empty string; null otherwise. It is read whatever status is."
+
+findings:
+  - code: "both-labels"
+    subjects: ["issue"]
+    hint: "Remove the label that's wrong."
+  - code: "not-a-slice-ticket"
+    subjects: ["issue"]
+    hint: "Remove the sub-issue's wrong label, add or correct its `ADP-Slice:` line by hand, or remove its sub-issue link."
+  - code: "duplicate-slice-id"
+    subjects: ["issue", "slice"]
+    hint: "Remove the extra ticket's sub-issue link and its `ADP-Slice:` line, and close it."
+  - code: "stray-slice-line"
+    subjects: ["issue"]
+    hint: "If its change ticket lost `adp:change`, re-add it (§8). If it was detached to wait for its slice, re-link it once a merged design defines the slice. Otherwise remove the line."
+  - code: "open-slice-under-closed-change"
+    subjects: ["issue"]
+    hint: "If the change ticket was closed by mistake, reopen it (Status). Otherwise run `abandon` on the slice ticket."
+  - code: "open-dropped-slice"
+    subjects: ["issue", "slice"]
+    hint: "Run `abandon` on the ticket."
+  - code: "unknown-slice"
+    subjects: ["issue", "slice"]
+    hint: "Fix the ticket's `ADP-Slice:` line, or remove its sub-issue link (it can be re-linked once a merged design defines its slice, before running `tickets`, and until then a skill given it reports it); if its work won't be done and the ticket is open, run `abandon` on it."
+  - code: "folder-without-spec"
+    subjects: ["folder"]
+    hint: "Add the missing `spec.md` by a normal PR."
+  - code: "folder-number-reused"
+    subjects: ["folder"]
+    hint: "Rename the folder that doesn't belong to the ticket, or give its number a leading zero (§8)."
+  - code: "folder-number-not-issue"
+    subjects: ["folder"]
+    hint: "Rename the folder, or give its number a leading zero (§8)."
+  - code: "folder-issue-not-change"
+    subjects: ["folder", "issue"]
+    hint: "Add `adp:change` if the folder belongs to that ticket. Otherwise, rename the folder that doesn't belong, or give its number a leading zero (§8)."
+  - code: "design-invalid"
+    subjects: ["folder"]
+    hint: "Fix `design.md` by a design amendment PR naming the change ticket; `adp check` on that PR shows whether the fix parses."
+  - code: "pr-field-invalid"
+    subjects: ["pr"]
+    hint: "Correct the line to the key's form (Metadata lines), and keep exactly one `ADP-Ticket:` line; set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
+  - code: "pr-names-non-issue"
+    subjects: ["pr"]
+    hint: "Set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
+  - code: "pr-off-branch"
+    subjects: ["pr"]
+    hint: "Retarget it to the default branch, or set its `ADP-Ticket:` to `none` if it's outside ADP."
+  - code: "pr-names-closed"
+    subjects: ["pr", "issue"]
+    hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix."
+  - code: "pr-names-outside-adp"
+    subjects: ["pr", "issue"]
+    hint: "Add the label for the issue's kind; otherwise, set the PR's `ADP-Ticket:` to the right ticket, or `none`."

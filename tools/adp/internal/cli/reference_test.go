@@ -2,7 +2,9 @@ package cli
 
 import (
 	"bytes"
+	"fmt"
 	"os"
+	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
@@ -13,11 +15,27 @@ import (
 	"adp/internal/rules"
 )
 
-// The JSON reference document, references/adp-json.yaml.
+// The JSON reference document, the directory references/adp-json/: one
+// file, common.yaml, for what every command shares, and one file per command
+// (#32's spec §2.1, design: The JSON reference document). The loader reads
+// them as one document, with every shape reference expanded.
 type refDoc struct {
+	Envelope map[string]refField
+	Commands map[string]refCommand
+	Findings []refFinding
+}
+
+// refFile is one file of the directory, decoded strictly.
+type refFile struct {
 	Envelope map[string]refField   `yaml:"envelope"`
+	Shapes   map[string]refShape   `yaml:"shapes"`
 	Commands map[string]refCommand `yaml:"commands"`
 	Findings []refFinding          `yaml:"findings"`
+}
+
+type refShape struct {
+	Description string              `yaml:"description"`
+	Fields      map[string]refField `yaml:"fields"`
 }
 
 type refCommand struct {
@@ -31,6 +49,7 @@ type refField struct {
 	Nullable    string              `yaml:"nullable"`
 	Always      string              `yaml:"always"`
 	Description string              `yaml:"description"`
+	Shape       string              `yaml:"shape"`
 	Fields      map[string]refField `yaml:"fields"`
 	Items       *refField           `yaml:"items"`
 }
@@ -41,19 +60,133 @@ type refFinding struct {
 	Hint     string   `yaml:"hint"`
 }
 
-const referencePath = "../../references/adp-json.yaml"
+const referenceDir = "../../references/adp-json"
+
+// readReference reads the directory as one document. It returns every way
+// the files break the directory's rules; field checks come after, in
+// loadReference.
+func readReference(dir string) (*refDoc, []string) {
+	var problems []string
+	bad := func(format string, a ...any) { problems = append(problems, fmt.Sprintf(format, a...)) }
+	paths, err := filepath.Glob(filepath.Join(dir, "*.yaml"))
+	if err != nil || len(paths) == 0 {
+		return nil, []string{fmt.Sprintf("%s: no .yaml files", dir)}
+	}
+	doc := &refDoc{Commands: map[string]refCommand{}}
+	var shapes map[string]refShape
+	formFile := map[string]string{}
+	sawCommon := false
+	for _, path := range paths {
+		name := strings.TrimSuffix(filepath.Base(path), ".yaml")
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return nil, []string{err.Error()}
+		}
+		dec := yaml.NewDecoder(bytes.NewReader(data))
+		dec.KnownFields(true)
+		var f refFile
+		if err := dec.Decode(&f); err != nil {
+			return nil, []string{fmt.Sprintf("%s: %v", path, err)}
+		}
+		if name == "common" {
+			sawCommon = true
+			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil {
+				bad("common.yaml needs envelope, shapes and findings")
+			}
+			if f.Commands != nil {
+				bad("common.yaml holds no commands; each command's forms go in its own file")
+			}
+			doc.Envelope, shapes, doc.Findings = f.Envelope, f.Shapes, f.Findings
+			continue
+		}
+		if f.Envelope != nil || f.Shapes != nil || f.Findings != nil {
+			bad("%s.yaml: envelope, shapes and findings go only in common.yaml", name)
+		}
+		if len(f.Commands) == 0 {
+			bad("%s.yaml has no commands", name)
+		}
+		for form, c := range f.Commands {
+			if prev, ok := formFile[form]; ok {
+				bad("command form %q is in both %s.yaml and %s.yaml", form, prev, name)
+				continue
+			}
+			formFile[form] = name
+			if c.Command != name {
+				bad("%s.yaml: command form %q is for command %q, which goes in %s.yaml", name, form, c.Command, c.Command)
+			}
+			doc.Commands[form] = c
+		}
+	}
+	if !sawCommon {
+		bad("%s: no common.yaml", dir)
+	}
+
+	// Expand every shape reference, recursively.
+	used := map[string]bool{}
+	var expand func(path string, f refField, depth int) refField
+	expand = func(path string, f refField, depth int) refField {
+		if f.Shape != "" {
+			s, ok := shapes[f.Shape]
+			switch {
+			case !ok:
+				bad("%s: shape %q isn't in common.yaml's shapes", path, f.Shape)
+			case f.Type != "object" || f.Fields != nil:
+				bad("%s: a field with a shape has type object and no fields of its own", path)
+			case depth > 10:
+				bad("%s: shape %q refers to itself", path, f.Shape)
+				return f
+			default:
+				used[f.Shape] = true
+				f.Fields = s.Fields
+			}
+			f.Shape = ""
+		}
+		if f.Fields != nil {
+			fields := map[string]refField{}
+			for name, sub := range f.Fields {
+				fields[name] = expand(path+"."+name, sub, depth+1)
+			}
+			f.Fields = fields
+		}
+		if f.Items != nil {
+			items := expand(path+"[]", *f.Items, depth+1)
+			f.Items = &items
+		}
+		return f
+	}
+	for name, s := range shapes {
+		if strings.TrimSpace(s.Description) == "" || len(s.Fields) == 0 {
+			bad("shape %q needs a description and fields", name)
+		}
+	}
+	for name, f := range doc.Envelope {
+		doc.Envelope[name] = expand(name, f, 0)
+	}
+	for form, c := range doc.Commands {
+		result := map[string]refField{}
+		for name, f := range c.Result {
+			result[name] = expand(form+": result."+name, f, 0)
+		}
+		c.Result = result
+		doc.Commands[form] = c
+	}
+	for name := range shapes {
+		if !used[name] {
+			bad("shape %q is never used", name)
+		}
+	}
+	sort.Strings(problems)
+	return doc, problems
+}
 
 func loadReference(t *testing.T) *refDoc {
 	t.Helper()
-	data, err := os.ReadFile(referencePath)
-	if err != nil {
-		t.Fatal(err)
+	doc, problems := readReference(referenceDir)
+	for _, p := range problems {
+		t.Error(p)
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(data))
-	dec.KnownFields(true)
-	var doc refDoc
-	if err := dec.Decode(&doc); err != nil {
-		t.Fatalf("%s: %v", referencePath, err)
+	if doc == nil || len(problems) > 0 {
+		t.FailNow()
 	}
 	var check func(path string, f refField)
 	check = func(path string, f refField) {
@@ -93,7 +226,7 @@ func loadReference(t *testing.T) *refDoc {
 			check(form+": result."+name, f)
 		}
 	}
-	return &doc
+	return doc
 }
 
 // lookup finds the documented field for a JSON path in a command form.
@@ -221,5 +354,81 @@ func TestCatalogue(t *testing.T) {
 		if got.Code != want.Code || got.Hint != want.Hint || !slices.Equal(got.Subjects, want.Subjects) {
 			t.Errorf("finding %d: reference %+v, CLI %+v", i, got, want)
 		}
+	}
+}
+
+// TestReferenceDirectoryRules checks that the loader enforces the directory's
+// rules: one home per command form, and shape references that resolve.
+func TestReferenceDirectoryRules(t *testing.T) {
+	const common = `envelope:
+  result:
+    type: "object"
+    always: "false"
+    description: "The answer."
+shapes:
+  pair:
+    description: "A pair."
+    fields:
+      a:
+        type: "integer"
+        always: "true"
+        description: "A."
+findings: []
+`
+	const list = `commands:
+  "list":
+    command: "list"
+    description: "List."
+    result:
+      p:
+        type: "object"
+        always: "true"
+        description: "A pair."
+        shape: "pair"
+`
+	cases := []struct {
+		name  string
+		files map[string]string
+		want  string // a problem containing this; "" for none
+	}{
+		{"valid", map[string]string{"common": common, "list": list}, ""},
+		{"no common", map[string]string{"list": list}, "no common.yaml"},
+		{"unresolved shape", map[string]string{"common": common, "list": strings.Replace(list, `"pair"`, `"nope"`, 1)},
+			`shape "nope" isn't in common.yaml's shapes`},
+		{"shape with own fields", map[string]string{"common": common, "list": list + "        fields: {}\n"},
+			"has type object and no fields of its own"},
+		{"unused shape", map[string]string{"common": common, "list": strings.Replace(list, "        shape: \"pair\"\n", "", 1)},
+			`shape "pair" is never used`},
+		{"form in two files", map[string]string{"common": common, "list": list, "check": strings.Replace(list, `command: "list"`, `command: "check"`, 1)},
+			`command form "list" is in both`},
+		{"form in the wrong file", map[string]string{"common": common, "list": list, "check": strings.Replace(list, `"list":`, `"list --x":`, 1)},
+			`command form "list --x" is for command "list", which goes in list.yaml`},
+		{"commands in common", map[string]string{"common": common + list, "list": list}, "common.yaml holds no commands"},
+		{"shapes outside common", map[string]string{"common": common, "list": list + "shapes: {}\n"},
+			"go only in common.yaml"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			dir := t.TempDir()
+			for name, text := range c.files {
+				if err := os.WriteFile(filepath.Join(dir, name+".yaml"), []byte(text), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+			_, problems := readReference(dir)
+			if c.want == "" {
+				if len(problems) > 0 {
+					t.Fatalf("problems: %q", problems)
+				}
+				return
+			}
+			found := false
+			for _, p := range problems {
+				found = found || strings.Contains(p, c.want)
+			}
+			if !found {
+				t.Errorf("want a problem containing %q, got %q", c.want, problems)
+			}
+		})
 	}
 }

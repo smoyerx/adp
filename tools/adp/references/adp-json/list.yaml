@@ -1,0 +1,246 @@
+# The JSON reference document for the `adp` CLI: `adp list`, every form.
+# The format, the envelope and the shapes are in common.yaml.
+
+commands:
+  "list <N>":
+    command: "list"
+    description: "`adp list <N>`: one issue's kind, its status with the evidence, a change ticket's slices with their statuses, a slice ticket's change's status, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error."
+    result:
+      number:
+        type: "integer"
+        always: "true"
+        description: "The issue's number."
+      kind:
+        type: "string"
+        always: "true"
+        description: "The issue's kind (adp.md §5 Issue kinds): \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
+      state:
+        type: "string"
+        always: "true"
+        description: "\"open\" or \"closed\": the issue's state on GitHub, given even when status is null, so a skill can tell an open ticket from a closed one whatever its findings."
+      prs:
+        type: "object"
+        always: "false"
+        description: "Present when kind is \"change\", \"slice\" or \"quickfix\": the PRs whose ADP-Ticket: field names the issue, given even when status is null. Unlike status's PRs, open counts open PRs on any base, which is what abandon stops on (adp.md §5 Abandoning)."
+        shape: "prs"
+      tickets:
+        type: "array"
+        always: "false"
+        description: "Present when kind is \"change\": every sub-issue of the change ticket that is a slice ticket, in number order, whatever its status and whether or not the design defines its slice, so a skill acting on the whole change, such as abandon, reaches every ticket even when slices is null or leaves one out. A sub-issue that isn't a slice ticket is a not-a-slice-ticket finding instead."
+        items:
+          type: "object"
+          always: "true"
+          description: "One slice ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The slice ticket's number."
+            slice_id:
+              type: "string"
+              always: "true"
+              description: "The id from its ADP-Slice: line, normalized to \"S<n>\"; it may be one the design doesn't define (unknown-slice)."
+            state:
+              type: "string"
+              always: "true"
+              description: "\"open\" or \"closed\"."
+            prs:
+              type: "object"
+              always: "true"
+              description: "The PRs that name it, as the result's prs."
+              shape: "prs"
+      status:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue's ADP status (adp.md §5 Status) with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding takes the status away (see findings[].changes and findings[].quickfixes), including from a closed ticket. A slice ticket whose slice isn't in its change's design.md also has none."
+        shape: "status"
+      folder:
+        type: "string"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"change\": the change folder's path on the default branch, with a trailing slash, such as \"docs/changes/10-pay/\"; null when no single change folder has the issue's number."
+      change:
+        type: "integer"
+        always: "false"
+        description: "Present when kind is \"slice\": the change ticket's number."
+      slice_id:
+        type: "string"
+        always: "false"
+        description: "Present when kind is \"slice\": the slice id from the ticket's ADP-Slice: line, normalized to \"S<n>\"."
+      change_status:
+        type: "object"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"slice\": the change ticket's status, as status gives it for a change ticket; null when a finding in the change takes it away. Its fields are status's, without blockers."
+        fields:
+          value:
+            type: "string"
+            always: "true"
+            description: "The change's status, one of status.value's values for an open change ticket, or \"closed\"."
+          close_reason:
+            type: "string"
+            nullable: "true"
+            always: "true"
+            description: "As status.close_reason."
+          open_prs:
+            type: "array"
+            always: "true"
+            description: "The open PRs, based on the default branch, that name the change ticket, such as a design amendment's."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+          merged_prs:
+            type: "array"
+            always: "true"
+            description: "The PRs merged into the default branch that name the change ticket, such as its spec and design PRs."
+            items:
+              type: "integer"
+              always: "true"
+              description: "A PR's number."
+      slices:
+        type: "array"
+        nullable: "true"
+        always: "false"
+        description: "Present when kind is \"change\": one entry per slice in the change folder's design.md, in the design's order, including dropped slices and slices with no ticket. Null when there is no design to read (no single change folder, or no design.md in it) or when design.md doesn't fit the slice format, which is a design-invalid finding."
+        items:
+          type: "object"
+          always: "true"
+          description: "One slice."
+          shape: "slice"
+      findings:
+        type: "array"
+        always: "true"
+        description: "Every finding that belongs to the issue's change or quickfix, or is about the issue itself (spec §2.5), each with its hint; empty when there is none. A slice ticket's report has every finding in its change. Findings that concern no issue, such as a PR whose field isn't valid, are reported only by the overview. A finding is an answer, not an error: the exit status is still 0."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+      adrs:
+        type: "array"
+        always: "false"
+        description: "Present when kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch (spec §2.7), ordered by path; empty when there is none. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record (adp.md §8). It doesn't depend on the ticket's status or findings."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ADR: a *.md file, other than README.md, directly in a <scope>/docs/adr/ or docs/adr/ directory."
+          shape: "adr"
+
+  "list":
+    command: "list"
+    description: "`adp list`: the overview of open work, read as spec §2.4 lists: every open change ticket with its folder, status and slices; every open quickfix ticket with its status; and every finding among what it reads, each with its hint. An open issue outside ADP isn't listed."
+    result:
+      changes:
+        type: "array"
+        always: "true"
+        description: "Every open change ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open change ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The change ticket's number."
+            folder:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s folder."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "The change's status, as \"list <N>\"'s status gives it for a change ticket, without blockers; null when a finding in the change takes it away: see the findings whose changes include this number."
+              shape: "open_status"
+            slices:
+              type: "array"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s slices: one entry per slice in design.md, or null when there is no design to read or it doesn't fit the slice format."
+              items:
+                type: "object"
+                always: "true"
+                description: "One slice."
+                shape: "slice"
+      quickfixes:
+        type: "array"
+        always: "true"
+        description: "Every open quickfix ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open quickfix ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The quickfix ticket's number."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "Its status, as \"list <N>\"'s status gives it for a quickfix ticket, but without blockers, since a quickfix is never blocked; null when a finding belongs to it: see the findings whose quickfixes include this number."
+              shape: "open_status"
+      findings:
+        type: "array"
+        always: "true"
+        description: "Every finding among what the overview reads (spec §2.4), each with its hint; empty when there is none. Unlike \"list <N>\", this includes the findings that belong to no change or quickfix, such as pr-field-invalid, folder-number-not-issue and pr-names-non-issue, which block nothing. A finding is an answer, not an error: the exit status is still 0."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+  "list --changes":
+    command: "list"
+    description: "`adp list --changes`: only the open change tickets, each with its folder and status, or its findings in place of a status. It reads what the overview reads, but reports no slices, no quickfixes and no findings outside a change."
+    result:
+      changes:
+        type: "array"
+        always: "true"
+        description: "Every open change ticket, in number order; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One open change ticket."
+          fields:
+            number:
+              type: "integer"
+              always: "true"
+              description: "The change ticket's number."
+            folder:
+              type: "string"
+              nullable: "true"
+              always: "true"
+              description: "As \"list <N>\"'s folder."
+            status:
+              type: "object"
+              nullable: "true"
+              always: "true"
+              description: "As in the overview's changes[].status; null when the change has findings, which are then in findings."
+              shape: "open_status"
+            findings:
+              type: "array"
+              always: "true"
+              description: "The findings that belong to the change, each with its hint; empty when there is none, and non-empty exactly when status is null."
+              items:
+                type: "object"
+                always: "true"
+                description: "One finding."
+                shape: "finding"
+  "list --adrs":
+    command: "list"
+    description: "`adp list --adrs [<scope>]`: every ADR on the default branch's head commit, or, given a scope, only the ADRs directly in <scope>/docs/adr/, not those of scopes nested inside it; \".\" selects the root docs/adr/. A scope that isn't a directory on the default branch is an error; one with no docs/adr/ gives an empty list. It reads no issues or PRs, and reports no findings."
+    result:
+      adrs:
+        type: "array"
+        always: "true"
+        description: "The ADRs, ordered by path; empty when there is none."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ADR: a *.md file, other than README.md, directly in a <scope>/docs/adr/ or docs/adr/ directory."
+          shape: "adr"

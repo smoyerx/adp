@@ -124,7 +124,7 @@ shapes:
       op:
         type: "string"
         always: "true"
-        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run), \"label\" (add label to issue, keeping its other labels) or \"assign\" (add the current user as an assignee of issue, keeping its other assignees)."
+        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason) or \"comment\" (post body as a comment on issue)."
       issue:
         type: "integer"
         nullable: "true"
@@ -134,6 +134,26 @@ shapes:
         type: "string"
         always: "false"
         description: "Present when op is \"create\" or \"label\": the label the write adds, such as \"adp:quickfix\"."
+      reason:
+        type: "string"
+        always: "false"
+        description: "Present when op is \"close\": the close reason, \"completed\" or \"not_planned\", as a status's close_reason gives it."
+      change:
+        type: "boolean"
+        always: "false"
+        description: "Present when op is \"close\": true when issue is a change ticket. A change ticket's close comes after every other close, and its closing comment after it."
+      merged_prs:
+        type: "array"
+        always: "false"
+        description: "Present when op is \"close\": the evidence, the PRs merged into the default branch that name issue, in number order. Empty in a write-plan-changed error's writes, which name writes rather than give their evidence."
+        items:
+          type: "integer"
+          always: "true"
+          description: "A PR's number."
+      body:
+        type: "string"
+        always: "false"
+        description: "Present when op is \"comment\": the comment's Markdown text, for people, such as a change ticket's closing comment. No skill reads it back. Empty in an apply run's refusal, which names the write; in a write-failed error it is the text to post by hand if the comment wasn't made."
   target:
     description: "The issue a write plan is for, as \"list <N>\" gives it."
     fields:
@@ -502,6 +522,22 @@ hints:
     hint: "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."
   - code: "closed-ticket"
     hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."
+  - code: "slice-ticket"
+    hint: "Re-run on its change ticket."
+  - code: "in-progress"
+    hint: "Merge or close its open PR, then re-run."
+  - code: "ready-to-start"
+    hint: "Implement it (`implement`), or drop it (`abandon` on the ticket)."
+  - code: "needs-tickets"
+    hint: "Run `tickets`; or mark the slice dropped in a design amendment PR (§4)."
+  - code: "not-designed"
+    hint: "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."
+  - code: "nothing-to-close"
+    hint: "Nothing to close."
+  - code: "nothing-delivered"
+    hint: "Run `abandon` on the change ticket."
+  - code: "outside-adp"
+    hint: "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."
 
 warnings:
   - code: "assigned-to-other"

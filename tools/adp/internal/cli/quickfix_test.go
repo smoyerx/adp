@@ -86,11 +86,25 @@ type writeWant struct {
 	change   string
 	// Each issue's assignees after the run, when not nil.
 	assignees map[int][]string
+
+	// adp closeout: the write plan's acceptance criteria, as
+	// criteriaSummary gives them, checked when not ""; each close's merged
+	// PRs, by issue; text the change's closing comment holds, in the write
+	// plan, or as posted by an apply run; and the same text in a
+	// write-failed error's comment write.
+	criteria  string
+	mergedPRs map[int][]int
+	comment   []string
+	errBody   []string
+	// Each issue's state after the run, "OPEN" or "CLOSED <reason>".
+	states map[int]string
+	// A write plan run after the row's run, and its writes.
+	rerun, rerunWrites []string
 }
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -151,6 +165,10 @@ func writeSummary(v any) string {
 		w.Issue = int(n)
 	}
 	w.Label, _ = m["label"].(string)
+	if r, ok := m["reason"].(string); ok {
+		w.Reason = model.CloseReason(strings.ToUpper(r))
+	}
+	w.Change, _ = m["change"].(bool)
 	return w.String()
 }
 
@@ -234,6 +252,25 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				t.Errorf("json=%v: #%d's assignees %q, want %q", asJSON, n, got, want)
 			}
 		}
+		for n, want := range w.states {
+			if got := strings.TrimSpace(f.facts.Issues[n].State + " " + f.facts.Issues[n].StateReason); got != want {
+				t.Errorf("json=%v: #%d is %q, want %q", asJSON, n, got, want)
+			}
+		}
+		if w.comment != nil && w.made != nil {
+			if missing := containsAll(f.comments[10], w.comment); missing != nil {
+				t.Errorf("json=%v: the comment posted lacks %q:\n%s", asJSON, missing, f.comments[10])
+			}
+		}
+		if w.rerun != nil {
+			res := Run(context.Background(), append(clone(w.rerun), "--json"), nil, nil, f, f)
+			var doc map[string]any
+			_ = json.Unmarshal([]byte(res.Stdout), &doc)
+			result, _ := doc["result"].(map[string]any)
+			if got := listOf(result["writes"], writeSummary); !slices.Equal(got, w.rerunWrites) {
+				t.Errorf("json=%v: the write plan afterwards writes %q, want %q", asJSON, got, w.rerunWrites)
+			}
+		}
 
 		if !asJSON {
 			if w.errCode != "" {
@@ -296,6 +333,17 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 			if got := listOf(e["writes"], errWriteSummary); !slices.Equal(got, w.errWrites) {
 				t.Errorf("error writes %q, want %q", got, w.errWrites)
 			}
+			if w.errBody != nil {
+				body := ""
+				for _, x := range e["writes"].([]any) {
+					if wr := x.(map[string]any)["write"].(map[string]any); wr["op"] == "comment" {
+						body, _ = wr["body"].(string)
+					}
+				}
+				if missing := containsAll(body, w.errBody); missing != nil {
+					t.Errorf("the error's comment write lacks %q:\n%s", missing, body)
+				}
+			}
 			continue
 		}
 		result, _ := doc["result"].(map[string]any)
@@ -338,8 +386,33 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				t.Errorf("change %q, want %q", got, w.change)
 			}
 		}
+		if r.args[0] == "closeout" {
+			if got := criteriaSummary(result["acceptance_criteria"]); w.criteria != "" && got != w.criteria {
+				t.Errorf("acceptance criteria %q, want %q", got, w.criteria)
+			}
+			for _, x := range result["writes"].([]any) {
+				wr := x.(map[string]any)
+				n := int(wr["issue"].(float64))
+				if want, ok := w.mergedPRs[n]; ok && wr["op"] == "close" && fmt.Sprint(wr["merged_prs"]) != fmt.Sprint(intsAsAny(want)) {
+					t.Errorf("#%d's merged PRs %v, want %v", n, wr["merged_prs"], want)
+				}
+				if wr["op"] == "comment" && w.comment != nil {
+					if missing := containsAll(wr["body"].(string), w.comment); missing != nil {
+						t.Errorf("the closing comment lacks %q:\n%s", missing, wr["body"])
+					}
+				}
+			}
+		}
 		if result["commit"] != "0123abcd" {
 			t.Errorf("commit = %v", result["commit"])
 		}
 	}
+}
+
+func intsAsAny(ns []int) []any {
+	out := []any{}
+	for _, n := range ns {
+		out = append(out, float64(n))
+	}
+	return out
 }

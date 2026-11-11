@@ -1,0 +1,76 @@
+# The JSON reference document for the `adp` CLI: `adp closeout`.
+# The format, the envelope, the shapes, the hints and the warnings are in common.yaml.
+
+commands:
+  "closeout <N>":
+    command: "closeout"
+    description: "`adp closeout <N>` without --apply: the write plan for closing finished tickets (#32's spec §2.4). Read-only. Given an open change ticket with a status, it closes, as completed, each of its open slice tickets that is Ready to close, and reports each other open slice ticket: In progress (in-progress), Ready to start (ready-to-start) or Blocked (blocked). A slice Blocked by one that this write plan closes stays Blocked until a later run, so one run closes one link of a chain of slices. Then, if the change would be Ready to close once those tickets close, and at least one of its slice tickets would be closed as completed, it closes the change ticket as completed and posts its closing comment, with the acceptance criteria as evidence. If every slice would instead be dropped or closed as not planned, it reports that nothing was delivered (nothing-delivered) and doesn't close the change. It also reports a change that Needs tickets (needs-tickets), one an open PR names (in-progress), and one that is Specifying or Designing (not-designed). Given an open quickfix ticket with a status, it closes it if it's Ready to close, and otherwise reports it (in-progress or ready-to-start). A slice ticket (slice-ticket), a closed issue (nothing-to-close) or an issue outside ADP (outside-adp) gives no writes and a report. An issue with no kind, or a change or quickfix ticket a finding takes the status of, gives no writes and the findings. A number that is a pull request, or no issue, is an error."
+    result:
+      target:
+        type: "object"
+        always: "true"
+        description: "The issue given."
+        shape: "target"
+      commit:
+        type: "string"
+        always: "true"
+        description: "The default branch's head commit the write plan was read from, and the acceptance criteria with it."
+      writes:
+        type: "array"
+        always: "true"
+        description: "The writes an apply run would make once a human confirms them, in the order made; empty for none: the closes of slice tickets in number order, or of the quickfix ticket, then the change ticket's close (change true), then its closing comment (op comment, body the comment's text). The human may deselect slice or quickfix tickets. Once any Ready to close ticket is deselected, the change would no longer be Ready to close, so its close and comment can't be applied either."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write."
+          shape: "write"
+      reports:
+        type: "array"
+        always: "true"
+        description: "Every open ticket, or the change, that the write plan doesn't close, each with its hint; empty for none. A report on a slice ticket gives that ticket's status, with its blockers; a report on the change ticket gives the change's status."
+        items:
+          type: "object"
+          always: "true"
+          description: "One report."
+          shape: "report"
+      findings:
+        type: "array"
+        always: "true"
+        description: "The findings about the issue, as \"list <N>\" gives them. A finding anywhere in a change or quickfix takes its status away, so the write plan closes nothing in it."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+      acceptance_criteria:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "When the write plan closes the change ticket, the change's acceptance criteria, which the human confirms the change as a whole meets before its close is applied; null otherwise."
+        fields:
+          path:
+            type: "string"
+            always: "true"
+            description: "The path of the change's spec.md on the default branch, at commit."
+          found:
+            type: "boolean"
+            always: "true"
+            description: "True when spec.md has an Acceptance criteria section: the first top-level level-2 heading reading \"Acceptance criteria\", in any case, optionally after a section number such as \"4.\". False when it has none; the change can still be closed, and the human confirms it against spec.md as a whole."
+          text:
+            type: "string"
+            nullable: "true"
+            always: "true"
+            description: "The section's Markdown text, without its heading, up to the next level-1 or level-2 heading; null when found is false."
+  "closeout --apply":
+    command: "closeout"
+    description: "`adp closeout <N> --apply [--close <N>[,<N>…]] [--close-change]` works the write plan out again and makes the named writes only if they all still hold: each --close ticket must still be one the write plan closes, and --close-change, which names the change ticket's close and its closing comment, needs the change to be Ready to close, with something delivered, once the named tickets close. The named tickets may be fewer than the write plan's. Otherwise it writes nothing and gives the error write-plan-changed. The closes are made in the write plan's order, and the closing comment, rendered for the change as it will be, after the change ticket's close. A failed write gives the error write-failed, with each write and whether it was made; if only the comment failed, the change ticket is closed, and the comment write's body is the text to post. Exit status 0 only once every write is made."
+    result:
+      made:
+        type: "array"
+        always: "true"
+        description: "Each write made, in the order made, with its evidence and, for the comment, the text posted."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write made."
+          shape: "write"

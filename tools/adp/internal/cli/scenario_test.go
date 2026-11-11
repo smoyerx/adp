@@ -40,6 +40,9 @@ type fake struct {
 
 	// For adp implement: the current user's login.
 	viewer string
+
+	// For adp closeout: each comment posted, by issue.
+	comments map[int]string
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -1103,7 +1106,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(clone2(rows), quickfixRows...), implementRows...) {
+	for _, r := range append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {

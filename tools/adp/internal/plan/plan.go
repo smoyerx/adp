@@ -15,9 +15,11 @@ import (
 type Op string
 
 const (
-	OpCreate Op = "create" // create an issue with a label
-	OpLabel  Op = "label"  // add a label to an issue
-	OpAssign Op = "assign" // add the current user to an issue's assignees
+	OpCreate  Op = "create"  // create an issue with a label
+	OpLabel   Op = "label"   // add a label to an issue
+	OpAssign  Op = "assign"  // add the current user to an issue's assignees
+	OpClose   Op = "close"   // close an issue with a close reason
+	OpComment Op = "comment" // post a comment on an issue
 )
 
 // Write is one write a write plan makes, or an apply run names.
@@ -26,14 +28,24 @@ type Write struct {
 	Issue int    // the issue written to; 0 for a create until it's made
 	Label string // the label a create or label write adds
 
-	// A create's title and body, given only to an apply run.
+	// A create's title and body, given only to an apply run; a comment's
+	// body, rendered by the write plan.
 	Title, Body string
+
+	// A close: its reason, whether it closes a change ticket, which goes
+	// after every other close, and its evidence, the merged PRs that name
+	// the issue.
+	Reason    model.CloseReason
+	Change    bool
+	MergedPRs []int
 }
 
 // Same reports whether two writes do the same thing to the same issue:
 // writes are compared by what they do, never by evidence (ADR-32-apply-
 // re-plans-named-writes).
-func (w Write) Same(o Write) bool { return w.Op == o.Op && w.Issue == o.Issue && w.Label == o.Label }
+func (w Write) Same(o Write) bool {
+	return w.Op == o.Op && w.Issue == o.Issue && w.Label == o.Label && w.Reason == o.Reason
+}
 
 // String is the write for people.
 func (w Write) String() string {
@@ -47,6 +59,14 @@ func (w Write) String() string {
 		return fmt.Sprintf("add %s to #%d", w.Label, w.Issue)
 	case OpAssign:
 		return fmt.Sprintf("assign the current user to #%d", w.Issue)
+	case OpClose:
+		reason := strings.ReplaceAll(strings.ToLower(string(w.Reason)), "_", " ")
+		if w.Change {
+			return fmt.Sprintf("close change ticket #%d as %s", w.Issue, reason)
+		}
+		return fmt.Sprintf("close #%d as %s", w.Issue, reason)
+	case OpComment:
+		return fmt.Sprintf("post the closing comment on #%d", w.Issue)
 	}
 	return string(w.Op)
 }
@@ -101,6 +121,10 @@ type WritePlan struct {
 	// Only adp implement's write plan gives these.
 	Warnings []Warning
 	Change   *ChangeEvidence // a slice ticket with a status; nil otherwise
+	// Only adp closeout's: the acceptance criteria, when it closes the
+	// change; nil otherwise.
+	Criteria *Criteria
+	adrs     []string // the change's ADRs, for its closing comment
 }
 
 // target works out issue n's kind, state, status and findings, as adp list

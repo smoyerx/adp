@@ -235,3 +235,67 @@ func TestAssignRefused(t *testing.T) {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
 	}
 }
+
+func TestCloseThenCommentShareOneLookup(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I10"}}}`},
+		{match: "closeIssue", data: `{"closeIssue":{"clientMutationId":null}}`},
+		{match: "addComment", data: `{"addComment":{"clientMutationId":null}}`},
+	}}
+	w := NewWriter(c, "o", "r")
+	if err := w.Close(context.Background(), repo, 10, model.CloseCompleted); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Comment(context.Background(), repo, 10, "Closed."); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.sent) != 3 || strings.Contains(c.sent[0], "mutation") || !strings.Contains(c.sent[0], `"number":10`) {
+		t.Fatalf("want one lookup naming #10, then two mutations; sent:\n%s", strings.Join(c.sent, "\n\n"))
+	}
+	for _, want := range []string{"mutation", `"issueId":"I10"`, `"stateReason":"COMPLETED"`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("close lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+	for _, want := range []string{"mutation", `"subjectId":"I10"`, `"body":"Closed."`} {
+		if !strings.Contains(c.sent[2], want) {
+			t.Errorf("comment lacks %s:\n%s", want, c.sent[2])
+		}
+	}
+}
+
+func TestCloseNotPlanned(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I11"}}}`},
+		{match: "closeIssue", data: `{"closeIssue":{"clientMutationId":null}}`},
+	}}
+	if err := NewWriter(c, "o", "r").Close(context.Background(), repo, 11, model.CloseNotPlanned); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.sent[1], `"stateReason":"NOT_PLANNED"`) {
+		t.Errorf("close lacks NOT_PLANNED:\n%s", c.sent[1])
+	}
+}
+
+func TestCloseMissingIssue(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issue"}}}}
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":null}}`, err: notFound},
+	}}
+	err := NewWriter(c, "o", "r").Close(context.Background(), repo, 99, model.CloseCompleted)
+	var nie *model.NotIssueError
+	if !errors.As(err, &nie) || nie.Number != 99 {
+		t.Fatalf("err = %v, want a NotIssueError for #99", err)
+	}
+}
+
+func TestCloseRefused(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I11"}}}`},
+		{match: "closeIssue", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
+	}}
+	err := NewWriter(c, "o", "r").Close(context.Background(), repo, 11, model.CloseCompleted)
+	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (closing #11 as completed)") {
+		t.Fatalf("err = %v, want GitHub refused the write", err)
+	}
+}

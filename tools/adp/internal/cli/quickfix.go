@@ -176,6 +176,16 @@ func writeJSONValue(w plan.Write) map[string]any {
 	if w.Label != "" {
 		out["label"] = w.Label
 	}
+	if w.Op == plan.OpClose {
+		merged := w.MergedPRs
+		if merged == nil {
+			merged = []int{}
+		}
+		out["reason"], out["change"], out["merged_prs"] = strings.ToLower(string(w.Reason)), w.Change, merged
+	}
+	if w.Op == plan.OpComment {
+		out["body"] = w.Body
+	}
 	return out
 }
 
@@ -198,7 +208,7 @@ func planJSON(p plan.WritePlan) map[string]any {
 	}
 	reports := []map[string]any{}
 	for _, r := range p.Reports {
-		reports = append(reports, map[string]any{"issue": r.Issue, "status": statusJSON(r.Status, unblocked),
+		reports = append(reports, map[string]any{"issue": r.Issue, "status": statusJSON(r.Status, unblocked && reportUnblocked(p, r)),
 			"code": r.Code, "message": r.Message, "hint": r.Hint()})
 	}
 	return map[string]any{"target": target, "commit": p.Commit, "writes": writesJSON(p.Writes),

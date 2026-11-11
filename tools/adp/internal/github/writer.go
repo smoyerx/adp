@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
@@ -200,6 +201,64 @@ func (w *Writer) Assign(ctx context.Context, _ model.Repo, n int) error {
 		AddAssigneesToAssignable struct{ ClientMutationID *string }
 	}
 	return w.mutate(ctx, fmt.Sprintf("assigning the current user to #%d", n), q, map[string]any{"input": input}, &resp)
+}
+
+// lookupIssue reads issue n's id, unless it is already known.
+func (w *Writer) lookupIssue(ctx context.Context, n int) error {
+	if _, ok := w.issues[n]; ok {
+		return nil
+	}
+	const q = `query($owner: String!, $name: String!, $number: Int!) {
+  repository(owner: $owner, name: $name) { issue(number: $number) { id } }
+}`
+	var resp struct {
+		Repository *struct {
+			Issue *struct{ ID string }
+		}
+	}
+	err := w.client.DoWithContext(ctx, q, map[string]any{"owner": w.owner, "name": w.name, "number": n}, &resp)
+	var gqlErr *api.GraphQLError
+	if errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "repository.issue") {
+		return &model.NotIssueError{Number: n}
+	}
+	if err != nil {
+		return readError("ids for the write", err)
+	}
+	if resp.Repository == nil {
+		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
+	}
+	if resp.Repository.Issue == nil {
+		return &model.NotIssueError{Number: n}
+	}
+	w.issues[n] = resp.Repository.Issue.ID
+	return nil
+}
+
+// Close closes issue n with the close reason.
+func (w *Writer) Close(ctx context.Context, _ model.Repo, n int, reason model.CloseReason) error {
+	if err := w.lookupIssue(ctx, n); err != nil {
+		return err
+	}
+	const q = `mutation($input: CloseIssueInput!) { closeIssue(input: $input) { clientMutationId } }`
+	input := map[string]any{"issueId": w.issues[n], "stateReason": string(reason)}
+	var resp struct {
+		CloseIssue struct{ ClientMutationID *string }
+	}
+	what := fmt.Sprintf("closing #%d as %s", n, strings.ReplaceAll(strings.ToLower(string(reason)), "_", " "))
+	return w.mutate(ctx, what, q, map[string]any{"input": input}, &resp)
+}
+
+// Comment posts a comment on issue n.
+func (w *Writer) Comment(ctx context.Context, _ model.Repo, n int, body string) error {
+	if err := w.lookupIssue(ctx, n); err != nil {
+		return err
+	}
+	const q = `mutation($input: AddCommentInput!) { addComment(input: $input) { clientMutationId } }`
+	input := map[string]any{"subjectId": w.issues[n], "body": body}
+	var resp struct {
+		AddComment struct{ ClientMutationID *string }
+	}
+	return w.mutate(ctx, fmt.Sprintf("commenting on #%d", n), q, map[string]any{"input": input}, &resp)
 }
 
 // CreatePR opens a pull request from pr.Head to pr.Base, both branches of

@@ -151,7 +151,7 @@ tree, the index or any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newPR(src, w, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newPR(src, w, asJSON))
 	return root
 }
 
@@ -577,6 +577,12 @@ type ticketRow struct {
 // cross-reference its tickets; for any other issue, the open PRs. It also
 // returns the ADRs named for a change or quickfix ticket.
 func readIssue(ctx context.Context, src model.Source, n int) (*model.Facts, []adr, error) {
+	return readIssueWith(ctx, src, n, false)
+}
+
+// readIssueWith is readIssue, also reading, with spec, the spec.md of a
+// change ticket's change, for adp closeout.
+func readIssueWith(ctx context.Context, src model.Source, n int, spec bool) (*model.Facts, []adr, error) {
 	if err := src.RequireClone(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -617,6 +623,9 @@ func readIssue(ctx context.Context, src model.Source, n int) (*model.Facts, []ad
 		tickets = append([]int{change}, issues[change].SubIssues...)
 		if path := rules.DesignPath(paths, change); path != "" {
 			design = []string{path}
+		}
+		if folder, ok := rules.FolderOf(paths, change); ok && spec && change == n {
+			design = append(design, folder.Path+"spec.md")
 		}
 	}
 	// A change or quickfix ticket's ADRs, read with its design.md.

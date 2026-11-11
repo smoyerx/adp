@@ -1,0 +1,298 @@
+package main
+
+import (
+	"bytes"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"adp"
+)
+
+// buildReal builds the embedded source into a new temporary directory.
+func buildReal(t *testing.T) string {
+	t.Helper()
+	out := t.TempDir()
+	if _, err := build(adp.Source, adp.Version(), out); err != nil {
+		t.Fatal(err)
+	}
+	return out
+}
+
+// sharedFiles lists every file in the source's shared references/, with its
+// path inside a built skill.
+func sharedFiles(t *testing.T) map[string][]byte {
+	t.Helper()
+	files := map[string][]byte{}
+	err := fs.WalkDir(adp.Source, "references", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(adp.Source, p)
+		files[p] = data
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	glossary, err := fs.ReadFile(adp.Source, "docs/glossary.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["references/glossary.md"] = glossary
+	return files
+}
+
+// B1: one directory per skill, each with SKILL.md and a references/ holding
+// every shared file and glossary.md, byte for byte. In S1, the bundle has
+// only adp-list.
+func TestB1SkillDirectories(t *testing.T) {
+	out := buildReal(t)
+	shared := sharedFiles(t)
+	for _, name := range []string{"adp-list"} {
+		dir := filepath.Join(out, name)
+		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+		for p, want := range shared {
+			got, err := os.ReadFile(filepath.Join(dir, p))
+			if err != nil {
+				t.Errorf("%s: %v", name, err)
+				continue
+			}
+			if !bytes.Equal(got, want) {
+				t.Errorf("%s/%s differs from the source", name, p)
+			}
+		}
+	}
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, e := range entries {
+		names = append(names, e.Name())
+	}
+	if strings.Join(names, ",") != "adp-list" {
+		t.Errorf("built %v, want [adp-list]", names)
+	}
+}
+
+// B2: every source and built skill passes the Agent Skills validator.
+func TestB2Valid(t *testing.T) {
+	skills, err := fs.ReadDir(adp.Source, "skills")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range skills {
+		files, err := assemble(adp.Source, s.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range validate(files, s.Name()) {
+			t.Errorf("source %s: %v", s.Name(), e)
+		}
+	}
+	out := buildReal(t)
+	for _, s := range skills {
+		for _, e := range validate(os.DirFS(out), s.Name()) {
+			t.Errorf("built %s: %v", s.Name(), e)
+		}
+	}
+}
+
+// harnesses are names no source or built file may contain (spec §2.1, B3).
+var harnesses = []string{"Claude Code", "Codex", "Cursor", "Pi", "Copilot", "Gemini", "Windsurf", "Cline", "Aider", "OpenCode"}
+
+func harnessNames(t *testing.T, fsys fs.FS) {
+	t.Helper()
+	re := regexp.MustCompile(`\b(` + strings.Join(harnesses, "|") + `)\b`)
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(fsys, p)
+		if m := re.Find(data); m != nil {
+			t.Errorf("%s names %q", p, m)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// B3: no harness names in the source tree or the build output.
+func TestB3NoHarnessNames(t *testing.T) {
+	harnessNames(t, adp.Source)
+	harnessNames(t, os.DirFS(buildReal(t)))
+}
+
+// The version: each built SKILL.md has VERSION's value in its body and
+// metadata.adp-version, and no placeholder left.
+func TestVersion(t *testing.T) {
+	out := buildReal(t)
+	data, err := os.ReadFile(filepath.Join(out, "adp-list", "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	fm, body, err := frontmatter(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	meta, _ := fm["metadata"].(map[string]any)
+	if meta["adp-version"] != adp.Version() {
+		t.Errorf("metadata.adp-version is %v, want %s", meta["adp-version"], adp.Version())
+	}
+	if !strings.Contains(body, adp.Version()) {
+		t.Errorf("the body doesn't carry %s", adp.Version())
+	}
+	if bytes.Contains(data, []byte("{{")) {
+		t.Error("a placeholder is left")
+	}
+}
+
+const goodSkill = `---
+name: adp-x
+description: Use it for x.
+metadata:
+  adp-version: "{{adp-version}}"
+---
+Requires adp {{adp-version}}. See [the CLI](references/cli.md).
+`
+
+func fixture(skill string) fstest.MapFS {
+	return fstest.MapFS{
+		"skills/adp-x/SKILL.md": {Data: []byte(skill)},
+		"references/cli.md":     {Data: []byte("cli\n")},
+		"docs/glossary.md":      {Data: []byte("glossary\n")},
+	}
+}
+
+func TestBuildFixture(t *testing.T) {
+	out := t.TempDir()
+	names, err := build(fixture(goodSkill), "9.9.9", out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(names, ",") != "adp-x" {
+		t.Errorf("built %v", names)
+	}
+	got, _ := os.ReadFile(filepath.Join(out, "adp-x", "SKILL.md"))
+	if !strings.Contains(string(got), `adp-version: "9.9.9"`) || !strings.Contains(string(got), "Requires adp 9.9.9.") {
+		t.Errorf("SKILL.md:\n%s", got)
+	}
+}
+
+// Build errors write nothing.
+func TestBuildErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		src  fstest.MapFS
+		want string
+	}{
+		{"unknown placeholder", fixture(goodSkill + "{{other}}\n"), "{{other}}"},
+		{"no version in metadata", fixture(strings.Replace(goodSkill, `"{{adp-version}}"`, `"1.0.0"`, 1)), "metadata.adp-version"},
+		{"invalid source", fixture(strings.Replace(goodSkill, "name: adp-x", "name: adp-y", 1)), "name"},
+		{"shared path collision", func() fstest.MapFS {
+			f := fixture(goodSkill)
+			f["skills/adp-x/references/cli.md"] = &fstest.MapFile{Data: []byte("own\n")}
+			return f
+		}(), "references/cli.md"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			out := t.TempDir()
+			_, err := build(c.src, "9.9.9", out)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("error %v, want one naming %q", err, c.want)
+			}
+			if entries, _ := os.ReadDir(out); len(entries) != 0 {
+				t.Errorf("wrote %d entries", len(entries))
+			}
+		})
+	}
+}
+
+// Only its own skills: other entries in --out are untouched, and a rebuild
+// replaces the skill's directory.
+func TestOnlyItsOwnSkills(t *testing.T) {
+	out := t.TempDir()
+	must := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	must(os.WriteFile(filepath.Join(out, "notes.txt"), []byte("keep\n"), 0o644))
+	must(os.MkdirAll(filepath.Join(out, "other-skill"), 0o755))
+	must(os.WriteFile(filepath.Join(out, "other-skill", "SKILL.md"), []byte("keep\n"), 0o644))
+	must(os.MkdirAll(filepath.Join(out, "adp-x"), 0o755))
+	must(os.WriteFile(filepath.Join(out, "adp-x", "stale.md"), []byte("old\n"), 0o644))
+
+	_, err := build(fixture(goodSkill), "9.9.9", out)
+	must(err)
+
+	for _, p := range []string{"notes.txt", "other-skill/SKILL.md"} {
+		if got, err := os.ReadFile(filepath.Join(out, p)); err != nil || string(got) != "keep\n" {
+			t.Errorf("%s changed: %q, %v", p, got, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(out, "adp-x", "stale.md")); !os.IsNotExist(err) {
+		t.Error("the old adp-x wasn't replaced")
+	}
+	entries, _ := os.ReadDir(out)
+	if len(entries) != 3 {
+		t.Errorf("--out holds %d entries, want 3: no temporary directories left", len(entries))
+	}
+}
+
+func TestValidate(t *testing.T) {
+	long := strings.Repeat("x", 1025)
+	cases := []struct {
+		name  string
+		dir   string
+		skill string
+		want  string
+	}{
+		{"valid", "adp-x", goodSkill, ""},
+		{"no frontmatter", "adp-x", "# x\n", "frontmatter"},
+		{"name not the directory", "adp-y", goodSkill, "name"},
+		{"uppercase name", "Adp-X", strings.Replace(goodSkill, "adp-x", "Adp-X", 1), "name"},
+		{"leading hyphen", "-adp", strings.Replace(goodSkill, "adp-x", "-adp", 1), "name"},
+		{"double hyphen", "adp--x", strings.Replace(goodSkill, "adp-x", "adp--x", 1), "name"},
+		{"no description", "adp-x", strings.Replace(goodSkill, "description: Use it for x.\n", "", 1), "description"},
+		{"long description", "adp-x", strings.Replace(goodSkill, "Use it for x.", long, 1), "description"},
+		{"unknown field", "adp-x", strings.Replace(goodSkill, "metadata:", "version: 1\nmetadata:", 1), "version"},
+		{"metadata not a string", "adp-x", strings.Replace(goodSkill, `"{{adp-version}}"`, "1", 1), "metadata"},
+		{"broken link", "adp-x", goodSkill + "[x](references/none.md)\n", "references/none.md"},
+		{"link outside the skill", "adp-x", goodSkill + "[x](../other/SKILL.md)\n", "outside"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			fsys := fstest.MapFS{
+				c.dir + "/SKILL.md":          {Data: []byte(c.skill)},
+				c.dir + "/references/cli.md": {Data: []byte("cli\n")},
+				"other/SKILL.md":             {Data: []byte("x\n")},
+			}
+			errs := validate(fsys, c.dir)
+			if c.want == "" {
+				if len(errs) > 0 {
+					t.Fatalf("errors: %v", errs)
+				}
+				return
+			}
+			found := false
+			for _, e := range errs {
+				found = found || strings.Contains(e.Error(), c.want)
+			}
+			if !found {
+				t.Errorf("want an error naming %q, got %v", c.want, errs)
+			}
+		})
+	}
+}

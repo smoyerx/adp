@@ -110,7 +110,7 @@ func newRoot(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	}
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json.yaml")
+	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
 	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON))
 	return root
 }

@@ -16,12 +16,18 @@ const (
 	HintNothingToClose    = "nothing-to-close"
 	HintNothingDelivered  = "nothing-delivered"
 	HintOutsideADP        = "outside-adp"
+	HintNothingToAbandon  = "nothing-to-abandon"
+	HintAbandonOutsideADP = "abandon-outside-adp"
+	HintOpenPRNamesTicket = "open-pr-names-ticket"
 )
 
 // Warning codes a write plan gives.
 const (
 	WarningAssignedToOther = "assigned-to-other"
 	WarningOpenPR          = "open-pr"
+	// adp abandon on a slice ticket.
+	WarningUnblocksDependents = "unblocks-dependents"
+	WarningSpecMayOverpromise = "spec-may-overpromise"
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
@@ -49,6 +55,9 @@ var Hints = []HintSpec{
 	{HintNothingToClose, "Nothing to close."},
 	{HintNothingDelivered, "Run `abandon` on the change ticket."},
 	{HintOutsideADP, "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."},
+	{HintNothingToAbandon, "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."},
+	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
+	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},
 }
 
 func hint(code string) string {
@@ -72,6 +81,6 @@ type WarningSpec struct {
 var Warnings = []WarningSpec{
 	{WarningAssignedToOther, "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
 	{WarningOpenPR, "adp implement: an open PR names the ticket; the warning lists them."},
-	{"unblocks-dependents", "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
-	{"spec-may-overpromise", "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
+	{WarningUnblocksDependents, "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
+	{WarningSpecMayOverpromise, "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
 }

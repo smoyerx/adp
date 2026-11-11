@@ -538,6 +538,12 @@ hints:
     hint: "Run `abandon` on the change ticket."
   - code: "outside-adp"
     hint: "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."
+  - code: "nothing-to-abandon"
+    hint: "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."
+  - code: "abandon-outside-adp"
+    hint: "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."
+  - code: "open-pr-names-ticket"
+    hint: "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."
 
 warnings:
   - code: "assigned-to-other"

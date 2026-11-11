@@ -277,7 +277,7 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 
 | Id | Given | Run | Expect |
 |---|---|---|---|
-| CL1 | Merged PR names `#11`; open PR names `#12` | `adp closeout 10` | Write: close `#11` *completed*, with its PR; report `#12` In progress with its hint; no change close |
+| CL1 | Merged PR names `#11`; open PR names `#12` | `adp closeout 10` | Write: close `#11` *completed*, with its PR; report `#12` Blocked by `S1` with its hint; no change close |
 | CL2 | Base | `adp closeout 11` | No writes; hint: re-run on the change ticket |
 | CL3 | `#11` closed *completed*; merged PR names `#12`; none open | `adp closeout 10` | Writes: close `#12`, then `#10` with a closing comment; evidence includes the acceptance criteria |
 | CL4 | `#11`, `#12` closed *completed*; no open PR names `#10` | `adp closeout 10` | Write: close `#10` only |

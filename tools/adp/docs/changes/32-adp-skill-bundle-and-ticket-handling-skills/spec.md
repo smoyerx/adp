@@ -284,7 +284,7 @@ As in #1's spec §3: **CLI** rows are automated tests named by their ids, run of
 | CL5 | As CL3 | `adp closeout 10 --apply --close 12 --close-change` | `#12`, then `#10`, closed *completed*; `#10`'s comment lists `S1` `#11` and `S2` `#12` *completed*, and `ADR-10-a` |
 | CL6 | As CL3 | `adp closeout 10 --apply --close-change` | Refuses: the change isn't Ready to close without `#12` |
 | CL7 | Write plan as CL1; then an open PR names `#11` | `adp closeout 10 --apply --close 11` | Refuses |
-| CL8 | Merged PRs name `#11` and `#12`; none open | `adp closeout 10 --apply --close 11` | `#11` closed; `#12` and `#10` left open |
+| CL8 | `S2` has no blocker (`Blocked by: none`); merged PRs name `#11` and `#12`; none open | `adp closeout 10 --apply --close 11` | `#11` closed; `#12` and `#10` left open |
 | CL9 | Merged PR names `#20` | `adp closeout 20`, then `--apply --close 20` | Write plan: close `#20`; apply closes it *completed*, with no comment |
 | CL10 | As K10 | `adp closeout 10` | No writes; the findings |
 | CL11 | As S7; merged PR names `#11` | `adp closeout 10` | Write: close `#11`; report Needs tickets with its hint |
@@ -350,7 +350,7 @@ Each row runs `adp pr --title T --body-file F` on branch `work`, pushed at its l
 |---|---|---|---|
 | W1 | A token that can only read | Every write command without `--apply` | Works |
 | W2 | A token that can only read | `adp implement 11 --apply --assign` | Error saying the write was refused by GitHub; nothing written; exit 1 |
-| W3 | As CL8 with both named; closing `#12` fails | `adp closeout 10 --apply --close 11,12` | `write-failed`: `#11` closed, `#12` not; exit 1. A new write plan shows only `#12` |
+| W3 | As CL8 with both named; closing `#12` fails | `adp closeout 10 --apply --close 11,12` | `write-failed`: `#11` closed, `#12` not; exit 1. A new write plan closes `#12`, then `#10` |
 | W4 | — | `adp closeout 10 --close 11` without `--apply`, or `--apply` naming nothing | Usage error; exit 1 |
 | W5 | Any state | Every command | Working tree, index, refs and git config unchanged; at most new objects |
 | W6 | — | Every write plan, apply result and error, with `--json` | Validates against the JSON reference |

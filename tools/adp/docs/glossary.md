@@ -1,67 +1,67 @@
 # Glossary: ADP
 
-Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each term is defined once here; the rules behind it are in `tools/adp/docs/adp.md`, at the section given.
+Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each term is defined once here; the rules behind it are in `tools/adp/docs/adp.md`, in the section named; a principle is named by its words.
 
-**`<docs>`** — A scope's `<scope>/docs/` directory, or the root `docs/` for work with no home scope. Where a change's folder, its ADRs and its glossary live. (adp.md §4 Scope)
+**`<docs>`** — A scope's `<scope>/docs/` directory, or the root `docs/` for work with no home scope. Where a change's folder, its ADRs and its glossary live. (Scope)
 
-**ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed. (§5 Issue kinds)
+**ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed. (Issue kinds)
 
-**ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (§7 Interviewing)
+**ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (Interviewing)
 
-**Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's. (§7 Packaging, #32's spec §2.3)
+**Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's. (Packaging; #32's spec §2.3)
 
-**Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI. *Avoid:* plugin, which is one harness's packaging. (§7 Packaging)
+**Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI. *Avoid:* plugin, which is one harness's packaging. (Packaging)
 
-**Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project. (§3)
+**Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project. (Artifact model)
 
-**Change folder** — The folder `<docs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory. (§4 Layout, §5 Issue kinds)
+**Change folder** — The folder `<docs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory. (Layout, Issue kinds)
 
-**Change ticket** — An issue with the `adp:change` label. It holds a change's intent and work state, and its slice tickets are its sub-issues. Its number names the change's folder and ADRs. (§5 Issue kinds)
+**Change ticket** — An issue with the `adp:change` label. It holds a change's intent and work state, and its slice tickets are its sub-issues. Its number names the change's folder and ADRs. (Issue kinds)
 
-**Closing comment** — The comment the `adp` CLI posts on a change ticket it closes: which command closed it, each slice with its ticket and how it finished, and the change's ADRs. For people; no skill reads it. (§5 Status, #32's spec §2.4)
+**Closing comment** — The comment the `adp` CLI posts on a change ticket it closes: which command closed it, each slice with its ticket and how it finished, and the change's ADRs. For people; no skill reads it. (Status; #32's spec §2.4)
 
-**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does. (§5 Closing keywords, #32's spec §2.6)
+**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does. (Closing keywords; #32's spec §2.6)
 
-**Dropped** — Of a slice: marked with a `Dropped:` field in `design.md`, so it won't be built. A dropped slice stays in the design with its id, and is finished. *Avoid:* deleted, removed; slices are never deleted. (§4 Document structure)
+**Dropped** — Of a slice: marked with a `Dropped:` field in `design.md`, so it won't be built. A dropped slice stays in the design with its id, and is finished. *Avoid:* deleted, removed; slices are never deleted. (Document structure)
 
-**Finding** — One shape that needs attention, as reported by the `adp` CLI or a skill: what was found, the issues, PRs, slices or folders it concerns, and a hint. A finding takes away the status of everything in the change or quickfix it belongs to. *Avoid:* error; a finding is an answer, not a failure to give one. (§5 Status, §5 Needs attention)
+**Finding** — One shape that needs attention, as reported by the `adp` CLI or a skill: what was found, the issues, PRs, slices or folders it concerns, and a hint. A finding takes away the status of everything in the change or quickfix it belongs to. *Avoid:* error; a finding is an answer, not a failure to give one. (Status, Needs attention)
 
-**Finished** — Of a slice: its ticket is closed, for any reason, or it is dropped. A slice blocks others until it's finished. (§4 Document structure)
+**Finished** — Of a slice: its ticket is closed, for any reason, or it is dropped. A slice blocks others until it's finished. (Document structure)
 
 **GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They write only to a scratch repository. Contrast *scenario table*. (CLI spec §2.11)
 
-**Hint** — The suggested resolution a finding carries. It helps, but is never a complete list of fixes. (§5 Needs attention)
+**Hint** — The suggested resolution a finding carries. It helps, but is never a complete list of fixes. (Needs attention)
 
-**Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (§7 Implementation, #32's spec §2.2)
+**Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (Implementation; #32's spec §2.2)
 
-**Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name. (§5 Issue kinds)
+**Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name. (Issue kinds)
 
-**Metadata line** — A line on GitHub that ADP reads: `ADP-Ticket:` in a PR's description, or `ADP-Slice:` in a slice ticket's body. One line per fact, read strictly. Everything else ADP writes on GitHub is for people and is never read. (§5 Metadata lines)
+**Metadata line** — A line on GitHub that ADP reads: `ADP-Ticket:` in a PR's description, or `ADP-Slice:` in a slice ticket's body. One line per fact, read strictly. Everything else ADP writes on GitHub is for people and is never read. (Metadata lines)
 
-**Needs attention** — The state of any shape that isn't a normal state. A skill that meets one changes nothing, reports the finding, and suggests a fix. (Principle 2, §5 Needs attention)
+**Needs attention** — The state of any shape that isn't a normal state. A skill that meets one changes nothing, reports the finding, and suggests a fix. (the principle *Exact in the normal case*, Needs attention)
 
-**Normal state** — A shape ADP defines exactly, with a status, and that skills act on. Everything else needs attention. (Principle 2, §5 Status)
+**Normal state** — A shape ADP defines exactly, with a status, and that skills act on. Everything else needs attention. (the principle *Exact in the normal case*, Status)
 
-**Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (§7). (§5 Issue kinds, §5 PRs)
+**Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (Skill set). (Issue kinds, PRs and the `ADP-Ticket:` field)
 
-**Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (§5 Issue kinds, Principle 10)
+**Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (Issue kinds, the principle *A genuinely lighter path*)
 
-**Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (§5 Needs attention, #32's spec §2.3)
+**Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (Needs attention; #32's spec §2.3)
 
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*. (CLI spec §3)
 
-**Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely. (§4 Scope)
+**Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely. (Scope)
 
-**Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it. (§4 Document structure, §7 Slicing)
+**Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it. (Document structure, Slicing)
 
-**Slice ticket** — An unlabeled issue that is a sub-issue of a change ticket and has a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. One per slice that isn't dropped. *Avoid:* task, sub-task. (§5 Issue kinds, §5 Tickets)
+**Slice ticket** — An unlabeled issue that is a sub-issue of a change ticket and has a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. One per slice that isn't dropped. *Avoid:* task, sub-task. (Issue kinds, Tickets)
 
-**Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (§5 Status)
+**Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (Status)
 
-**Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (§5 Status)
+**Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (Status)
 
-**Warning** — Something a skill names, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (§5 Tickets)
+**Warning** — Something a skill names, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (Tickets)
 
 **Write command** — An `adp` command named for an ADP action that writes to GitHub: `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4)
 
-**Write plan** — What a write command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan. (§7 Packaging, #32's spec §2.3)
+**Write plan** — What a write command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan. (Packaging; #32's spec §2.3)

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -24,17 +25,20 @@ import (
 // belongs to, in a fresh full clone that lacks the default branch's head
 // commit, so adp list must fetch it.
 //
-// E6: with a token that can only read, in ADP_READONLY_TOKEN, every command
-// answers. E7: no command changes the clone's refs, FETCH_HEAD, index,
-// config or working tree; it may only add objects.
+// E6 and W1: with a token that can only read, in ADP_READONLY_TOKEN, every
+// command answers, the write commands without --apply included. W2: with
+// that token, an apply run is refused by GitHub and writes nothing. E7 and
+// W5: no command changes the clone's refs, FETCH_HEAD, index, config or
+// working tree, adp pr and the refused apply run included; it may only add
+// objects. (#1's spec §3.9; #32's spec §3.7.)
 func TestLive(t *testing.T) {
 	ctx := context.Background()
 	if token := os.Getenv("ADP_READONLY_TOKEN"); token != "" {
 		t.Setenv("GH_TOKEN", token)
 		os.Unsetenv("GITHUB_TOKEN") // so nothing can fall back to a token that writes
-		t.Log("E6 and E7: every command runs with ADP_READONLY_TOKEN")
+		t.Log("E6, E7, W1, W2 and W5: every command runs with ADP_READONLY_TOKEN")
 	} else {
-		t.Log("E7 only: ADP_READONLY_TOKEN isn't set, so commands use your gh login, which can write and so can't show E6")
+		t.Log("E7 and W5 only: ADP_READONLY_TOKEN isn't set, so commands use your gh login, which can write and so can't show E6, W1 or W2")
 	}
 	for _, k := range []string{"GH_REPO", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"} {
 		os.Unsetenv(k)
@@ -75,7 +79,8 @@ func TestLive(t *testing.T) {
 
 	// The commands whose arguments need no answers from GitHub, then the
 	// overview, which must fetch the head commit.
-	for _, args := range [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"}} {
+	for _, args := range [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
+		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}} {
 		adpRun(t, bin, clone, args...)
 	}
 	overview := adpRun(t, bin, clone, "list")
@@ -129,21 +134,117 @@ func TestLive(t *testing.T) {
 		t.Fatal("the repository has no PRs, so adp check can't be run")
 	}
 	adpRun(t, bin, clone, "check", pr)
+
+	// W1: every write command without --apply, on each ticket above, and
+	// adp quickfix with no issue.
+	adpRun(t, bin, clone, "quickfix")
+	for _, n := range tickets {
+		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon"} {
+			adpRun(t, bin, clone, cmd, n)
+		}
+	}
+
+	// W2: an apply run naming its write plan's writes, which GitHub refuses
+	// to the read-only token, with nothing written.
+	refusedWrite(t, bin, here, clone, repo.Owner+"/"+repo.Name)
+
+	// W5 for adp pr: from a branch GitHub doesn't have, it reads the branch
+	// and its head here and on GitHub, then refuses.
+	git(t, clone, "switch", "-q", "-c", "adp-live-never-pushed")
+	git(t, clone, "-c", "user.name=adp live", "-c", "user.email=adp-live@example.com", "commit", "-q", "--allow-empty", "-m", "Never pushed")
+	doc := adpRunWant(t, bin, clone, "Opened by no one.\n", "pr-refused", "pr", "--ticket", "none", "--title", "Live test", "--body-file", "-")
+	if doc != nil && doc.Error != nil && !slices.ContainsFunc(doc.Error.Reasons, func(r struct{ Code string }) bool { return r.Code == "not-pushed" }) {
+		t.Errorf("adp pr from an unpushed branch: reasons %+v, want not-pushed", doc.Error.Reasons)
+	}
+}
+
+// refusedWrite is W2. It finds an open issue whose adp implement write
+// plan has writes, the newest first, and, with the read-only token only,
+// names exactly those writes in an apply run. GitHub must refuse it: the
+// error is write-failed, saying so, with exit 1, and the issue's labels and
+// assignees are as they were.
+func refusedWrite(t *testing.T, bin, here, clone, repo string) {
+	t.Helper()
+	var target int
+	var flags []string
+	for _, n := range strings.Fields(run(t, here, "gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number", "--jq", ".[].number")) {
+		stdout, _, _ := adpExec(t, bin, clone, "", "implement", n, "--json")
+		var doc struct {
+			Result struct{ Writes []struct{ Op string } }
+		}
+		if json.Unmarshal([]byte(stdout), &doc) != nil || len(doc.Result.Writes) == 0 {
+			continue
+		}
+		target, _ = strconv.Atoi(n)
+		for _, w := range doc.Result.Writes {
+			flags = append(flags, "--"+w.Op) // assign, and label for an issue outside ADP
+		}
+		break
+	}
+	if target == 0 {
+		t.Log("W2 isn't run: no open issue has an adp implement write plan with writes")
+		return
+	}
+	if os.Getenv("ADP_READONLY_TOKEN") == "" {
+		t.Logf("W2 isn't run: without ADP_READONLY_TOKEN, adp implement %d --apply would really write with your gh login", target)
+		return
+	}
+	view := func() string {
+		return run(t, here, "gh", "issue", "view", fmt.Sprint(target), "--repo", repo, "--json", "labels,assignees", "--jq", "[[.labels[].name], [.assignees[].login]]")
+	}
+	before := view()
+	args := append([]string{"implement", fmt.Sprint(target), "--apply"}, flags...)
+	doc := adpRunWant(t, bin, clone, "", "write-failed", args...)
+	if doc != nil && doc.Error != nil && !strings.Contains(doc.Error.Message, "GitHub refused the write") {
+		t.Errorf("adp %s: the error %q doesn't say GitHub refused the write", strings.Join(args, " "), doc.Error.Message)
+	}
+	if after := view(); after != before {
+		t.Errorf("adp %s wrote to #%d: labels and assignees were %s, now %s", strings.Join(args, " "), target, before, after)
+	}
 }
 
 // adpRun runs adp with args in dir, as text and with --json, and checks
-// that it answered and left dir's git state as it was (E7). It returns the
-// JSON result, or nil for --version and --help.
+// that it answered and left dir's git state as it was (E7, W5). It returns
+// the JSON result, or nil for --version and --help.
 func adpRun(t *testing.T, bin, dir string, args ...string) map[string]any {
+	t.Helper()
+	doc := adpRunWant(t, bin, dir, "", "", args...)
+	if doc == nil {
+		return nil
+	}
+	return doc.Result
+}
+
+// adpDoc is one adp --json document.
+type adpDoc struct {
+	Version string
+	Command string
+	Result  map[string]any
+	Error   *struct {
+		Message string
+		Code    string
+		Reasons []struct{ Code string }
+	}
+}
+
+// adpRunWant is adpRun with stdin, for --body-file -, and, when errCode
+// isn't empty, a run that must fail with that error code and exit 1, such
+// as a write GitHub refuses (W2). Either way dir's git state must be left
+// as it was (E7, W5). It returns the JSON document, or nil for --version
+// and --help.
+func adpRunWant(t *testing.T, bin, dir, stdin, errCode string, args ...string) *adpDoc {
 	t.Helper()
 	name := strings.Join(args, " ")
 	help := slices.Contains(args, "--help") || slices.Contains(args, "--version")
 	// adp check exits 1 when the check fails; that is still an answer.
 	answered := func(code int) bool { return code == 0 || (args[0] == "check" && code == 1) }
+	if errCode != "" {
+		answered = func(code int) bool { return code == 1 }
+	}
 
 	before := state(t, dir)
-	stdout, stderr, code := adpExec(t, bin, dir, args...)
-	if !answered(code) || stdout == "" {
+	stdout, stderr, code := adpExec(t, bin, dir, stdin, args...)
+	if !answered(code) || (stdout == "" && (errCode == "" || stderr == "")) {
 		t.Errorf("adp %s: exit %d, stdout %q, stderr %q", name, code, stdout, stderr)
 	}
 	if help {
@@ -151,28 +252,29 @@ func adpRun(t *testing.T, bin, dir string, args ...string) map[string]any {
 		return nil
 	}
 
-	stdout, stderr, code = adpExec(t, bin, dir, append(slices.Clone(args), "--json")...)
-	var doc struct {
-		Version string
-		Command string
-		Result  map[string]any
-		Error   *struct{ Message string }
-	}
-	if err := json.Unmarshal([]byte(stdout), &doc); err != nil {
+	stdout, stderr, code = adpExec(t, bin, dir, stdin, append(slices.Clone(args), "--json")...)
+	var doc adpDoc
+	switch err := json.Unmarshal([]byte(stdout), &doc); {
+	case err != nil:
 		t.Errorf("adp %s --json: not one JSON document: %v\n%s\n%s", name, err, stdout, stderr)
-	} else if !answered(code) || doc.Error != nil || doc.Result == nil || doc.Version != adp.Version() || doc.Command != args[0] {
-		t.Errorf("adp %s --json: exit %d, want an answer from version %s: %s", name, code, adp.Version(), stdout)
-	} else {
-		t.Logf("adp %s: answered, exit %d", name, code)
+	case doc.Version != adp.Version() || doc.Command != args[0] || !answered(code):
+		t.Errorf("adp %s --json: exit %d, want version %s and command %s: %s", name, code, adp.Version(), args[0], stdout)
+	case errCode == "" && (doc.Error != nil || doc.Result == nil):
+		t.Errorf("adp %s --json: exit %d, want an answer: %s", name, code, stdout)
+	case errCode != "" && (doc.Error == nil || doc.Error.Code != errCode || doc.Result != nil):
+		t.Errorf("adp %s --json: exit %d, want the error %s: %s", name, code, errCode, stdout)
+	default:
+		t.Logf("adp %s: exit %d, as expected", name, code)
 	}
 	checkState(t, dir, name, before)
-	return doc.Result
+	return &doc
 }
 
-func adpExec(t *testing.T, bin, dir string, args ...string) (stdout, stderr string, code int) {
+func adpExec(t *testing.T, bin, dir, stdin string, args ...string) (stdout, stderr string, code int) {
 	t.Helper()
 	cmd := exec.Command(bin, args...)
 	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stdin)
 	var out, errOut strings.Builder
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()

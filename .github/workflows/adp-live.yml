@@ -1,7 +1,8 @@
-# The adp CLI's live tests (spec §3.9, E6 and E7): every command against
-# this repository, on live GitHub, in a fresh full clone. The workflow's own
-# token can only read, so it is the read-only token E6 needs, and no
-# personal token is kept for these tests.
+# The adp CLI's live tests (#1's spec §3.9, E6 and E7; #32's spec §3.7, W1,
+# W2 and W5): every command against this repository, on live GitHub, in a
+# fresh full clone. The workflow's own token can only read, so it is the
+# read-only token E6, W1 and W2 need, and no personal token is kept for
+# these tests.
 name: adp-live
 
 on:

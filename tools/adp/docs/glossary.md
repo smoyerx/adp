@@ -8,6 +8,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (Interviewing)
 
+**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket. No skill makes one: `spec` and `design` act only before their file merges, and point to an amendment after. A design amendment that adds slices is followed by a `tickets` run. (PRs and the `ADP-Ticket:` field, Document structure; #54's spec §2.2)
+
 **Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's. (Packaging; #32's spec §2.3)
 
 **Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI. *Avoid:* plugin, which is one harness's packaging. (Packaging)
@@ -52,6 +54,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely. (Scope)
 
+**Skill command** — The `adp` command named for a skill, which makes that skill's input decision and prints its write plan: `adp spec`, `adp design`, `adp adr`, `adp tickets`, `adp quickfix`, `adp implement`, `adp closeout` and `adp abandon`. Read-only without `--apply`; `adp design` and `adp adr` never write. Contrast *write command*, the ones that can. *Avoid:* check, which is `adp check`'s. (Packaging; #54's spec §2.3)
+
 **Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it. (Document structure, Slicing)
 
 **Slice ticket** — An unlabeled issue that is a sub-issue of a change ticket and has a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. One per slice that isn't dropped. *Avoid:* task, sub-task. (Issue kinds, Tickets)
@@ -62,6 +66,6 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Warning** — Something a skill names, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (Tickets)
 
-**Write command** — An `adp` command named for an ADP action that writes to GitHub: `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4)
+**Write command** — A skill command that can write to GitHub, given `--apply`: `adp spec`, `adp tickets`, `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4; #54's spec §2.3)
 
-**Write plan** — What a write command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan. (Packaging; #32's spec §2.3)
+**Write plan** — What a skill command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan. (Packaging; #32's spec §2.3)

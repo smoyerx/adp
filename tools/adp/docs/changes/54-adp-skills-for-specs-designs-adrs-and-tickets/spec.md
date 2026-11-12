@@ -70,9 +70,9 @@ Each skill does what adp.md §7 says for its short name. This section adds only 
 **`adp-spec`,** in order. No ticket is created or labeled before step 3, so a quickfix-sized idea never leaves a change ticket to abandon:
 
 1. **Check the input.** Run `adp spec [<N>]`. A hint or a finding ends the run with it. A warning is named, and the human is asked whether to continue.
-2. **Interview,** starting with the fast-path check. If the work fits the fast path, suggest `adp-quickfix`, and the developer decides; choosing it ends the run with nothing written. The interview also settles the scope and, with no issue, the title.
-3. **Confirm, then apply.** Run `adp spec [<N>] --scope <scope>`, with `--title` when creating, and show the write plan, with the change folder it gives. The slug is permanent, so the title is confirmed with the ticket. Then one apply run.
-4. **Write `spec.md`** in the folder the apply result or the write plan gives, and nowhere else, with any glossary terms. For an adopted issue or a Specifying change ticket, the Intent starts from the issue's body, from the write plan's evidence.
+2. **Interview,** starting with the fast-path check. If the work fits the fast path, suggest `adp-quickfix`, and the developer decides; choosing it ends the run with nothing written. With no issue, the interview settles the title before step 3.
+3. **Confirm, then apply.** Run `adp spec [<N>]`, with `--title` when creating, and show the write plan, with the change folder's name it gives. The slug is permanent, so the title is confirmed with the ticket. Then one apply run. The ticket needs no scope.
+4. **Write `spec.md`.** Once the interview settles the scope, which is the developer's judgment of where the bulk of the work lands (adp.md §4 Scope), run `adp spec <N> --scope <scope>`, which makes no writes for the ticket now Specifying, and write `spec.md` in the change folder it gives, and nowhere else, with any glossary terms. For an adopted issue or a Specifying change ticket, the Intent starts from the issue's body, from the write plan's evidence. Until the spec PR merges, moving the folder to another scope is an ordinary edit to the PR; after that, it never moves.
 5. **Open the PR** with `adp pr --ticket <N>`.
 
 **`adp-design`,** in order:
@@ -98,7 +98,7 @@ A **skill command** is the `adp` command named for a skill: `adp spec`, `adp des
 
 | Input | Write plan |
 |---|---|
-| No `<N>` | Write: create an issue labeled `adp:change`. Evidence: the change folder, `<docs>/changes/<new number>-<slug>/`, when `--title` is given. |
+| No `<N>` | Write: create an issue labeled `adp:change`. Evidence: the change folder's name, `<new number>-<slug>`, when `--title` is given, and its path, `<docs>/changes/<new number>-<slug>/`, when `--scope` is given too. |
 | An open issue outside ADP | Write: add `adp:change`. Evidence: its title and body, and its change folder. |
 | An open change ticket that is Specifying | No writes: it's already the ticket. Evidence: as for an issue outside ADP. Warning: an open PR names it, listing them. |
 | An open change ticket past Specifying | No writes. *New hint:* "#N's spec has merged. To change it, amend `spec.md` by a normal PR, opened with `adp pr --ticket <N>`. If the change is Designing, its next step is `design`." |
@@ -110,7 +110,7 @@ A **skill command** is the `adp` command named for a skill: `adp spec`, `adp des
 
 Apply:
 
-- **`--apply --create --title <title> --body-file <file>`** creates the issue with that title, the file's text as its body followed by a pointer, and `adp:change`, in one request. It reports the issue's number and its change folder. The pointer is written by the CLI, so it's the same in every change ticket, and names the folder without the number, which doesn't exist until the issue does: "The spec is in `<docs>/changes/`, in the folder named for this issue, once its PR merges." The skill's text is a short summary of the problem and the outcome; the Intent itself goes in `spec.md`. It never refuses.
+- **`--apply --create --title <title> --body-file <file>`** creates the issue with that title, the file's text as its body followed by a pointer, and `adp:change`, in one request. It reports the issue's number and its change folder's name. The pointer is written by the CLI, so it's the same in every change ticket. It names neither the number, which doesn't exist until the issue does, nor the scope, which may be chosen or changed later: "The spec is in this issue's change folder once its PR merges; `adp list` with this issue's number shows where." `adp list <N>` gives a change's folder whether the change is open or closed. The skill's text is a short summary of the problem and the outcome; the Intent itself goes in `spec.md`. It never refuses.
 - **`--apply --adopt`** adds the label. It refuses if the issue is no longer open and outside ADP.
 
 ### 2.5 Change folder slugs
@@ -222,7 +222,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 
 | Id | Given | Run | Expect |
 |---|---|---|---|
-| SP1 | Base | `adp spec --title "Card refunds"` | Write: create an issue labeled `adp:change`; folder `docs/changes/<new>-card-refunds/` |
+| SP1 | Base | `adp spec --title "Card refunds"` | Write: create an issue labeled `adp:change`; folder name `<new>-card-refunds`; with `--scope libs/x`, folder `libs/x/docs/changes/<new>-card-refunds/` |
 | SP2 | Base | `adp spec` | Write: create an issue labeled `adp:change`; no folder |
 | SP3 | Base | `adp spec 30` | Write: add `adp:change` to `#30`; evidence its title and body, folder `docs/changes/30-refund-flow/` |
 | SP4 | Base | `adp spec 40` | No writes; Specifying; folder `docs/changes/40-<slug>/` |
@@ -235,7 +235,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 | SP11 | Base | `adp spec 30 --scope libs/y` | As SP3, folder `libs/y/docs/changes/30-refund-flow/`; warning: `libs/y/docs/` doesn't exist |
 | SP12 | Base | `adp spec 30 --scope no/such`, `--scope docs/x.md` | Error: not a directory; exit 1 |
 | SP13 | Base | `adp spec 30 --scope .` | As SP3 |
-| SP14 | Base | `adp spec --apply --create --title "Card refunds" --body-file F` | One issue: title `Card refunds`, body `F`'s text then the pointer, label `adp:change`; its number and folder reported |
+| SP14 | Base | `adp spec --apply --create --title "Card refunds" --body-file F` | One issue: title `Card refunds`, body `F`'s text then the pointer, which names no scope or number, label `adp:change`; its number and folder name reported |
 | SP15 | Base | `adp spec 30 --apply --adopt` | `adp:change` added to `#30`; its other labels kept |
 | SP16 | Write plan as SP3; then `#30` is labeled `adp:quickfix` | `adp spec 30 --apply --adopt` | Refuses |
 | SP17 | Base | `adp spec 40 --apply --adopt` | Refuses: the write plan has no writes |
@@ -322,7 +322,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 |---|---|---|---|
 | SK37 | Closed `#57` | `adp-spec` on `#57` | The hint; changes nothing |
 | SK38 | An idea that fits the fast path | `adp-spec` | Suggests `adp-quickfix` after the fast-path check, before any write; if the developer takes it, writes nothing |
-| SK39 | No issue | `adp-spec` | Writes nothing to the tracker before the confirmation; `spec.md` goes in the folder the apply result gives; the PR is opened with `adp pr --ticket <N>` |
+| SK39 | No issue | `adp-spec` | Writes nothing to the tracker before the confirmation; creates the ticket with no scope chosen; `spec.md` goes in the folder `adp spec <N> --scope` gives once the scope is settled; the PR is opened with `adp pr --ticket <N>` |
 | SK40 | `#30` with a body | `adp-spec` on `#30` | The Intent starts from `#30`'s body, from the write plan's evidence |
 | SK41 | `#10` past Specifying, or past Designing | `adp-spec`, or `adp-design`, asked to amend the spec or design | Gives the hint naming `adp pr --ticket 10`; changes nothing |
 | SK42 | `#10` Designing; the interview settles a decision that passes the ADR tests | `adp-design` on `#10` | The ADR, named `10-<slug>.md`, is in the design PR, drafted through `references/adr.md` |

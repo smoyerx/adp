@@ -6,6 +6,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed. (Issue kinds)
 
+**ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any scope. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited. (Naming, ADR template, Frontmatter)
+
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (Interviewing)
 
 **Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket. No skill makes one: `spec` and `design` act only before their file merges, and point to an amendment after. A design amendment that adds slices is followed by a `tickets` run. (PRs and the `ADP-Ticket:` field, Document structure; #54's spec §2.2)

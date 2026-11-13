@@ -104,11 +104,14 @@ type writeWant struct {
 	// adp abandon's write plan: its stops ("#N code #PR…"), merged
 	// entries ("#N state #PR…") and ADR names, checked whole.
 	stops, merged, adrs []string
+
+	// adp adr's evidence, as adrEvidence gives it; checked for every adr row.
+	evidence string
 }
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -383,6 +386,9 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 			if m["hint"] != (plan.Report{Code: m["code"].(string)}).Hint() {
 				t.Errorf("report %v: hint isn't its code's", m)
 			}
+			if m["issue"] == nil {
+				return fmt.Sprintf("- %s", m["code"])
+			}
 			return fmt.Sprintf("#%d %s", int(m["issue"].(float64)), m["code"])
 		})
 		if !slices.Equal(reports, orEmpty(w.reports)) {
@@ -414,6 +420,11 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				if !slices.Equal(pair.got, orEmpty(pair.want)) {
 					t.Errorf("%s %q, want %q", name, pair.got, pair.want)
 				}
+			}
+		}
+		if r.args[0] == "adr" {
+			if got := adrEvidence(result); got != w.evidence {
+				t.Errorf("evidence %q, want %q", got, w.evidence)
 			}
 		}
 		if r.args[0] == "closeout" || r.args[0] == "abandon" {

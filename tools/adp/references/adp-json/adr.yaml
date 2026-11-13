@@ -1,0 +1,60 @@
+# The JSON reference document for the `adp` CLI: `adp adr`.
+# The format, the envelope, the shapes and the hints are in common.yaml.
+
+commands:
+  "adr [<N>]":
+    command: "adr"
+    description: "`adp adr [<N>]`: the write plan for recording an ADR for a ticket (#54's spec §2.7). It never writes, and has no --apply. It decides from the issue's kind, state and PRs, never its status. It takes an open change ticket, whatever its status, or an open quickfix ticket that no PR names, open or merged: then adrs and folder give the evidence. Any other input gives no evidence and a report: no <N> or an open issue outside ADP (adr-no-ticket), an open slice ticket (adr-slice-ticket), an open quickfix ticket that a PR names (quickfix-named-by-pr), or a closed issue (closed-ticket). Findings are listed in every case, and stop it only when the issue has no kind (both-labels): then there is no report and no evidence. A number that is a pull request, or no issue, is an error."
+    result:
+      target:
+        type: "object"
+        nullable: "true"
+        always: "true"
+        description: "The issue given; null when no <N> was given."
+        shape: "target"
+      commit:
+        type: "string"
+        always: "true"
+        description: "The default branch's head commit the write plan was read from. A skill reads ADRs and the change's documents at this commit, never from the working tree."
+      writes:
+        type: "array"
+        always: "true"
+        description: "Always empty: adp adr never writes."
+        items:
+          type: "object"
+          always: "true"
+          description: "One write; there are none."
+          shape: "write"
+      reports:
+        type: "array"
+        always: "true"
+        description: "Why the input isn't taken, each with its hint; empty otherwise. At most one. When it isn't empty, adrs and folder are null."
+        items:
+          type: "object"
+          always: "true"
+          description: "One report."
+          shape: "report"
+      findings:
+        type: "array"
+        always: "true"
+        description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. They are listed whether or not the input is taken; a skill names them. Only an issue with no kind (both-labels) is stopped by its findings, with adrs null and no report."
+        items:
+          type: "object"
+          always: "true"
+          description: "One finding."
+          shape: "finding"
+      adrs:
+        type: "array"
+        nullable: "true"
+        always: "true"
+        description: "When the input is taken, the ADRs already named for the ticket, files <N>-*.md in any <docs>/adr/, ordered by path; empty for none. A new ADR's slug must differ from theirs. Null when the input isn't taken: a skill stops on a null adrs."
+        items:
+          type: "object"
+          always: "true"
+          description: "One ADR."
+          shape: "adr"
+      folder:
+        type: "string"
+        nullable: "true"
+        always: "true"
+        description: "When a change ticket is taken and the change has one change folder on the default branch, its path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\"; the change's scope is the path above docs/. Null for a quickfix ticket, for a change ticket with no change folder yet, and when the input isn't taken."

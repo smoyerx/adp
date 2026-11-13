@@ -180,8 +180,9 @@ shapes:
     fields:
       issue:
         type: "integer"
+        nullable: "true"
         always: "true"
-        description: "The issue the report is about."
+        description: "The issue the report is about; null only for \"adr [<N>]\" given no <N>."
       status:
         type: "object"
         nullable: "true"
@@ -544,6 +545,10 @@ hints:
     hint: "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."
   - code: "open-pr-names-ticket"
     hint: "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."
+  - code: "adr-no-ticket"
+    hint: "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."
+  - code: "adr-slice-ticket"
+    hint: "Give its change ticket: a change's ADRs are named for the change."
 
 warnings:
   - code: "assigned-to-other"

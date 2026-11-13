@@ -130,6 +130,9 @@ type WritePlan struct {
 	Stops  []Stop
 	Merged []Merged
 	ADRs   []string
+	// Only adp adr's: the change folder of a change ticket it takes; "" when
+	// there is none. Its ADRs are nil when it doesn't take the input.
+	Folder string
 }
 
 // target works out issue n's kind, state, status and findings, as adp list

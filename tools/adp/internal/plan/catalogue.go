@@ -19,6 +19,9 @@ const (
 	HintNothingToAbandon  = "nothing-to-abandon"
 	HintAbandonOutsideADP = "abandon-outside-adp"
 	HintOpenPRNamesTicket = "open-pr-names-ticket"
+	// #54's spec §2.7: adp adr.
+	HintADRNoTicket    = "adr-no-ticket"
+	HintADRSliceTicket = "adr-slice-ticket"
 )
 
 // Warning codes a write plan gives.
@@ -58,6 +61,8 @@ var Hints = []HintSpec{
 	{HintNothingToAbandon, "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."},
 	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
 	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},
+	{HintADRNoTicket, "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."},
+	{HintADRSliceTicket, "Give its change ticket: a change's ADRs are named for the change."},
 }
 
 func hint(code string) string {

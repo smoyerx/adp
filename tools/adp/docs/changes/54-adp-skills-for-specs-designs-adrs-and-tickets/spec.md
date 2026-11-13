@@ -163,7 +163,7 @@ A slice's existing ticket is the change ticket's slice ticket with its id (adp.m
 
 - **Is a sub-issue of the change ticket from the start:** created and linked in one request, so a failure can never leave a slice ticket outside its change, where no ADP command would see it and a re-run would create it again.
 - **Title:** the slice's title, the text after the slice heading's first colon (#1's spec §2.6.2).
-- **Body:** adp.md §5's slice ticket body: `ADP-Slice: S<n>`, a blank line, then links to `spec.md` and to the slice in `design.md`, at the default branch on the repository's host. The slice's anchor is the one GitHub's own render of `design.md` gives its heading, not a slug worked out by hand.
+- **Body:** adp.md §5's slice ticket body: `ADP-Slice: S<n>`, a blank line, then links to `spec.md` and to the slice in `design.md`, at the default branch on the repository's host. The slice's anchor is the one GitHub's own render of `design.md` gives its heading, not a slug worked out by hand. If the render can't be fetched, or can't be matched to the design's headings, the link goes to `design.md` with no anchor and still names the slice, and a *new* warning says so: a plain link is never wrong, while a guessed anchor could be.
 - **Blocked-by edges:** one native blocked-by dependency for each slice in its `Blocked by:` that isn't dropped, on that slice's ticket, existing or just created.
 
 **Order.** Tickets are created so each slice's blockers come first, ties in ascending id order, and each ticket's edges are written straight after it. A failed write stops the run with `write-failed` (#32's spec §2.3), listing the tickets and edges made and not made. A re-run creates only the tickets still missing; an edge that wasn't made isn't written again, since `tickets` never edits an existing ticket (adp.md §5 Tickets), so the error names each one for a person to add by hand.
@@ -304,6 +304,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 | T15 | As T3; writing `S2`'s edge fails | `adp tickets 10 --apply --create S1,S2` | `write-failed`: both tickets made, the edge not, named for a person; exit 1. A new write plan has no writes |
 | T16 | Write plan as T1; then the design adds `S4`, with no ticket | `adp tickets 10 --apply --create S3` | Refuses: the set differs |
 | T17 | As T1 | `adp tickets 10 --apply --create S3,S9` | Refuses: `S9` isn't in the write plan |
+| T18 | As T1; GitHub's render of `design.md` can't be fetched, or has fewer heading anchors than the design has headings | `adp tickets 10` | As T1, with the design link naming `S3` and no anchor, and a warning saying why |
 
 ### 3.6 Reads, writes and the bundle
 

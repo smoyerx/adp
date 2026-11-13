@@ -58,6 +58,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Skill command** — The `adp` command named for a skill, which makes that skill's input decision and prints its write plan: `adp spec`, `adp design`, `adp adr`, `adp tickets`, `adp quickfix`, `adp implement`, `adp closeout` and `adp abandon`. Read-only without `--apply`; `adp design` and `adp adr` never write. Contrast *write command*, the ones that can. *Avoid:* check, which is `adp check`'s. (Packaging; #54's spec §2.3)
 
+**Slug** — The words after the number in a change folder's or an ADR's name, such as `card-refunds` in `31-card-refunds`. A change folder's slug is worked out from its change ticket's title when `spec` creates or adopts the ticket, and never changes, even when the title is edited. An ADR's slug is chosen when it's written, unique among the ADRs named for its ticket. (Naming; #54's spec §2.5)
+
 **Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it. (Document structure, Slicing)
 
 **Slice ticket** — An unlabeled issue that is a sub-issue of a change ticket and has a valid `ADP-Slice:` line whose id no other sub-issue of that change ticket has. One per slice that isn't dropped. *Avoid:* task, sub-task. (Issue kinds, Tickets)

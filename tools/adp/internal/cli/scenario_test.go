@@ -181,8 +181,9 @@ func base() *fake {
 		facts: &model.Facts{
 			Repo:   model.Repo{Host: "github.com", Owner: "acme", Name: "shop", DefaultBranch: "main", HeadOID: "0123abcd"},
 			Issues: map[int]*model.Issue{},
-			Paths:  []string{"README.md", "docs/changes/10-pay/spec.md", designPath},
-			Files:  map[string][]byte{designPath: design("D1")},
+			// libs/x/docs/ exists, and libs/y/ with no docs/ (#54's spec §3).
+			Paths: []string{"README.md", "docs/changes/10-pay/spec.md", designPath, "libs/x/docs/glossary.md", "libs/y/main.go"},
+			Files: map[string][]byte{designPath: design("D1")},
 		},
 		prs:       map[int]bool{5: true},
 		errs:      map[string]error{},
@@ -199,6 +200,7 @@ func base() *fake {
 	f.issue(12, "ADP-Slice: S2")
 	f.issue(20, "", model.LabelQuickfix)
 	f.issue(30, "")
+	f.facts.Issues[30].Title = "Refund flow"
 	f.link(10, 11)
 	f.link(10, 12)
 	return f
@@ -1106,7 +1108,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...) {
+	for _, r := range append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {

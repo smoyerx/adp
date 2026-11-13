@@ -125,7 +125,7 @@ func (r *Reader) Repo(ctx context.Context) (name, oid string, err error) {
 }
 
 const issueFields = `fragment issueFields on Issue {
-  id number state stateReason body
+  id number title state stateReason body
   labels(first: 100) { pageInfo { hasNextPage endCursor } nodes { name } }
   assignees(first: 10) { nodes { login } }
 }`
@@ -145,6 +145,7 @@ type labelConn struct {
 type issueNode struct {
 	ID          string
 	Number      int
+	Title       string
 	State       string
 	StateReason *string
 	Body        string
@@ -387,7 +388,7 @@ func (b *builder) add(n *issueNode, parent int) {
 		i = &model.Issue{Number: n.Number}
 		b.issues[n.Number] = i
 	}
-	i.State, i.Body = n.State, n.Body
+	i.Title, i.State, i.Body = n.Title, n.State, n.Body
 	i.StateReason = ""
 	if n.StateReason != nil && n.State == "CLOSED" {
 		i.StateReason = *n.StateReason

@@ -34,7 +34,7 @@ Follow [`references/interviewing.md`](references/interviewing.md), its `quickfix
 - **Without `--adr`:** the work is one ticket's worth, with no decision that passes the ADR tests.
 - **With `--adr`:** the work is exactly one decision, with no code. Work that has code as well as a decision belongs in the full flow.
 
-If the work doesn't fit, say why, and suggest the full flow, a change with a spec and a design. The developer decides. Until the `spec` skill exists, the full flow starts by hand. If they go that way, change nothing and stop.
+If the work doesn't fit, say why, and suggest the full flow, a change with a spec and a design, which `adp-spec` starts. The developer decides. If they go that way, change nothing and stop: `adp-spec` with no issue, or with the issue you were given, takes it from there.
 
 ## 4. Confirm and apply
 

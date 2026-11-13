@@ -208,7 +208,11 @@ func planJSON(p plan.WritePlan) map[string]any {
 	}
 	reports := []map[string]any{}
 	for _, r := range p.Reports {
-		reports = append(reports, map[string]any{"issue": r.Issue, "status": statusJSON(r.Status, unblocked && reportUnblocked(p, r)),
+		var issue any = r.Issue
+		if r.Issue == 0 {
+			issue = nil // adp adr given no issue
+		}
+		reports = append(reports, map[string]any{"issue": issue, "status": statusJSON(r.Status, unblocked && reportUnblocked(p, r)),
 			"code": r.Code, "message": r.Message, "hint": r.Hint()})
 	}
 	return map[string]any{"target": target, "commit": p.Commit, "writes": writesJSON(p.Writes),

@@ -80,7 +80,7 @@ func TestLive(t *testing.T) {
 	// The commands whose arguments need no answers from GitHub, then the
 	// overview, which must fetch the head commit.
 	for _, args := range [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
-		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}} {
+		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}} {
 		adpRun(t, bin, clone, args...)
 	}
 	overview := adpRun(t, bin, clone, "list")
@@ -135,11 +135,12 @@ func TestLive(t *testing.T) {
 	}
 	adpRun(t, bin, clone, "check", pr)
 
-	// W1: every write command without --apply, on each ticket above, and
-	// adp quickfix with no issue.
+	// W1 and #54's W7: every skill command without --apply, on each ticket
+	// above, and adp quickfix and adp adr with no issue.
 	adpRun(t, bin, clone, "quickfix")
+	adpRun(t, bin, clone, "adr")
 	for _, n := range tickets {
-		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon"} {
+		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr"} {
 			adpRun(t, bin, clone, cmd, n)
 		}
 	}

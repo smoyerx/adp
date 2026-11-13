@@ -179,8 +179,14 @@ func readReference(dir string) (*refDoc, []string) {
 		}
 		if f.Items != nil {
 			sub := ""
-			if origin != "" {
+			switch {
+			case origin != "":
 				sub = origin + "[]"
+			case f.Items.Shape != "":
+				// An item of a shape is documented by the shape, so an
+				// array that is always empty, such as adp adr's writes,
+				// counts as seen once another site produced that item.
+				sub = "items of shape " + f.Items.Shape
 			}
 			items := expand(path+"[]", *f.Items, depth+1, sub)
 			f.Items = &items

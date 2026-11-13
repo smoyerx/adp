@@ -151,7 +151,7 @@ tree, the index or any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON))
 	return root
 }
 
@@ -292,19 +292,6 @@ func listADRs(ctx context.Context, src model.Source, scope string, hasScope bool
 	}
 	list, _, err := readADRs(ctx, src, repo, all)
 	return list, err
-}
-
-// namedFor gives the ADRs named for ticket n: files <n>-*.md in any
-// docs/adr/ (spec §2.7).
-func namedFor(paths []string, n int) []grammar.ADR {
-	var out []grammar.ADR
-	prefix := fmt.Sprintf("%d-", n)
-	for _, a := range grammar.ADRs(paths) {
-		if strings.HasPrefix(strings.TrimPrefix(a.Path, a.Dir), prefix) {
-			out = append(out, a)
-		}
-	}
-	return out
 }
 
 func adrsJSON(list []adr) []map[string]any {
@@ -631,7 +618,7 @@ func readIssueWith(ctx context.Context, src model.Source, n int, spec bool) (*mo
 	// A change or quickfix ticket's ADRs, read with its design.md.
 	named := []grammar.ADR{}
 	if change == n || change == 0 {
-		named = namedFor(paths, n)
+		named = rules.NamedFor(paths, n)
 	}
 	var adrs []adr
 	if adrs, facts.Files, err = readADRs(ctx, src, repo, named, design...); err != nil {

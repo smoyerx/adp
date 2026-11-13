@@ -22,6 +22,10 @@ const (
 	// #54's spec §2.7: adp adr.
 	HintADRNoTicket    = "adr-no-ticket"
 	HintADRSliceTicket = "adr-slice-ticket"
+	// #54's spec §2.4: adp spec.
+	HintSpecMerged    = "spec-merged"
+	HintSpecADPTicket = "spec-adp-ticket"
+	HintSpecClosed    = "spec-closed"
 )
 
 // Warning codes a write plan gives.
@@ -31,6 +35,8 @@ const (
 	// adp abandon on a slice ticket.
 	WarningUnblocksDependents = "unblocks-dependents"
 	WarningSpecMayOverpromise = "spec-may-overpromise"
+	// adp spec: <docs> doesn't exist yet.
+	WarningDocsMissing = "docs-missing"
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
@@ -63,6 +69,9 @@ var Hints = []HintSpec{
 	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},
 	{HintADRNoTicket, "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."},
 	{HintADRSliceTicket, "Give its change ticket: a change's ADRs are named for the change."},
+	{HintSpecMerged, "To change it, amend `spec.md` by a normal PR, opened with `adp pr --ticket <N>`. If the change is Designing, its next step is `design`."},
+	{HintSpecADPTicket, "To move a quickfix or slice to the full flow, run `abandon` on it, then run `spec` with no issue."},
+	{HintSpecClosed, "A closed ticket stays closed. For new work, run `spec` with no issue."},
 }
 
 func hint(code string) string {
@@ -85,7 +94,8 @@ type WarningSpec struct {
 // test.
 var Warnings = []WarningSpec{
 	{WarningAssignedToOther, "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
-	{WarningOpenPR, "adp implement: an open PR names the ticket; the warning lists them."},
+	{WarningOpenPR, "adp implement, and adp spec on a change ticket that is Specifying: an open PR names the ticket; the warning lists them."},
 	{WarningUnblocksDependents, "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
 	{WarningSpecMayOverpromise, "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
+	{WarningDocsMissing, "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."},
 }

@@ -105,13 +105,21 @@ type writeWant struct {
 	// entries ("#N state #PR…") and ADR names, checked whole.
 	stops, merged, adrs []string
 
-	// adp adr's evidence, as adrEvidence gives it; checked for every adr row.
+	// adp adr's evidence, as adrEvidence gives it, or adp spec's, as
+	// specEvidence gives it; checked for every adr and spec row.
 	evidence string
+
+	// adp spec's apply result: its folder_name, checked when not "".
+	folderName string
+	// Text the text output holds.
+	text []string
+	// Each issue's labels after the run, when not nil.
+	labels map[int][]string
 }
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -259,6 +267,11 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				t.Errorf("json=%v: #%d's assignees %q, want %q", asJSON, n, got, want)
 			}
 		}
+		for n, want := range w.labels {
+			if got := f.facts.Issues[n].Labels; !slices.Equal(got, want) {
+				t.Errorf("json=%v: #%d's labels %q, want %q", asJSON, n, got, want)
+			}
+		}
 		for n, want := range w.states {
 			if got := strings.TrimSpace(f.facts.Issues[n].State + " " + f.facts.Issues[n].StateReason); got != want {
 				t.Errorf("json=%v: #%d is %q, want %q", asJSON, n, got, want)
@@ -306,7 +319,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 					t.Errorf("stdout lacks the change folder %q:\n%s", folder, res.Stdout)
 				}
 			}
-			for _, s := range append(append(clone(w.writes), w.made...), w.findings...) {
+			for _, s := range append(append(append(clone(w.writes), w.made...), w.findings...), w.text...) {
 				if !strings.Contains(res.Stdout, s) {
 					t.Errorf("stdout lacks %q:\n%s", s, res.Stdout)
 				}
@@ -373,6 +386,9 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 			if got := listOf(result["made"], writeSummary); !slices.Equal(got, w.made) {
 				t.Errorf("made %q, want %q", got, w.made)
 			}
+			if got, _ := result["folder_name"].(string); w.folderName != "" && got != w.folderName {
+				t.Errorf("folder_name %q, want %q", got, w.folderName)
+			}
 			continue
 		}
 		if got := targetSummary(result["target"]); got != w.target {
@@ -398,7 +414,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" || r.args[0] == "abandon" {
+		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}
@@ -420,6 +436,11 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 				if !slices.Equal(pair.got, orEmpty(pair.want)) {
 					t.Errorf("%s %q, want %q", name, pair.got, pair.want)
 				}
+			}
+		}
+		if r.args[0] == "spec" {
+			if got := specEvidence(result); got != w.evidence {
+				t.Errorf("evidence %q, want %q", got, w.evidence)
 			}
 		}
 		if r.args[0] == "adr" {

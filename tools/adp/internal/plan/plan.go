@@ -133,6 +133,8 @@ type WritePlan struct {
 	// Only adp adr's: the change folder of a change ticket it takes; "" when
 	// there is none. Its ADRs are nil when it doesn't take the input.
 	Folder string
+	// Only adp spec's: its evidence; nil when it doesn't take the input.
+	Spec *SpecEvidence
 }
 
 // target works out issue n's kind, state, status and findings, as adp list

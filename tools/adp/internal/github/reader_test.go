@@ -57,7 +57,7 @@ func labels(names ...string) string {
 
 func node(id string, n int, body, labelConn string) string {
 	b, _ := json.Marshal(body)
-	return `"id":"` + id + `","number":` + itoa(n) + `,"state":"OPEN","stateReason":null,"body":` + string(b) + `,"labels":` + labelConn
+	return `"id":"` + id + `","number":` + itoa(n) + `,"title":"T` + itoa(n) + `","state":"OPEN","stateReason":null,"body":` + string(b) + `,"labels":` + labelConn
 }
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
@@ -78,9 +78,9 @@ func TestIssuesWithPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[int]*model.Issue{
-		1: {Number: 1, State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{8, 9}},
-		8: {Number: 8, State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
-		9: {Number: 9, State: "OPEN", Body: "ADP-Slice: S2", Parent: 1, Labels: []string{"a", "b"}},
+		1: {Number: 1, Title: "T1", State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{8, 9}},
+		8: {Number: 8, Title: "T8", State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
+		9: {Number: 9, Title: "T9", State: "OPEN", Body: "ADP-Slice: S2", Parent: 1, Labels: []string{"a", "b"}},
 	}
 	if !reflect.DeepEqual(got, want) {
 		for n, i := range got {
@@ -289,12 +289,12 @@ func TestOverviewWithPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[int]*model.Issue{
-		1:  {Number: 1, State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{2, 6}},
-		2:  {Number: 2, State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
-		3:  {Number: 3, State: "OPEN", Labels: []string{"adp:change"}},
-		4:  {Number: 4, State: "OPEN", Labels: []string{"adp:quickfix"}},
-		6:  {Number: 6, State: "OPEN", Body: "ADP-Slice: S2", Parent: 1},
-		30: {Number: 30, State: "OPEN"},
+		1:  {Number: 1, Title: "T1", State: "OPEN", Labels: []string{"adp:change"}, SubIssues: []int{2, 6}},
+		2:  {Number: 2, Title: "T2", State: "OPEN", Body: "ADP-Slice: S1", Parent: 1},
+		3:  {Number: 3, Title: "T3", State: "OPEN", Labels: []string{"adp:change"}},
+		4:  {Number: 4, Title: "T4", State: "OPEN", Labels: []string{"adp:quickfix"}},
+		6:  {Number: 6, Title: "T6", State: "OPEN", Body: "ADP-Slice: S2", Parent: 1},
+		30: {Number: 30, Title: "T30", State: "OPEN"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		for n, i := range got {

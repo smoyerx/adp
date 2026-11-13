@@ -26,6 +26,7 @@ type Repo struct {
 // numbers; the issues they name are in the same Facts when they were read.
 type Issue struct {
 	Number      int
+	Title       string // the current title: adp spec's evidence and a slug's source
 	State       string // "OPEN" or "CLOSED"
 	StateReason string // GitHub's stateReason, e.g. "COMPLETED"; empty while open
 	Labels      []string

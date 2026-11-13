@@ -121,8 +121,20 @@ func applyImplement(ctx context.Context, src model.Source, w model.Writer, n int
 // warnings and change (implement.yaml).
 func implementPlanJSON(p plan.WritePlan) map[string]any {
 	out := planJSON(p)
-	warnings := []map[string]any{}
-	for _, w := range p.Warnings {
+	out["warnings"] = warningsJSON(p.Warnings)
+	var change any
+	if c := p.Change; c != nil {
+		change = map[string]any{"ticket": c.Ticket, "folder": c.Folder, "spec": c.Spec, "design": c.Design,
+			"slice": map[string]any{"id": c.SliceID, "title": c.SliceTitle}}
+	}
+	out["change"] = change
+	return out
+}
+
+// warningsJSON is a write plan's warnings (common.yaml, shapes: warning).
+func warningsJSON(ws []plan.Warning) []map[string]any {
+	out := []map[string]any{}
+	for _, w := range ws {
 		assignees, prs := w.Assignees, w.PRs
 		if assignees == nil {
 			assignees = []string{}
@@ -130,14 +142,7 @@ func implementPlanJSON(p plan.WritePlan) map[string]any {
 		if prs == nil {
 			prs = []int{}
 		}
-		warnings = append(warnings, map[string]any{"code": w.Code, "message": w.Message, "assignees": assignees, "prs": prs})
+		out = append(out, map[string]any{"code": w.Code, "message": w.Message, "assignees": assignees, "prs": prs})
 	}
-	out["warnings"] = warnings
-	var change any
-	if c := p.Change; c != nil {
-		change = map[string]any{"ticket": c.Ticket, "folder": c.Folder, "spec": c.Spec, "design": c.Design,
-			"slice": map[string]any{"id": c.SliceID, "title": c.SliceTitle}}
-	}
-	out["change"] = change
 	return out
 }

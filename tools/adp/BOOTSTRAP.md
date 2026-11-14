@@ -75,6 +75,32 @@
         - Unlike `spec-merged`, `design-merged` isn't given alongside a finding (DS8).
 
       #60 was closed with `adp-closeout` as *completed* on 2026-11-13.
+    - S4 (#58) was built with `adp-implement` and merged in PR #64 (`29210b9`) on 2026-11-13. It added:
+        - the writer's `NewIssue`, which creates a slice ticket as a sub-issue in one request, and `AddBlockedBy`; `plan.Apply`'s one create call site, shared by `adp quickfix` and `adp spec`, moved to it;
+        - `plan.Apply` keeping the order it's given, with the older commands calling `plan.Order`;
+        - each slice's heading position, and GitHub's render of `design.md` through the CLI's one REST request;
+        - `adp tickets`, with its order, partial failures (`by_hand`) and plain-link fallback;
+        - the `adp-tickets` skill, and a **Blocked-by dependency** glossary entry, from the glossary note.
+
+      Its acceptance was confirmed when #58 was closed:
+        - T1–T18 run as scenario rows, with W9; #32's rows still pass with the new `CreateIssue`.
+        - W7 and W8 are in the live tests, which passed in CI on PR #64 with the read-only token, and on Linux and macOS (`gh pr checks 64`). No change here needs tickets, so the live run doesn't reach the render request; the contract test does.
+        - B6 passes with all nine skills.
+        - The full contract suite, with S4's three new tests (a sub-issue in one request, a blocked-by dependency on both issues, and the render's heading anchors), passed by hand against smoyerx/adp-scratch in 505 seconds.
+        - The skill rows SK8–SK11 and SK46 were reviewed.
+
+      PR #64 records how S4 settled what the design left open, following S1–S3's choices:
+        - closed comes before the kind hints;
+        - `existing` and `dropped` are null when the input isn't taken;
+        - ticket titles are a slice's plain-text title, with markup removed, unlike the backticks #35–#41 and #57–#60 kept;
+        - creation ties go by numeric slice id;
+        - `by_hand` is on every `write-failed` entry.
+
+      #58 was closed with `adp-closeout` as *completed* on 2026-11-13.
+    - **#54 was closed** with `adp-closeout` as *completed* on 2026-11-13, in the same run as #58, with its closing comment. Its acceptance criteria were confirmed:
+        - Claude Code loaded all nine skills from `.claude/skills/` once the bundle was rebuilt at `29210b9`.
+        - The developer did criterion 3's reviewer check: a skill could be written from `references/adp-json/` and the glossary alone.
+        - Criteria 1, 2 and 4–6 came from each slice's PR and CI (`gh pr checks` on #61–#64) and the full contract run.
 - **`adp.md` is final for the bootstrap,** apart from amendments a spec or design PR makes as Decisions not yet recorded in git allows, as #33 did. Its last large change was `d0037d5` **Move issue kinds to labels and simplify ADP**, which applied the labels spec, `tools/adp/docs/changes/labels-update.md`, removed in PR #6 and kept in git at `6eb3e39`. The reasons behind the current model are now in the ADRs in `tools/adp/docs/adr/`. The review fixes are `af25d9a` and `97a60f3`. A spec or design PR may amend adp.md only as Decisions not yet recorded in git says.
 - **Structure.** Each rule lives in one place, and other sections point to it: §5 holds the ticket, PR, status, closing and abandoning rules; §4 the formats, naming and scope; §7 each skill's inputs and normal case. §6's diagrams are illustrations: where they differ, §5 and §7 govern. The CLI's spec holds the exact grammar, the finding catalogue and how PRs are found.
 - **History, briefly.** Three gap analyses of the original model each found about 15 gaps, so `838a16f` rebuilt it around an exact normal case, with everything else going to a human with a hint (Principle 2). Gap passes over the rebuild didn't bring the count down, so `9875597` simplified the model instead, and `ed33277` put each rule in one place. The labels update then gave each kind a second signal and removed machinery that cost more than it was worth. The review method used for adp.md's last two passes is in this file's history at `bd0e235`.
@@ -147,4 +173,9 @@ Kept for explaining ADP to developers; move it to the ADP usage guide when there
 2. **Done:** change A's spec, by hand (PR #33, merged 2026-11-10).
 3. **Done:** change A's design, by hand (PR #34, merged 2026-11-10), and its slice tickets #35–#41, filed by hand.
 4. **Done:** #32's slices, S1–S7 (#35–#41, PRs #43–#52), one session each: S1–S4 built by hand, as `implement` would, and S5–S7 with `adp-implement`. `closeout` on #32, with `adp-closeout`, closed it as *completed* on 2026-11-12.
-5. **Change B (#54):** `spec`, `design`, `adr` and `tickets`, with their skill commands and the interviewing, slicing and ADR references (The plan after #1). **Done:** its change ticket and spec, by hand (PR #55, merged 2026-11-12), its design, by hand, as A's was (PR #56, merged 2026-11-12), and its slice tickets #57–#60, filed by hand on 2026-11-13, since `tickets` arrives in B. **Done:** S1 (#57, PR #61, `ed535ff`) and S2 (#59, PR #62, `3eb4d14`), and S3 (#60, PR #63, `580a569`), each closed with `adp-closeout` on 2026-11-13. **Next:** build S4 (#58), which is Ready to start, with `adp-implement`, then run `adp-closeout` on #54 itself. S4 changes the writer's `CreateIssue` to take `NewIssue`, and moves its call site in `plan.Apply`, which `adp quickfix` and `adp spec` share. It's closed with `adp-closeout`. The note for writing the skills under State applies to S4. Each slice's acceptance automates what it can (spec §4; #51; auto-memory `adp-contract-suite-github-only`).
+5. **Done: change B (#54):** `spec`, `design`, `adr` and `tickets`, with their skill commands and the interviewing, slicing and ADR references (The plan after #1).
+    - Its change ticket, spec (PR #55) and design (PR #56) were written by hand, merged 2026-11-12, and its slice tickets #57–#60 were filed by hand on 2026-11-13.
+    - S1 (#57, PR #61, `ed535ff`), S2 (#59, PR #62, `3eb4d14`), S3 (#60, PR #63, `580a569`) and S4 (#58, PR #64, `29210b9`) were each built with `adp-implement` and closed with `adp-closeout`.
+    - `closeout` on #54, with `adp-closeout`, closed it as *completed* on 2026-11-13.
+    - Every ADP skill now exists.
+6. **Next:** the quickfixes, the §8 setup checklist and the review guide, each through `adp-quickfix` (The plan after #1, step 3). Then C (#3), started with `adp-spec` adopting #3 once ADP's home repository is settled, and #4 before ADP's first release. C is the first change taken through the whole lifecycle with ADP's own skills, so its spec, design and slice tickets are the first real use of `adp-spec`, `adp-design`, `adp-adr` and `adp-tickets`.

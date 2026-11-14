@@ -118,9 +118,11 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
-	// Only adp implement's and adp abandon's write plans give these.
+	// Only adp implement's, adp abandon's, adp spec's and adp design's write
+	// plans give warnings.
 	Warnings []Warning
-	Change   *ChangeEvidence // a slice ticket with a status; nil otherwise
+	// Only adp implement's: a slice ticket's change.
+	Change *ChangeEvidence // a slice ticket with a status; nil otherwise
 	// Only adp closeout's: the acceptance criteria, when it closes the
 	// change; nil otherwise.
 	Criteria *Criteria
@@ -135,6 +137,8 @@ type WritePlan struct {
 	Folder string
 	// Only adp spec's: its evidence; nil when it doesn't take the input.
 	Spec *SpecEvidence
+	// Only adp design's: its evidence; nil when it doesn't take the input.
+	Design *DesignEvidence
 }
 
 // target works out issue n's kind, state, status and findings, as adp list

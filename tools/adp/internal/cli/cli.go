@@ -117,7 +117,7 @@ func errorJSON(err error) *errorDoc {
 	case errors.As(err, &failed):
 		doc.Code = "write-failed"
 		for i, w := range failed.Writes {
-			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(w), "made": failed.Made[i]})
+			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(w), "made": failed.Made[i], "by_hand": failed.ByHand(i)})
 		}
 	}
 	return doc
@@ -151,7 +151,7 @@ tree, the index or any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON))
 	return root
 }
 

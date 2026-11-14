@@ -152,6 +152,7 @@ func TestCheckQuickfix(t *testing.T) {
 type recorder struct {
 	calls  []string
 	failAt int
+	next   int // creates so far: the nth gets #30+n
 }
 
 func (r *recorder) call(s string) error {
@@ -162,11 +163,20 @@ func (r *recorder) call(s string) error {
 	return nil
 }
 
-func (r *recorder) CreateIssue(_ context.Context, _ model.Repo, title, body, label string) (int, error) {
-	if err := r.call("create " + title + " " + label); err != nil {
+func (r *recorder) CreateIssue(_ context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
+	call := "create " + issue.Title + " " + issue.Label
+	if issue.Parent != 0 {
+		call += fmt.Sprintf("parent #%d", issue.Parent)
+	}
+	if err := r.call(call); err != nil {
 		return 0, err
 	}
-	return 31, nil
+	r.next++
+	return 30 + r.next, nil
+}
+
+func (r *recorder) AddBlockedBy(_ context.Context, _ model.Repo, issue, blocker int) error {
+	return r.call(fmt.Sprintf("block #%d by #%d", issue, blocker))
 }
 
 func (r *recorder) AddLabel(_ context.Context, _ model.Repo, n int, label string) error {
@@ -192,7 +202,7 @@ func (r *recorder) CreatePR(_ context.Context, _ model.Repo, pr model.NewPR) (mo
 func TestApplyOrderAndResult(t *testing.T) {
 	w := &recorder{}
 	writes := []Write{{Op: OpLabel, Issue: 30, Label: "x"}, {Op: OpCreate, Label: "y", Title: "T"}}
-	made, err := Apply(context.Background(), w, model.Repo{}, writes)
+	made, err := Apply(context.Background(), w, model.Repo{}, Order(writes))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -343,10 +353,87 @@ func TestCheckImplement(t *testing.T) {
 func TestApplyLabelsBeforeAssigns(t *testing.T) {
 	w := &recorder{}
 	writes := []Write{{Op: OpAssign, Issue: 30}, {Op: OpLabel, Issue: 30, Label: "x"}}
-	if _, err := Apply(context.Background(), w, model.Repo{}, writes); err != nil {
+	if _, err := Apply(context.Background(), w, model.Repo{}, Order(writes)); err != nil {
 		t.Fatal(err)
 	}
 	if !slices.Equal(w.calls, []string{"label #30 x", "assign #30"}) {
 		t.Errorf("calls %q: labels come before assignments", w.calls)
+	}
+}
+
+// #54's design, adp tickets: Apply makes writes in the order it's given,
+// and fills in each block write's numbers from the tickets it creates.
+func TestApplyKeepsOrderAndFillsNumbers(t *testing.T) {
+	w := &recorder{}
+	writes := []Write{
+		{Op: OpCreate, Parent: 10, Slice: "S2", Title: "Two"},
+		{Op: OpCreate, Parent: 10, Slice: "S1", Title: "One"},
+		{Op: OpBlock, Slice: "S1", BlockerSlice: "S2"},
+		{Op: OpBlock, Slice: "S1", Blocker: 11, BlockerSlice: "S9"},
+	}
+	made, err := Apply(context.Background(), w, model.Repo{}, writes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"create Two parent #10", "create One parent #10", "block #32 by #31", "block #32 by #11"}
+	if !slices.Equal(w.calls, want) {
+		t.Errorf("calls %q, want %q", w.calls, want)
+	}
+	if made[2].Issue != 32 || made[2].Blocker != 31 || made[3].Issue != 32 || made[3].Blocker != 11 {
+		t.Errorf("made %+v", made)
+	}
+	if writes[2].Issue != 0 {
+		t.Errorf("Apply changed its input: %+v", writes[2])
+	}
+}
+
+// A block write not made on a ticket that was made is for a person to add:
+// a re-run never edits an existing ticket (#54's spec §2.8).
+func TestApplyByHand(t *testing.T) {
+	writes := func() []Write {
+		return []Write{
+			{Op: OpCreate, Parent: 10, Slice: "S1", Title: "One"},
+			{Op: OpCreate, Parent: 10, Slice: "S2", Title: "Two"},
+			{Op: OpBlock, Slice: "S2", BlockerSlice: "S1"},
+			{Op: OpBlock, Slice: "S2", Blocker: 11, BlockerSlice: "S3"},
+		}
+	}
+	for _, c := range []struct {
+		failAt int
+		byHand []bool
+	}{
+		{2, []bool{false, false, false, false}}, // S2's ticket fails: a re-run creates it, with its edges
+		{3, []bool{false, false, true, true}},   // the first edge fails: both edges are for a person
+	} {
+		_, err := Apply(context.Background(), &recorder{failAt: c.failAt}, model.Repo{}, writes())
+		var wf *WriteFailedError
+		if !errors.As(err, &wf) {
+			t.Fatalf("failAt %d: err = %v", c.failAt, err)
+		}
+		for i := range wf.Writes {
+			if got := wf.ByHand(i); got != c.byHand[i] {
+				t.Errorf("failAt %d: ByHand(%d) = %v, want %v", c.failAt, i, got, c.byHand[i])
+			}
+		}
+		if c.failAt == 3 && (!strings.Contains(wf.Error(), "#32 is blocked by #31") || !strings.Contains(wf.Error(), "#32 is blocked by #11")) {
+			t.Errorf("message doesn't name the edges for a person:\n%s", wf.Error())
+		}
+	}
+}
+
+func TestBlockWriteString(t *testing.T) {
+	for _, c := range []struct {
+		w    Write
+		want string
+	}{
+		{Write{Op: OpCreate, Parent: 10, Slice: "S3"}, "create S3's ticket, a sub-issue of #10"},
+		{Write{Op: OpCreate, Issue: 13, Parent: 10, Slice: "S3"}, "create #13, S3's ticket, a sub-issue of #10"},
+		{Write{Op: OpBlock, Slice: "S2", BlockerSlice: "S1"}, "mark S2's new ticket as blocked by S1's new ticket"},
+		{Write{Op: OpBlock, Slice: "S3", Blocker: 11, BlockerSlice: "S1"}, "mark S3's new ticket as blocked by #11 (S1)"},
+		{Write{Op: OpBlock, Issue: 13, Slice: "S3", Blocker: 11, BlockerSlice: "S1"}, "mark #13 (S3) as blocked by #11 (S1)"},
+	} {
+		if got := c.w.String(); got != c.want {
+			t.Errorf("%+v: %q, want %q", c.w, got, c.want)
+		}
 	}
 }

@@ -49,24 +49,25 @@ func (w *Writer) lookupRepo(ctx context.Context) error {
 	return nil
 }
 
-// lookup reads the ids of the repository, the label and, when issue isn't 0,
-// the issue, in one query, unless they are already known.
+// lookup reads the ids of the repository and, when they aren't "" or 0,
+// the label and the issue, in one query, unless they are already known.
 func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
 	_, haveLabel := w.labels[label]
 	_, haveIssue := w.issues[issue]
-	if w.repoID != "" && haveLabel && (issue == 0 || haveIssue) {
+	if w.repoID != "" && (label == "" || haveLabel) && (issue == 0 || haveIssue) {
 		return nil
 	}
-	q := `query($owner: String!, $name: String!, $label: String!) {
-  repository(owner: $owner, name: $name) { id label(name: $label) { id } }
-}`
-	vars := map[string]any{"owner": w.owner, "name": w.name, "label": label}
+	params, fields := []string{"$owner: String!", "$name: String!"}, []string{"id"}
+	vars := map[string]any{"owner": w.owner, "name": w.name}
+	if label != "" {
+		params, fields = append(params, "$label: String!"), append(fields, "label(name: $label) { id }")
+		vars["label"] = label
+	}
 	if issue != 0 {
-		q = `query($owner: String!, $name: String!, $label: String!, $number: Int!) {
-  repository(owner: $owner, name: $name) { id label(name: $label) { id } issue(number: $number) { id } }
-}`
+		params, fields = append(params, "$number: Int!"), append(fields, "issue(number: $number) { id }")
 		vars["number"] = issue
 	}
+	q := fmt.Sprintf("query(%s) {\n  repository(owner: $owner, name: $name) { %s }\n}", strings.Join(params, ", "), strings.Join(fields, " "))
 	var resp struct {
 		Repository *struct {
 			ID    string
@@ -85,10 +86,13 @@ func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
 	if resp.Repository == nil {
 		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
 	}
-	if resp.Repository.Label == nil {
+	if label != "" && resp.Repository.Label == nil {
 		return fmt.Errorf("the label %s doesn't exist in %s/%s: create it, as the setup checklist says (adp.md §8)", label, w.owner, w.name)
 	}
-	w.repoID, w.labels[label] = resp.Repository.ID, resp.Repository.Label.ID
+	w.repoID = resp.Repository.ID
+	if label != "" {
+		w.labels[label] = resp.Repository.Label.ID
+	}
 	if issue != 0 {
 		if resp.Repository.Issue == nil {
 			return &model.NotIssueError{Number: issue}
@@ -154,26 +158,56 @@ func (w *Writer) mutate(ctx context.Context, what, q string, vars map[string]any
 	return fmt.Errorf("%s on GitHub: %w", what, err)
 }
 
-// CreateIssue creates an issue with the title, body and label in one
-// request, and returns its number.
-func (w *Writer) CreateIssue(ctx context.Context, _ model.Repo, title, body, label string) (int, error) {
-	if err := w.lookup(ctx, label, 0); err != nil {
+// CreateIssue creates an issue with its title and body, and its label or
+// parent, in one request, and returns its number (#54's design, The GitHub
+// writer). A parent makes it a sub-issue from the start.
+func (w *Writer) CreateIssue(ctx context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
+	if err := w.lookup(ctx, issue.Label, issue.Parent); err != nil {
 		return 0, err
 	}
-	const q = `mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { number } } }`
-	input := map[string]any{"repositoryId": w.repoID, "title": title, "body": body, "labelIds": []string{w.labels[label]}}
+	const q = `mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id number } } }`
+	input := map[string]any{"repositoryId": w.repoID, "title": issue.Title, "body": issue.Body}
+	if issue.Label != "" {
+		input["labelIds"] = []string{w.labels[issue.Label]}
+	}
+	if issue.Parent != 0 {
+		input["parentIssueId"] = w.issues[issue.Parent]
+	}
 	var resp struct {
 		CreateIssue struct {
-			Issue struct{ Number int }
+			Issue struct {
+				ID     string
+				Number int
+			}
 		}
 	}
 	if err := w.mutate(ctx, "creating an issue", q, map[string]any{"input": input}, &resp); err != nil {
 		return 0, err
 	}
-	if resp.CreateIssue.Issue.Number == 0 {
+	made := resp.CreateIssue.Issue
+	if made.Number == 0 {
 		return 0, errors.New("creating an issue on GitHub: no issue number in the response")
 	}
-	return resp.CreateIssue.Issue.Number, nil
+	if made.ID != "" {
+		w.issues[made.Number] = made.ID
+	}
+	return made.Number, nil
+}
+
+// AddBlockedBy writes a native blocked-by dependency: issue is blocked by
+// blocker.
+func (w *Writer) AddBlockedBy(ctx context.Context, _ model.Repo, issue, blocker int) error {
+	for _, n := range []int{issue, blocker} {
+		if err := w.lookupIssue(ctx, n); err != nil {
+			return err
+		}
+	}
+	const q = `mutation($input: AddBlockedByInput!) { addBlockedBy(input: $input) { clientMutationId } }`
+	input := map[string]any{"issueId": w.issues[issue], "blockingIssueId": w.issues[blocker]}
+	var resp struct {
+		AddBlockedBy struct{ ClientMutationID *string }
+	}
+	return w.mutate(ctx, fmt.Sprintf("marking #%d as blocked by #%d", issue, blocker), q, map[string]any{"input": input}, &resp)
 }
 
 // AddLabel adds the label to issue n; GitHub keeps its other labels.

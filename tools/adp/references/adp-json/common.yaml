@@ -72,7 +72,7 @@ envelope:
       code:
         type: "string"
         always: "false"
-        description: "Present for the errors a skill acts on, with the fields each gives: \"write-plan-changed\" (an apply run refused, since a named write no longer holds or isn't one the command makes; nothing was written; writes lists each such write with its reason; run the write plan again), \"write-failed\" (a write failed partway through an apply run; writes lists every named write, in the order tried, with made; message says what failed; running the write plan again shows what's left), or \"pr-refused\" (adp pr refused, and opened no PR; reasons lists every reason found; fix each one, then run adp pr again). Absent for any other error, which has only a message."
+        description: "Present for the errors a skill acts on, with the fields each gives: \"write-plan-changed\" (an apply run refused, since a named write no longer holds or isn't one the command makes; nothing was written; writes lists each such write with its reason; run the write plan again), \"write-failed\" (a write failed partway through an apply run; writes lists every named write, in the order tried, with made and by_hand; message says what failed; running the write plan again shows what's left, except the writes by_hand marks, which a person makes), or \"pr-refused\" (adp pr refused, and opened no PR; reasons lists every reason found; fix each one, then run adp pr again). Absent for any other error, which has only a message."
       writes:
         type: "array"
         always: "false"
@@ -95,6 +95,10 @@ envelope:
               type: "boolean"
               always: "false"
               description: "Present when code is \"write-failed\": true when the write was made before the failure. A create that was made has its issue's number."
+            by_hand:
+              type: "boolean"
+              always: "false"
+              description: "Present when code is \"write-failed\": true for a block write that wasn't made on a ticket that was. Running the write plan again won't make it, since tickets never edits an existing ticket, so a person adds it by hand: issue is blocked by blocker. The message names each one. False for every other write."
       reasons:
         type: "array"
         always: "false"
@@ -119,21 +123,21 @@ envelope:
 
 shapes:
   write:
-    description: "One write to GitHub: in a write plan, one it would make; in an apply result or an error, one named in an apply run."
+    description: "One write to GitHub: in a write plan, one it would make; in an apply result or an error, one named in an apply run, or, for \"tickets <N>\", one the write plan worked out again from the slices named."
     fields:
       op:
         type: "string"
         always: "true"
-        description: "What the write does: \"create\" (create an issue with label, its title and body given to the apply run), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason) or \"comment\" (post body as a comment on issue)."
+        description: "What the write does: \"create\" (create an issue: with label, its title and body given to the apply run; or, for \"tickets <N>\", a slice ticket of slice, a sub-issue of parent from the start, with the title and body the write plan gives), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason), \"comment\" (post body as a comment on issue) or \"block\" (write a native blocked-by dependency: issue, slice's ticket, is blocked by blocker, blocker_slice's ticket; written only for GitHub's own views, since ADP reads Blocked by: from design.md)."
       issue:
         type: "integer"
         nullable: "true"
         always: "true"
-        description: "The issue written to. Null for a create until it is made; once made, the new issue's number."
+        description: "The issue written to. Null for a create until it is made; once made, the new issue's number. For a block, the blocked ticket: null in a write plan when that ticket is created in the same run, and filled in once it is made."
       label:
         type: "string"
         always: "false"
-        description: "Present when op is \"create\" or \"label\": the label the write adds, such as \"adp:quickfix\"."
+        description: "Present when op is \"label\", and when op is \"create\" and the issue gets a label: the label the write adds, such as \"adp:quickfix\". A slice ticket gets no label."
       reason:
         type: "string"
         always: "false"
@@ -153,7 +157,28 @@ shapes:
       body:
         type: "string"
         always: "false"
-        description: "Present when op is \"comment\": the comment's Markdown text, for people, such as a change ticket's closing comment. No skill reads it back. Empty in an apply run's refusal, which names the write; in a write-failed error it is the text to post by hand if the comment wasn't made."
+        description: "Present when op is \"comment\": the comment's Markdown text, for people, such as a change ticket's closing comment. No skill reads it back. Empty in an apply run's refusal, which names the write; in a write-failed error it is the text to post by hand if the comment wasn't made. Also present for a slice ticket's create (when slice is present): the ticket's body, the ADP-Slice: line, a blank line, then the links to spec.md and to the slice in design.md, which the human confirms; empty in an apply run's refusal of a slice that isn't in the write plan."
+      title:
+        type: "string"
+        always: "false"
+        description: "Present for a slice ticket's create (when slice is present): the ticket's title, the slice's title, which the human confirms. Empty in an apply run's refusal of a slice that isn't in the write plan."
+      parent:
+        type: "integer"
+        always: "false"
+        description: "Present for a slice ticket's create: the change ticket it is a sub-issue of."
+      slice:
+        type: "string"
+        always: "false"
+        description: "Present for a slice ticket's create, and for a block: the slice id, such as \"S3\", whose ticket is created, or is blocked."
+      blocker:
+        type: "integer"
+        nullable: "true"
+        always: "false"
+        description: "Present when op is \"block\": the blocking ticket's number; null in a write plan when that ticket is created in the same run, and filled in once it is made."
+      blocker_slice:
+        type: "string"
+        always: "false"
+        description: "Present when op is \"block\": the blocking slice's id."
   target:
     description: "The issue a write plan is for, as \"list <N>\" gives it."
     fields:
@@ -561,6 +586,14 @@ hints:
     hint: "Amend `design.md` by a normal PR, opened with `adp pr --ticket <N>`; once it merges, re-run `tickets`."
   - code: "design-takes-change"
     hint: "`design` takes a change ticket. To start a change, run `spec`."
+  - code: "tickets-not-designed"
+    hint: "Merge the spec and design PRs, then re-run."
+  - code: "tickets-closed-change"
+    hint: "If it was closed by mistake while its work continues, reopen it (Status). Otherwise there is nothing to create, and new work becomes a quickfix or a new change."
+  - code: "tickets-takes-change"
+    hint: "`tickets` takes a change ticket."
+  - code: "every-slice-has-ticket"
+    hint: "Nothing to create. After a design amendment adds a slice, re-run `tickets`."
 
 warnings:
   - code: "assigned-to-other"
@@ -573,6 +606,8 @@ warnings:
     description: "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."
   - code: "docs-missing"
     description: "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."
+  - code: "plain-design-links"
+    description: "adp tickets: GitHub's render of design.md couldn't be read, or its heading anchors don't match the design's headings, so each new ticket's design link goes to design.md with no anchor; it still names the slice. The message says why."
 
 refusals:
   - code: "closing-keyword"

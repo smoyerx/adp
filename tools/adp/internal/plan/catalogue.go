@@ -30,6 +30,12 @@ const (
 	HintDesignNotSpecified = "design-not-specified"
 	HintDesignMerged       = "design-merged"
 	HintDesignTakesChange  = "design-takes-change"
+	// #54's spec §2.8: adp tickets. every-slice-has-ticket is a report
+	// with nothing to act on, not a refusal.
+	HintTicketsNotDesigned  = "tickets-not-designed"
+	HintTicketsClosedChange = "tickets-closed-change"
+	HintTicketsTakesChange  = "tickets-takes-change"
+	HintEverySliceHasTicket = "every-slice-has-ticket"
 )
 
 // Warning codes a write plan gives.
@@ -41,6 +47,8 @@ const (
 	WarningSpecMayOverpromise = "spec-may-overpromise"
 	// adp spec: <docs> doesn't exist yet.
 	WarningDocsMissing = "docs-missing"
+	// adp tickets: the design links have no anchor.
+	WarningPlainDesignLinks = "plain-design-links"
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
@@ -79,6 +87,10 @@ var Hints = []HintSpec{
 	{HintDesignNotSpecified, "Merge the spec PR, then re-run."},
 	{HintDesignMerged, "Amend `design.md` by a normal PR, opened with `adp pr --ticket <N>`; once it merges, re-run `tickets`."},
 	{HintDesignTakesChange, "`design` takes a change ticket. To start a change, run `spec`."},
+	{HintTicketsNotDesigned, "Merge the spec and design PRs, then re-run."},
+	{HintTicketsClosedChange, "If it was closed by mistake while its work continues, reopen it (Status). Otherwise there is nothing to create, and new work becomes a quickfix or a new change."},
+	{HintTicketsTakesChange, "`tickets` takes a change ticket."},
+	{HintEverySliceHasTicket, "Nothing to create. After a design amendment adds a slice, re-run `tickets`."},
 }
 
 func hint(code string) string {
@@ -105,4 +117,5 @@ var Warnings = []WarningSpec{
 	{WarningUnblocksDependents, "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
 	{WarningSpecMayOverpromise, "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
 	{WarningDocsMissing, "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."},
+	{WarningPlainDesignLinks, "adp tickets: GitHub's render of design.md couldn't be read, or its heading anchors don't match the design's headings, so each new ticket's design link goes to design.md with no anchor; it still names the slice. The message says why."},
 }

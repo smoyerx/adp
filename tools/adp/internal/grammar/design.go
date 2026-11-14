@@ -18,11 +18,17 @@ type Slice struct {
 	Line      int      // the heading's line, from 1
 	BlockedBy []string // ids, in the order listed; empty for none
 	Dropped   *string  // the reason, when the slice is marked Dropped:
+	// Heading is the heading's position, from 0, among every heading in
+	// the document, for matching it to GitHub's render (#54's design).
+	Heading int
 }
 
 // Design is what a design.md's Slices section defines.
 type Design struct {
 	Slices []Slice
+	// Headings is how many headings the document has, at any level and in
+	// any block, such as a list item or a blockquote.
+	Headings int
 }
 
 // Problem is one way a design.md departs from the slice format. Line is 0
@@ -36,17 +42,24 @@ type Problem struct {
 // design fits the slice format only if there are no problems; problems are
 // ordered by line.
 func ParseDesign(src []byte) (Design, []Problem) {
-	p := &designParser{src: src}
+	p := &designParser{src: src, headings: map[ast.Node]int{}}
 	doc := goldmark.New().Parser().Parse(text.NewReader(src))
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if _, ok := n.(*ast.Heading); ok && entering {
+			p.headings[n] = len(p.headings)
+		}
+		return ast.WalkContinue, nil
+	})
 	p.parse(doc)
 	sort.SliceStable(p.problems, func(i, j int) bool { return p.problems[i].Line < p.problems[j].Line })
-	return Design{Slices: p.slices}, p.problems
+	return Design{Slices: p.slices, Headings: len(p.headings)}, p.problems
 }
 
 type designParser struct {
 	src      []byte
 	slices   []Slice
 	problems []Problem
+	headings map[ast.Node]int // each heading's position in the document
 }
 
 func (p *designParser) problem(line int, format string, args ...any) {
@@ -124,7 +137,7 @@ func (p *designParser) parse(doc ast.Node) {
 		}
 		defined[id] = line
 
-		s := Slice{ID: id, Title: title, Line: line, BlockedBy: []string{}}
+		s := Slice{ID: id, Title: title, Line: line, BlockedBy: []string{}, Heading: p.headings[r.heading]}
 		var blocked []pending
 		var dropped int
 		for _, b := range r.blocks {

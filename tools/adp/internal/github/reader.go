@@ -1,7 +1,8 @@
 // Package github reads ADP's facts from GitHub's GraphQL API, and makes
 // ADP's writes. The Reader sends only queries, never a mutation (#1's spec
 // §2.9); only the Writer (writer.go) sends mutations, and only in an apply
-// run (#32's spec §2.8).
+// run (#32's spec §2.8). GitHub's render of a file (render.go) is the one
+// REST request, and it only reads (#54's design).
 package github
 
 import (

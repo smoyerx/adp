@@ -15,11 +15,12 @@ import (
 type Op string
 
 const (
-	OpCreate  Op = "create"  // create an issue with a label
+	OpCreate  Op = "create"  // create an issue with a label, or a slice ticket with its parent
 	OpLabel   Op = "label"   // add a label to an issue
 	OpAssign  Op = "assign"  // add the current user to an issue's assignees
 	OpClose   Op = "close"   // close an issue with a close reason
 	OpComment Op = "comment" // post a comment on an issue
+	OpBlock   Op = "block"   // write a native blocked-by dependency between two slice tickets
 )
 
 // Write is one write a write plan makes, or an apply run names.
@@ -28,9 +29,17 @@ type Write struct {
 	Issue int    // the issue written to; 0 for a create until it's made
 	Label string // the label a create or label write adds
 
-	// A create's title and body, given only to an apply run; a comment's
-	// body, rendered by the write plan.
+	// A create's title and body, given only to an apply run, except in adp
+	// tickets' write plan; a comment's body, rendered by the write plan.
 	Title, Body string
+
+	// adp tickets: a create's parent, the change ticket, and its slice. A
+	// block write's Issue is Slice's ticket, blocked by Blocker,
+	// BlockerSlice's ticket; either is 0 until its ticket is made.
+	Parent       int
+	Slice        string
+	Blocker      int
+	BlockerSlice string
 
 	// A close: its reason, whether it closes a change ticket, which goes
 	// after every other close, and its evidence, the merged PRs that name
@@ -51,6 +60,12 @@ func (w Write) Same(o Write) bool {
 func (w Write) String() string {
 	switch w.Op {
 	case OpCreate:
+		if w.Slice != "" {
+			if w.Issue != 0 {
+				return fmt.Sprintf("create #%d, %s's ticket, a sub-issue of #%d", w.Issue, w.Slice, w.Parent)
+			}
+			return fmt.Sprintf("create %s's ticket, a sub-issue of #%d", w.Slice, w.Parent)
+		}
 		if w.Issue != 0 {
 			return fmt.Sprintf("create #%d, labeled %s", w.Issue, w.Label)
 		}
@@ -67,6 +82,14 @@ func (w Write) String() string {
 		return fmt.Sprintf("close #%d as %s", w.Issue, reason)
 	case OpComment:
 		return fmt.Sprintf("post the closing comment on #%d", w.Issue)
+	case OpBlock:
+		ref := func(n int, slice string) string {
+			if n == 0 {
+				return slice + "'s new ticket"
+			}
+			return fmt.Sprintf("#%d (%s)", n, slice)
+		}
+		return fmt.Sprintf("mark %s as blocked by %s", ref(w.Issue, w.Slice), ref(w.Blocker, w.BlockerSlice))
 	}
 	return string(w.Op)
 }
@@ -118,8 +141,8 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
-	// Only adp implement's, adp abandon's, adp spec's and adp design's write
-	// plans give warnings.
+	// Only adp implement's, adp abandon's, adp spec's, adp design's and adp
+	// tickets' write plans give warnings.
 	Warnings []Warning
 	// Only adp implement's: a slice ticket's change.
 	Change *ChangeEvidence // a slice ticket with a status; nil otherwise
@@ -139,6 +162,8 @@ type WritePlan struct {
 	Spec *SpecEvidence
 	// Only adp design's: its evidence; nil when it doesn't take the input.
 	Design *DesignEvidence
+	// Only adp tickets': its evidence; nil when it doesn't take the input.
+	Tickets *TicketsEvidence
 }
 
 // target works out issue n's kind, state, status and findings, as adp list

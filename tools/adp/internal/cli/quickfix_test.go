@@ -26,8 +26,12 @@ func (f *fake) record(call string) error {
 	return nil
 }
 
-func (f *fake) CreateIssue(_ context.Context, _ model.Repo, title, body, label string) (int, error) {
-	if err := f.record(fmt.Sprintf("create %s|%s|%s", title, body, label)); err != nil {
+func (f *fake) CreateIssue(_ context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
+	call := fmt.Sprintf("create %s|%s|%s", issue.Title, issue.Body, issue.Label)
+	if issue.Parent != 0 {
+		call += fmt.Sprintf("|parent #%d", issue.Parent)
+	}
+	if err := f.record(call); err != nil {
 		return 0, err
 	}
 	n := 0
@@ -37,8 +41,22 @@ func (f *fake) CreateIssue(_ context.Context, _ model.Repo, title, body, label s
 	for i := range f.prs {
 		n = max(n, i)
 	}
-	f.issue(n+1, body, label)
+	if issue.Label == "" {
+		f.issue(n+1, issue.Body)
+	} else {
+		f.issue(n+1, issue.Body, issue.Label)
+	}
+	f.facts.Issues[n+1].Title = issue.Title
+	if issue.Parent != 0 {
+		f.link(issue.Parent, n+1)
+	}
 	return n + 1, nil
+}
+
+// AddBlockedBy records the edge; ADP never reads native dependencies, so
+// the facts don't change.
+func (f *fake) AddBlockedBy(_ context.Context, _ model.Repo, issue, blocker int) error {
+	return f.record(fmt.Sprintf("block #%d by #%d", issue, blocker))
 }
 
 func (f *fake) AddLabel(_ context.Context, _ model.Repo, n int, label string) error {
@@ -110,6 +128,10 @@ type writeWant struct {
 	// checked for every adr, spec and design row.
 	evidence string
 
+	// adp tickets' write plan: each create as "<slice>|<title>|<body>",
+	// checked when not nil.
+	creates []string
+
 	// adp spec's apply result: its folder_name, checked when not "".
 	folderName string
 	// Text the text output holds.
@@ -120,7 +142,7 @@ type writeWant struct {
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]", "design": "design <N>"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]", "design": "design <N>", "tickets": "tickets <N>"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -185,6 +207,14 @@ func writeSummary(v any) string {
 		w.Reason = model.CloseReason(strings.ToUpper(r))
 	}
 	w.Change, _ = m["change"].(bool)
+	if n, ok := m["parent"].(float64); ok {
+		w.Parent = int(n)
+	}
+	if n, ok := m["blocker"].(float64); ok {
+		w.Blocker = int(n)
+	}
+	w.Slice, _ = m["slice"].(string)
+	w.BlockerSlice, _ = m["blocker_slice"].(string)
 	return w.String()
 }
 
@@ -217,6 +247,9 @@ func errWriteSummary(v any) string {
 	}
 	if made, ok := m["made"].(bool); ok {
 		s += map[bool]string{true: " | made", false: " | not made"}[made]
+	}
+	if byHand, _ := m["by_hand"].(bool); byHand {
+		s += " | by hand"
 	}
 	return s
 }
@@ -415,7 +448,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" {
+		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" || r.args[0] == "tickets" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}
@@ -447,6 +480,16 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if r.args[0] == "design" {
 			if got := designEvidence(result); got != w.evidence {
 				t.Errorf("evidence %q, want %q", got, w.evidence)
+			}
+		}
+		if r.args[0] == "tickets" {
+			if got := ticketsEvidence(result); got != w.evidence {
+				t.Errorf("evidence %q, want %q", got, w.evidence)
+			}
+			if w.creates != nil {
+				if got := listOf(result["writes"], createSummary); !slices.Equal(got, w.creates) {
+					t.Errorf("creates\n%q\nwant\n%q", got, w.creates)
+				}
 			}
 		}
 		if r.args[0] == "adr" {

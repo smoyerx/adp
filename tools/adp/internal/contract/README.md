@@ -1,6 +1,6 @@
 # GitHub contract suite
 
-The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer, opening PRs included, and read it back through the reader and `gh`, so they test the mutations too.
+The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer, opening PRs included, and read it back through the reader and `gh`, so they test the mutations too. #54's spec §2.11 adds three: a sub-issue created with its parent in one request, a blocked-by dependency that shows on both issues, and the heading anchors of GitHub's render of a `design.md`, which the render test commits to a branch of its own and reads through the CLI's own request, deleting the branch afterwards.
 
 ## Setup
 
@@ -63,7 +63,7 @@ Below, `R` is the scratch repository, such as `smoyerx/adp-scratch`. Use a repos
     | Permission | Access | Why |
     |---|---|---|
     | Issues | Read and write | create, edit, link and close issues |
-    | Contents | Read and write | read the stub workflow; create and delete the PR tests' branches and files, and merge their PRs |
+    | Contents | Read and write | read the stub workflow; create and delete the PR tests' and the render test's branches and files, read the render, and merge the PR tests' PRs |
     | Pull requests | Read and write | open, edit, merge and close the PR tests' PRs |
     | Actions | Read | list the stub `adp-check`'s runs |
     | Administration | Read | read the ruleset's bypass actors |

@@ -188,7 +188,7 @@ func TestApplyClosesSlicesThenChangeThenComments(t *testing.T) {
 	w := &recorder{}
 	writes := []Write{{Op: OpComment, Issue: 10, Body: "c"}, {Op: OpClose, Issue: 10, Reason: model.CloseCompleted, Change: true},
 		{Op: OpClose, Issue: 12, Reason: model.CloseCompleted}, {Op: OpClose, Issue: 11, Reason: model.CloseCompleted}}
-	if _, err := Apply(context.Background(), w, model.Repo{}, writes); err != nil {
+	if _, err := Apply(context.Background(), w, model.Repo{}, Order(writes)); err != nil {
 		t.Fatal(err)
 	}
 	want := []string{"close #11 COMPLETED", "close #12 COMPLETED", "close #10 COMPLETED", "comment #10 c"}

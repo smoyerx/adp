@@ -15,6 +15,7 @@ import (
 	"adp"
 	"adp/internal/github"
 	"adp/internal/gitsnap"
+	"adp/internal/grammar"
 	"adp/internal/model"
 	"adp/internal/rules"
 )
@@ -43,6 +44,11 @@ type fake struct {
 
 	// For adp closeout: each comment posted, by issue.
 	comments map[int]string
+
+	// For adp tickets: the anchors of GitHub's render of design.md; and
+	// each path rendered.
+	anchors  []string
+	rendered []string
 }
 
 func (f *fake) RequireClone(context.Context) error { return f.errs["RequireClone"] }
@@ -162,6 +168,27 @@ func (f *fake) Viewer(context.Context, model.Repo) (string, error) {
 		return "", err
 	}
 	return f.viewer, nil
+}
+
+func (f *fake) Render(_ context.Context, _ model.Repo, path string) ([]string, error) {
+	f.rendered = append(f.rendered, path)
+	if err := f.errs["Render"]; err != nil {
+		return nil, err
+	}
+	if f.anchors != nil {
+		return f.anchors, nil
+	}
+	// By default, one anchor per heading of the design, as GitHub's render
+	// gives them: a slice's is its id, lower-cased, then "-anchor".
+	d, _ := grammar.ParseDesign(f.facts.Files[path])
+	out := make([]string, d.Headings)
+	for i := range out {
+		out[i] = fmt.Sprintf("heading-%d", i)
+	}
+	for _, sl := range d.Slices {
+		out[sl.Heading] = strings.ToLower(sl.ID) + "-anchor"
+	}
+	return out, nil
 }
 
 // design reads a D row's design.md from testdata/designs.
@@ -1108,7 +1135,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...) {
+	for _, r := range append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {

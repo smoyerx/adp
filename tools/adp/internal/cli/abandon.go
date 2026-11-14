@@ -123,7 +123,7 @@ func applyAbandon(ctx context.Context, src model.Source, w model.Writer, n int, 
 	if len(refusals) > 0 {
 		return nil, &plan.WritePlanChangedError{Refusals: refusals}
 	}
-	return plan.Apply(ctx, w, facts.Repo, writes)
+	return plan.Apply(ctx, w, facts.Repo, plan.Order(writes))
 }
 
 // abandonPlanJSON is adp abandon's write plan: planJSON's, with its

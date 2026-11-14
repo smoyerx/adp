@@ -20,7 +20,7 @@ An empty `writes` means there is nothing to confirm and nothing to apply. Say wh
 
 ## 2. Confirm
 
-Show the developer every write, along with any text the write will post, such as a new issue's title and body. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
+Show the developer every write, along with any text the write will post, such as a new issue's title and body. The skill drafts that text for `adp quickfix` and `adp spec`; `adp tickets`' write plan gives each new ticket's `title` and `body` itself. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
 
 Ask only what the skill's instructions say to ask. Don't add writes of your own, and don't drop any. Only `adp closeout` lets the developer deselect writes. Every other command applies its write plan whole.
 
@@ -41,6 +41,6 @@ On exit 0, the `result` gives each write made, with the issue it made or changed
 An `error` with a `code` tells the skill what happened. Each `error.writes` entry gives a `write` and what happened to it.
 
 - **`write-plan-changed`**: GitHub changed between the confirmation and the apply run, so **nothing was written**. For each entry, say which write no longer holds and its `reason`. Then start over from step 1: run the write plan again, show it, and confirm again. Never re-run `--apply` with the old writes, and never apply by any other means.
-- **`write-failed`**: a write failed partway through. Each entry has `made`. Say which writes were made and which weren't, and give `error.message`. If the message says GitHub refused the write, the developer's login or token can't write to this repository. Running the write plan again shows only what's left, so offer to start over from step 1.
+- **`write-failed`**: a write failed partway through. Each entry has `made` and `by_hand`. Say which writes were made and which weren't, and give `error.message`. If the message says GitHub refused the write, the developer's login or token can't write to this repository. Running the write plan again shows only what's left, so offer to start over from step 1. A write with `by_hand` true won't be made by running it again, so a person makes it: the skill's instructions say how.
 
 Any other `error` has only a `message`: follow cli.md's [Errors](cli.md#errors).

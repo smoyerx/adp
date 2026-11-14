@@ -46,7 +46,7 @@ func TestCreateIssueOneLookupOneMutation(t *testing.T) {
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
 	}}
-	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
 	if err != nil || n != 31 {
 		t.Fatalf("got %d, %v; want 31", n, err)
 	}
@@ -95,7 +95,7 @@ func TestLookupIsCached(t *testing.T) {
 	}}
 	w := NewWriter(c, "o", "r")
 	for _, want := range []int{31, 32} {
-		if n, err := w.CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix); err != nil || n != want {
+		if n, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix}); err != nil || n != want {
 			t.Fatalf("got %d, %v; want %d", n, err, want)
 		}
 	}
@@ -105,7 +105,7 @@ func TestMissingLabel(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
 	}}
-	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
 	if err == nil || !strings.Contains(err.Error(), "adp:quickfix") || !strings.Contains(err.Error(), "setup checklist") {
 		t.Fatalf("err = %v, want one naming the label and the setup checklist", err)
 	}
@@ -151,7 +151,7 @@ func TestOtherWriteError(t *testing.T) {
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
 		{match: "createIssue", err: errors.New("boom")},
 	}}
-	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, "T", "B", model.LabelQuickfix)
+	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
 	if err == nil || !strings.Contains(err.Error(), "boom") || strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err = %v", err)
 	}
@@ -297,5 +297,101 @@ func TestCloseRefused(t *testing.T) {
 	err := NewWriter(c, "o", "r").Close(context.Background(), repo, 11, model.CloseCompleted)
 	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (closing #11 as completed)") {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
+	}
+}
+
+// #54's design, The GitHub writer: a ticket with its parent and no label is
+// one lookup, of the repository and the parent, and one createIssue.
+func TestCreateIssueWithParent(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","issue":{"id":"I10"}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
+	}}
+	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Parent: 10})
+	if err != nil || n != 13 {
+		t.Fatalf("got %d, %v; want 13", n, err)
+	}
+	if len(c.sent) != 2 {
+		t.Fatalf("sent %d requests, want a lookup and one mutation", len(c.sent))
+	}
+	if strings.Contains(c.sent[0], "label(") || !strings.Contains(c.sent[0], `"number":10`) {
+		t.Errorf("the lookup reads the parent and no label:\n%s", c.sent[0])
+	}
+	for _, want := range []string{`"repositoryId":"R1"`, `"parentIssueId":"I10"`, `"title":"T"`, `"body":"B"`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+	if strings.Contains(c.sent[1], "labelIds") {
+		t.Errorf("mutation has labelIds with no label:\n%s", c.sent[1])
+	}
+}
+
+// A label and a parent share the one lookup.
+func TestCreateIssueWithLabelAndParent(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I10"}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
+	}}
+	if _, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix, Parent: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(c.sent[0], `issue(number: $number)`) {
+		t.Errorf("the lookup lacks the parent:\n%s", c.sent[0])
+	}
+	for _, want := range []string{`"labelIds":["L1"]`, `"parentIssueId":"I10"`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+}
+
+func TestCreateIssueMissingParent(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issue"}}}}
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","issue":null}}`, err: notFound},
+	}}
+	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Parent: 99})
+	var notIssue *model.NotIssueError
+	if !errors.As(err, &notIssue) || notIssue.Number != 99 {
+		t.Fatalf("err = %v, want #99 isn't an issue", err)
+	}
+}
+
+// AddBlockedBy on a ticket the writer just created needs only the blocker's
+// id, then one addBlockedBy.
+func TestAddBlockedBy(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","issue":{"id":"I10"}}}`},
+		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I12"}}}`},
+		{match: "addBlockedBy", data: `{"addBlockedBy":{"clientMutationId":null}}`},
+	}}
+	w := NewWriter(c, "o", "r")
+	if _, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Parent: 10}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.AddBlockedBy(context.Background(), repo, 13, 12); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.sent) != 4 || !strings.Contains(c.sent[2], `"number":12`) {
+		t.Fatalf("want one lookup, of #12 only, before the mutation; sent:\n%s", strings.Join(c.sent, "\n---\n"))
+	}
+	for _, want := range []string{"mutation", `"issueId":"I13"`, `"blockingIssueId":"I12"`} {
+		if !strings.Contains(c.sent[3], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[3])
+		}
+	}
+}
+
+func TestAddBlockedByRefused(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I13"}}}`},
+		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I12"}}}`},
+		{match: "addBlockedBy", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
+	}}
+	err := NewWriter(c, "o", "r").AddBlockedBy(context.Background(), repo, 13, 12)
+	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (marking #13 as blocked by #12)") {
+		t.Fatalf("err = %v", err)
 	}
 }

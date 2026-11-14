@@ -22,6 +22,7 @@ type source struct {
 	dir    string
 	reader *github.Reader
 	writer *github.Writer
+	rest   github.RESTClient // for GitHub's render of a file
 }
 
 // NewSource returns the real Source for a process whose working directory
@@ -64,6 +65,10 @@ func (s *source) connect(ctx context.Context, r repository.Repository) (model.Re
 	}
 	client, err := api.NewGraphQLClient(api.ClientOptions{Host: r.Host, AuthToken: token})
 	if err != nil {
+		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
+	}
+	if s.rest, err = api.NewRESTClient(api.ClientOptions{Host: r.Host, AuthToken: token,
+		Headers: map[string]string{"Accept": github.RenderAccept}}); err != nil {
 		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
 	}
 	s.reader = github.NewReader(client, r.Owner, r.Name)
@@ -119,6 +124,10 @@ func (s *source) Viewer(ctx context.Context, _ model.Repo) (string, error) {
 	return s.reader.Viewer(ctx)
 }
 
+func (s *source) Render(ctx context.Context, repo model.Repo, path string) ([]string, error) {
+	return github.RenderAnchors(ctx, s.rest, repo.Owner, repo.Name, path, repo.HeadOID)
+}
+
 // NewWriter returns the real Writer for the real Source src: GitHub through
 // the same client, host and login as src's reader. Every command calls
 // src.Repo before it writes, which connects it.
@@ -133,12 +142,20 @@ func (w writer) client() (*github.Writer, error) {
 	return w.s.writer, nil
 }
 
-func (w writer) CreateIssue(ctx context.Context, repo model.Repo, title, body, label string) (int, error) {
+func (w writer) CreateIssue(ctx context.Context, repo model.Repo, issue model.NewIssue) (int, error) {
 	c, err := w.client()
 	if err != nil {
 		return 0, err
 	}
-	return c.CreateIssue(ctx, repo, title, body, label)
+	return c.CreateIssue(ctx, repo, issue)
+}
+
+func (w writer) AddBlockedBy(ctx context.Context, repo model.Repo, issue, blocker int) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.AddBlockedBy(ctx, repo, issue, blocker)
 }
 
 func (w writer) AddLabel(ctx context.Context, repo model.Repo, issue int, label string) error {

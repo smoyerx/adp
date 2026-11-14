@@ -141,3 +141,47 @@ func TestParseDesign(t *testing.T) {
 		})
 	}
 }
+
+// #54's design, GitHub's render of design.md: each slice's Heading is its
+// position among every heading in the document, and Headings is their
+// count, setext headings and headings outside the Slices section included.
+func TestDesignHeadingPositions(t *testing.T) {
+	src := lines(
+		"# Design",           // heading 0
+		"",                   //
+		"Intro",              //
+		"=====",              // heading 1: setext
+		"",                   //
+		"## Design",          // heading 2
+		"",                   //
+		"> ### Quoted",       // heading 3, in a blockquote
+		"",                   //
+		"- ### In a list",    // heading 4, in a list item
+		"",                   //
+		"```",                //
+		"## not a heading",   //
+		"```",                //
+		"",                   //
+		"## Slices",          // heading 5
+		"",                   //
+		"### S1: `adp list`", // heading 6
+		"- **Blocked by:** none",
+		"",
+		"#### Notes", // heading 7
+		"",
+		"### S2: <N> and --x", // heading 8
+		"- **Blocked by:** S1",
+		"",
+		"## After", // heading 9
+	)
+	d, probs := ParseDesign([]byte(src))
+	if len(probs) > 0 {
+		t.Fatalf("problems: %v", probs)
+	}
+	if d.Headings != 10 {
+		t.Errorf("Headings = %d, want 10", d.Headings)
+	}
+	if len(d.Slices) != 2 || d.Slices[0].Heading != 6 || d.Slices[1].Heading != 8 {
+		t.Errorf("slices %+v, want S1 at heading 6 and S2 at 8", d.Slices)
+	}
+}

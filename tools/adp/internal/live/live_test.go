@@ -80,7 +80,7 @@ func TestLive(t *testing.T) {
 	// The commands whose arguments need no answers from GitHub, then the
 	// overview, which must fetch the head commit.
 	for _, args := range [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
-		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}} {
+		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"}} {
 		adpRun(t, bin, clone, args...)
 	}
 	overview := adpRun(t, bin, clone, "list")
@@ -143,7 +143,7 @@ func TestLive(t *testing.T) {
 	adpRun(t, bin, clone, "spec")
 	adpRun(t, bin, clone, "spec", "--title", "Live test", "--scope", ".")
 	for _, n := range tickets {
-		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr", "spec", "design"} {
+		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr", "spec", "design", "tickets"} {
 			adpRun(t, bin, clone, cmd, n)
 		}
 	}

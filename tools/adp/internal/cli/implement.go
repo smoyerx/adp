@@ -114,7 +114,7 @@ func applyImplement(ctx context.Context, src model.Source, w model.Writer, n int
 	if err != nil {
 		return nil, err
 	}
-	return plan.Apply(ctx, w, repo, named)
+	return plan.Apply(ctx, w, repo, plan.Order(named))
 }
 
 // implementPlanJSON is adp implement's write plan: planJSON's, with its

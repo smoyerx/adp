@@ -186,6 +186,16 @@ func writeJSONValue(w plan.Write) map[string]any {
 	if w.Op == plan.OpComment {
 		out["body"] = w.Body
 	}
+	if w.Op == plan.OpCreate && w.Slice != "" {
+		out["parent"], out["slice"], out["title"], out["body"] = w.Parent, w.Slice, w.Title, w.Body
+	}
+	if w.Op == plan.OpBlock {
+		var blocker any
+		if w.Blocker != 0 {
+			blocker = w.Blocker
+		}
+		out["slice"], out["blocker"], out["blocker_slice"] = w.Slice, blocker, w.BlockerSlice
+	}
 	return out
 }
 

@@ -48,7 +48,7 @@ func closeLater(t *testing.T, n int) {
 func TestWriterCreatesIssueWithLabelInOneRequest(t *testing.T) {
 	rec := newRecorder(t)
 	title, body := scratch.tag+": writer creates a quickfix ticket", "Body line one.\n\nBody line two."
-	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, title, body, model.LabelQuickfix)
+	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body, Label: model.LabelQuickfix})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}

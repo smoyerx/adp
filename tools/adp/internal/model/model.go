@@ -87,6 +87,18 @@ type Facts struct {
 	NotIssues []int
 	// Viewer is the current user's login; read only by adp implement.
 	Viewer string
+	// Render is GitHub's render of a change's design.md; read only by adp
+	// tickets, and only when its write plan creates a ticket. Nil when not
+	// read.
+	Render *Render
+}
+
+// Render is the heading anchors of GitHub's render of a design.md, in
+// document order, or why they couldn't be read (#54's design, GitHub's
+// render of design.md).
+type Render struct {
+	Anchors []string
+	Err     string // why there are no anchors; "" when they were read
 }
 
 // Source reads facts. The real one reads GitHub and the local clone; tests
@@ -132,6 +144,9 @@ type Source interface {
 	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)
 	// Viewer reads the current user's login.
 	Viewer(ctx context.Context, repo Repo) (string, error)
+	// Render reads GitHub's render of the file at path in repo.HeadOID and
+	// returns its heading anchors, in document order.
+	Render(ctx context.Context, repo Repo, path string) ([]string, error)
 }
 
 // NoLoginError says there's no GitHub login or token to use.
@@ -177,9 +192,12 @@ func (e *NotPRError) Error() string {
 // terms: issue numbers, label and branch names, never the tracker's own
 // ids. Only an apply run, or adp pr, calls it (#32's spec §2.3, §2.5).
 type Writer interface {
-	// CreateIssue creates an issue with the title, body and label in one
-	// request, and returns its number.
-	CreateIssue(ctx context.Context, repo Repo, title, body, label string) (int, error)
+	// CreateIssue creates an issue with its title and body, and its label
+	// or parent, in one request, and returns its number.
+	CreateIssue(ctx context.Context, repo Repo, issue NewIssue) (int, error)
+	// AddBlockedBy writes a native blocked-by dependency: issue is blocked
+	// by blocker (#54's spec §2.8).
+	AddBlockedBy(ctx context.Context, repo Repo, issue, blocker int) error
 	// AddLabel adds the label to an issue, keeping its other labels.
 	AddLabel(ctx context.Context, repo Repo, issue int, label string) error
 	// Assign adds the viewer to an issue's assignees, keeping the others.
@@ -190,6 +208,13 @@ type Writer interface {
 	Comment(ctx context.Context, repo Repo, issue int, body string) error
 	// CreatePR opens a pull request, for adp pr.
 	CreatePR(ctx context.Context, repo Repo, pr NewPR) (PRRef, error)
+}
+
+// NewIssue is an issue for CreateIssue to create.
+type NewIssue struct {
+	Title, Body string
+	Label       string // "" for none
+	Parent      int    // the issue it's a sub-issue of; 0 for none
 }
 
 // CloseReason is why an issue is closed, as GitHub's stateReason.

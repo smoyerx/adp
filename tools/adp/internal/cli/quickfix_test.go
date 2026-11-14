@@ -106,7 +106,8 @@ type writeWant struct {
 	stops, merged, adrs []string
 
 	// adp adr's evidence, as adrEvidence gives it, or adp spec's, as
-	// specEvidence gives it; checked for every adr and spec row.
+	// specEvidence gives it, or adp design's, as designEvidence gives it;
+	// checked for every adr, spec and design row.
 	evidence string
 
 	// adp spec's apply result: its folder_name, checked when not "".
@@ -119,7 +120,7 @@ type writeWant struct {
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]"}[args[0]]
+	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]", "design": "design <N>"}[args[0]]
 	if slices.Contains(args, "--apply") {
 		form = args[0] + " --apply"
 	}
@@ -414,7 +415,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" {
+		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}
@@ -440,6 +441,11 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		}
 		if r.args[0] == "spec" {
 			if got := specEvidence(result); got != w.evidence {
+				t.Errorf("evidence %q, want %q", got, w.evidence)
+			}
+		}
+		if r.args[0] == "design" {
+			if got := designEvidence(result); got != w.evidence {
 				t.Errorf("evidence %q, want %q", got, w.evidence)
 			}
 		}

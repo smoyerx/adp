@@ -1108,7 +1108,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := loadReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...) {
+	for _, r := range append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			f := base()
 			if r.given != nil {

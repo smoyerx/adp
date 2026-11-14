@@ -53,7 +53,7 @@ func sharedFiles(t *testing.T) map[string][]byte {
 func TestB1SkillDirectories(t *testing.T) {
 	out := buildReal(t)
 	shared := sharedFiles(t)
-	for _, name := range []string{"adp-abandon", "adp-adr", "adp-closeout", "adp-implement", "adp-list", "adp-quickfix", "adp-spec"} {
+	for _, name := range []string{"adp-abandon", "adp-adr", "adp-closeout", "adp-design", "adp-implement", "adp-list", "adp-quickfix", "adp-spec"} {
 		dir := filepath.Join(out, name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -77,8 +77,8 @@ func TestB1SkillDirectories(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-closeout,adp-implement,adp-list,adp-quickfix,adp-spec" {
-		t.Errorf("built %v, want [adp-abandon adp-adr adp-closeout adp-implement adp-list adp-quickfix adp-spec]", names)
+	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-closeout,adp-design,adp-implement,adp-list,adp-quickfix,adp-spec" {
+		t.Errorf("built %v, want [adp-abandon adp-adr adp-closeout adp-design adp-implement adp-list adp-quickfix adp-spec]", names)
 	}
 }
 

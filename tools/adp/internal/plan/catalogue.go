@@ -26,6 +26,10 @@ const (
 	HintSpecMerged    = "spec-merged"
 	HintSpecADPTicket = "spec-adp-ticket"
 	HintSpecClosed    = "spec-closed"
+	// #54's spec §2.6: adp design.
+	HintDesignNotSpecified = "design-not-specified"
+	HintDesignMerged       = "design-merged"
+	HintDesignTakesChange  = "design-takes-change"
 )
 
 // Warning codes a write plan gives.
@@ -72,6 +76,9 @@ var Hints = []HintSpec{
 	{HintSpecMerged, "To change it, amend `spec.md` by a normal PR, opened with `adp pr --ticket <N>`. If the change is Designing, its next step is `design`."},
 	{HintSpecADPTicket, "To move a quickfix or slice to the full flow, run `abandon` on it, then run `spec` with no issue."},
 	{HintSpecClosed, "A closed ticket stays closed. For new work, run `spec` with no issue."},
+	{HintDesignNotSpecified, "Merge the spec PR, then re-run."},
+	{HintDesignMerged, "Amend `design.md` by a normal PR, opened with `adp pr --ticket <N>`; once it merges, re-run `tickets`."},
+	{HintDesignTakesChange, "`design` takes a change ticket. To start a change, run `spec`."},
 }
 
 func hint(code string) string {
@@ -94,7 +101,7 @@ type WarningSpec struct {
 // test.
 var Warnings = []WarningSpec{
 	{WarningAssignedToOther, "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
-	{WarningOpenPR, "adp implement, and adp spec on a change ticket that is Specifying: an open PR names the ticket; the warning lists them."},
+	{WarningOpenPR, "adp implement, adp spec on a change ticket that is Specifying, and adp design on a change ticket that is Designing: an open PR names the ticket; the warning lists them."},
 	{WarningUnblocksDependents, "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
 	{WarningSpecMayOverpromise, "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
 	{WarningDocsMissing, "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."},

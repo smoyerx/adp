@@ -31,4 +31,5 @@ go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 - **Normal case exact, everything else to a human.** Specify the normal shapes exactly. Anything else is "needs attention", with a hint. Don't add rules for individual edge cases or new machinery when a hint will do.
 - **Keep ADP location-independent.** ADP will move to another repository, so moving it must stay a subtree move. Point out anything that would tie it to this repository.
 - **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.
+- **Lint Markdown.** After adding or editing Markdown files, run `npx --yes markdownlint-cli2 <files>` from the repository root, which uses the repository's config, and fix what it reports.
 - **Tests.** The contract suite covers GitHub's own behavior only, not ADP commands. By v1 every test is automated, so name any by-hand step as a gap and say why. The long-term strategy is #51.

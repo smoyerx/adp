@@ -67,3 +67,10 @@ config:
   # AI models generate messy pipe alignment. Do not impose a particular visual column style on tables.
   # This lint will still enforce valid table syntax, but it won't require a specific visual alignment.
   MD060: false
+
+# Lint only tracked files: skip references/ and the generated skill copies.
+gitignore: true
+
+# Parser fixtures are test inputs whose layout is part of what they test.
+ignores:
+  - "tools/adp/internal/**/testdata/**"

@@ -214,6 +214,7 @@ Any departure from 1–7 is a problem in the `design-invalid` finding and in `ad
 ### 2.11 Prerequisites and the GitHub contract suite
 
 **Prerequisites.**
+
 - GitHub.com on any plan, private repositories included; or GitHub Enterprise Server at a version with sub-issues and issue dependencies. No GHES version has been tested, so that requirement is stated, not tested.
 - `gh` 2.103.3 or later, logged in, for developers and skills. CI needs only a token.
 - `git` on the PATH, for `adp list`.
@@ -372,7 +373,7 @@ Each row is an open PR's description, or `#12`'s body for `ADP-Slice:`.
 | Id | Line | Expect |
 |---|---|---|
 | M1 | `adp-ticket: #11` | Names `#11` |
-| M2 | `  ADP-Ticket:#11  ` with CRLF line endings | Names `#11` |
+| M2 | `ADP-Ticket:#11` with two leading and two trailing spaces, and CRLF line endings | Names `#11` |
 | M3 | `ADP-Ticket: NONE` | `none` |
 | M4 | `ADP-Ticket: # 11`, `#11.`, `#011`, `#11 12`, `none for now`, or an empty value | `pr-field-invalid` |
 | M5 | `- ADP-Ticket: #11` | No field: outside ADP |

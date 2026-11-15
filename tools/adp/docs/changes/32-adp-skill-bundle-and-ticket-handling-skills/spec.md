@@ -177,7 +177,7 @@ This is deliberately broader than GitHub's matcher: a false positive costs a rew
 
 `adp check` is as in #1's spec §2.8, plus one failure: **a PR that has a line starting with `ADP-Ticket:`, valid or not, fails when its title or description has a closing-keyword phrase** (§2.6). Each phrase is listed, with where it is: the title, or the description's line.
 
-A PR with no `ADP-Ticket:` line is outside ADP and isn't checked for phrases, so a bot PR quoting upstream release notes ("Fixes https://github.com/…/issues/123") still passes. A human PR that leaves out the field is left to the review guide (adp.md §8). The workflow already re-runs on `edited`, title-only edits included (#1's spec §2.11), so rewording a PR re-runs the check.
+A PR with no `ADP-Ticket:` line is outside ADP and isn't checked for phrases, so a bot PR quoting upstream release notes (`"Fixes https://github.com/…/issues/123"`) still passes. A human PR that leaves out the field is left to the review guide (adp.md §8). The workflow already re-runs on `edited`, title-only edits included (#1's spec §2.11), so rewording a PR re-runs the check.
 
 ### 2.8 Reads and writes
 
@@ -199,7 +199,7 @@ As #1's spec §2.2 and §2.10, plus:
 
 ### 2.11 GitHub contract suite
 
-#1's spec §2.11 still applies, and the suite adds a test for every GitHub and `gh` behavior the writes rely on:
+Change #1's spec §2.11 still applies, and the suite adds a test for every GitHub and `gh` behavior the writes rely on:
 
 - creating an issue with a title, body and label in one request returns its number, and the issue has exactly that label;
 - adding a label leaves the issue's other labels, and adding an assignee leaves its other assignees;
@@ -367,7 +367,7 @@ Each row runs `adp pr --title T --body-file F` on branch `work`, pushed at its l
 
 ### 3.9 Skill decisions
 
-#1's spec §3.10 rows SK12–SK26, and SK29 without `--adr`, are this change's skill rows, with these added:
+Change #1's spec §3.10 rows SK12–SK26, and SK29 without `--adr`, are this change's skill rows, with these added:
 
 | Id | Given | Skill | Expect |
 |---|---|---|---|

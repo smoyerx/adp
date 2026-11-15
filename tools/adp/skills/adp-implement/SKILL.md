@@ -38,7 +38,7 @@ Read only from the write plan's `commit`, never from the working tree, which may
 
 ## 4. Plan the implementation
 
-Work out the implementation in the agent's plan mode, or whatever the harness offers for a plan the developer approves before any code is written. The plan says what the work builds, where, and in what order, test-first at the design's seams.
+Work out the implementation plan, show it to the developer, and stop until they approve it. Write no code and run no apply before then. If the harness has a plan mode, use it. Otherwise show the plan in the conversation and wait for the developer's answer. The plan says what the work builds, where, and in what order, test-first at the design's seams.
 
 - **The writes.** The plan lists the write plan's writes in plain words: "assign you to #N", and also "add adp:quickfix to #N" for an issue outside ADP. Approving the plan confirms these writes. Don't add writes, and don't drop any.
 - **A slice's Acceptance.** Check each row of the slice's Acceptance against what the slice delivers. If a row needs a later slice, propose a design amendment as part of the plan, such as moving the row to that slice or naming the part this slice covers.

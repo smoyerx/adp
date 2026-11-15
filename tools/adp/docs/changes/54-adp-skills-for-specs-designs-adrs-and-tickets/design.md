@@ -158,7 +158,7 @@ Accept: application/vnd.github.html
 
 ## Test seams
 
-#32's four seams, extended. Every test is automated. The skills are checked by review against their rows, since how ADP tests skills against a harness is #51's.
+Change #32's four seams, extended. Every test is automated. The skills are checked by review against their rows, since how ADP tests skills against a harness is #51's.
 
 ### Scenario seam
 

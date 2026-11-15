@@ -173,7 +173,7 @@ references/adp-json/
 - **One home per entry.** Each command file holds only `commands` entries for its own command's forms. The header comment that explains the format is in `common.yaml`.
 - **The CLI's `--json` help** names the directory.
 
-#1's spec and design name `adp-json.yaml`; #32's spec governs where they differ. S1 splits the existing file, so no slice adds to it first.
+Change #1's spec and design name `adp-json.yaml`; #32's spec governs where they differ. S1 splits the existing file, so no slice adds to it first.
 
 The write-command files hold each command's write plan and apply result, `pr.yaml` holds `adp pr`'s output, and `common.yaml` gains the `hints` and `warnings` catalogues beside `findings` and the error object's `code` with each code's fields (spec §2.9). A write plan's result, in outline:
 
@@ -202,7 +202,7 @@ Claude Code loads the skills from `.claude/skills/`, whose `adp-*` directories a
 
 ## Test seams
 
-#1's three seams, extended, and one new seam for the bundle.
+Change #1's three seams, extended, and one new seam for the bundle.
 
 ### Scenario seam
 

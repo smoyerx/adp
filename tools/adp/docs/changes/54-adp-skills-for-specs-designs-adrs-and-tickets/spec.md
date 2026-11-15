@@ -183,7 +183,7 @@ As #32's spec §2.9. The JSON reference document gains `spec.yaml`, `design.yaml
 
 ### 2.11 GitHub contract suite
 
-#1's and #32's spec §2.11 still apply, and the suite adds a test for each GitHub behavior the new writes rely on, each written through the CLI's own writer:
+Change #1's and #32's spec §2.11 still apply, and the suite adds a test for each GitHub behavior the new writes rely on, each written through the CLI's own writer:
 
 - creating an issue with a parent in one request makes it a sub-issue of that parent, with the title and body as written;
 - a native blocked-by dependency written between two issues shows on both, as blocked by and blocking;
@@ -247,7 +247,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 |---|---|---|
 | SL1 | `Card refunds` | `card-refunds` |
 | SL2 | `ADP skills for specs, designs, ADRs and tickets` | `adp-skills-for-specs-designs-adrs-and-tickets` |
-| SL3 | `  --Fix: the "pay" API (v2)!  ` | `fix-the-pay-api-v2` |
+| SL3 | `--Fix: the "pay" API (v2)!` with two leading and two trailing spaces | `fix-the-pay-api-v2` |
 | SL4 | `Retry failed payment webhooks with exponential backoff and jitter` | `retry-failed-payment-webhooks-with-exponential` |
 | SL5 | Sixty `x`s | Fifty `x`s |
 | SL6 | `Café crème` | `cafe-creme` |
@@ -317,7 +317,7 @@ As in #32's spec §3: **CLI** rows are automated tests named by their ids, run o
 
 ### 3.7 Skill decisions
 
-#1's spec §3.10 rows SK1–SK4, SK6–SK11, SK27, SK28, and SK29 with `--adr`, are this change's skill rows. #1's SK5 and #32's SK36 no longer hold. These are added:
+Change #1's spec §3.10 rows SK1–SK4, SK6–SK11, SK27, SK28, and SK29 with `--adr`, are this change's skill rows. #1's SK5 and #32's SK36 no longer hold. These are added:
 
 | Id | Given | Skill | Expect |
 |---|---|---|---|

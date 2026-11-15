@@ -1,0 +1,34 @@
+# Working on ADP
+
+Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/` and the two root files listed under Location independence in `docs/changes/1-adp-cli-read-only-status-queries/design.md`. Run every command below from `tools/adp`.
+
+## Where things are
+
+- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md` defines its terms.
+- `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
+- `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/` and the glossary into each skill (ADR `32-copy-references-into-each-skill`). `references/adp-json/` is the CLI's JSON contract with the skills.
+- `cmd/adp`: the CLI. `cmd/adp-bundle`: builds the skill bundle.
+- `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
+
+## Build, test, install
+
+```bash
+go vet ./... && go test ./...                        # offline; what adp-test.yml runs
+go install ./cmd/adp                                 # adp on PATH
+go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
+```
+
+- `.claude/skills/adp-*` is generated and gitignored. Edit `skills/` and `references/` here, never the installed copy, then rebuild it.
+- `-tags contract` (`internal/contract`) is the GitHub contract suite, run by hand against a scratch repository. `-tags live` (`internal/live`) runs read-only against this repository, by hand or in `adp-live.yml`. Each has a README with setup and commands.
+
+## ADP is built with ADP
+
+- Work goes through the adp-* skills: spec, design, tickets, implement, closeout. Open PRs with `adp pr`. After any `gh pr edit` on an ADP PR, run `adp check <PR>`, since the edit skips `adp pr`'s closing-keyword guard.
+
+## Conventions for changing ADP
+
+- **Each rule lives in one place.** Other places point to a rule rather than restating it. Before editing `docs/adp.md`, a skill or a reference, grep for every place that states the rule or relies on its meaning, and say what each place becomes. A line can change meaning without its wording changing.
+- **Normal case exact, everything else to a human.** Specify the normal shapes exactly. Anything else is "needs attention", with a hint. Don't add rules for individual edge cases or new machinery when a hint will do.
+- **Keep ADP location-independent.** ADP will move to another repository, so moving it must stay a subtree move. Point out anything that would tie it to this repository.
+- **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.
+- **Tests.** The contract suite covers GitHub's own behavior only, not ADP commands. By v1 every test is automated, so name any by-hand step as a gap and say why. The long-term strategy is #51.

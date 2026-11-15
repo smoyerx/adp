@@ -21,3 +21,12 @@ references/skills: Matt Pocock's repository of engineering skills for AI coding 
 references/spec-kit: GitHub Spec Kit repository
 references/codex_exec_plans.md: Codex Execution Plans (ExecPlans) template for authoring design and task documents for coding agents to follow
 ```
+
+## Conventions in this repository
+
+These are this repository's conventions, not ADP's. If ADP moves, it follows the conventions of the repository it moves to.
+
+- Commit titles say what the commit changes, in 50 characters or fewer, with no trailing period and no Conventional Commits prefix. Keep process context, such as review passes, in the body.
+- Refer to work by its issue number and title, such as "#3, ADP release and installation", not by informal labels.
+
+Working on ADP itself: see tools/adp/CLAUDE.md.

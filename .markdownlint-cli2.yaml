@@ -68,7 +68,7 @@ config:
   # This lint will still enforce valid table syntax, but it won't require a specific visual alignment.
   MD060: false
 
-# Lint only tracked files: skip references/ and the generated skill copies.
+# Lint only tracked files.
 gitignore: true
 
 # Parser fixtures are test inputs whose layout is part of what they test.

@@ -13,7 +13,7 @@ Before any other `adp` call, run `adp --version`. It prints a bare version, such
 
 - **Always pass `--json`.** The text output is for people, and its layout isn't a contract.
 - **Run it inside a clone of the repository.** `adp` reads the default branch's head commit from GitHub. It never reads the working tree or the checked-out branch.
-- **Read only what you need from the JSON reference:** [`adp-json/common.yaml`](adp-json/common.yaml), which holds the format, the envelope, the shared shapes and the catalogues of findings, hints, warnings and refusals, and the file of each command you run, such as [`adp-json/list.yaml`](adp-json/list.yaml). Don't read the whole directory.
+- **Read the JSON reference before reading a result.** For every command you run, read [`adp-json/common.yaml`](adp-json/common.yaml), which holds the format, the envelope, the shared shapes and the catalogues of findings, hints, warnings and refusals, and the command's own file, such as [`adp-json/list.yaml`](adp-json/list.yaml). Both are required, even when the JSON looks clear: only they say what each field means, such as which PRs `merged_prs` counts. Don't read the rest of the directory. A skill that doesn't need one of them says so in its own steps.
 - **Look up any term** in the JSON reference that you can't interpret, such as slice, finding or status, in [`glossary.md`](glossary.md).
 - **Decide only from the JSON.** Never decide from your own reading of GitHub, git or the working tree. If the JSON doesn't answer the question, say so rather than guess.
 

@@ -25,7 +25,7 @@ Keep `commit`, `adrs` and `folder` for the steps below. Read every file at `comm
 
 ## 2. Interview on the one decision
 
-Follow [`interviewing.md`](interviewing.md), its `adr` section. Cover the forces that made the decision necessary, the alternatives and why each lost, and what would justify revisiting it. Ask only what the conversation hasn't already settled. When `adp-design` follows this file, its own interview has usually settled most of it.
+Follow [`interviewing.md`](interviewing.md), its sections 1–2 and its `adr` section. Cover the forces that made the decision necessary, the alternatives and why each lost, and what would justify revisiting it. Ask only what the conversation hasn't already settled. When `adp-design` follows this file, its own interview has usually settled most of it.
 
 **The ADR tests advise; they never block.** If the decision seems not to pass them, say which test it fails and why, and ask the developer whether to record it anyway. The developer decides.
 

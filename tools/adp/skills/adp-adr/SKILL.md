@@ -29,7 +29,7 @@ Follow [`references/adr.md`](references/adr.md), steps 2 to 7: interview on the 
 
 ## 5. Open the PR
 
-Commit the ADR and any superseded ADRs' edits. Then follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The PR's description:
+Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview settled (`references/interviewing.md` section 2). Then follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The PR's description:
 
 - says what was decided, in a sentence or two;
 - names any ADR it supersedes;

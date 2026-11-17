@@ -10,7 +10,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check and review; never a gate. (Interviewing)
 
-**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket. No skill makes one: `spec` and `design` act only before their file merges, and point to an amendment after. A design amendment that adds slices is followed by a `tickets` run. (PRs and the `ADP-Ticket:` field, Document structure; #54's spec §2.2)
+**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement` opens one first when its plan finds a gap in the spec, the design or a founding document. A design amendment that adds slices is followed by a `tickets` run. (PRs and the `ADP-Ticket:` field, Document structure; #54's spec §2.2)
 
 **Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's. (Packaging; #32's spec §2.3)
 

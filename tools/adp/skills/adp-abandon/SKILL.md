@@ -17,7 +17,7 @@ Follow [Version check](references/cli.md#version-check) with version {{adp-versi
 
 ## 2. Check the input
 
-Run `adp abandon <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). Read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/abandon.yaml`](references/adp-json/abandon.yaml), the `"abandon <N>"` entry.
+Run `adp abandon <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`stops`:** an open PR still names the work. List each stop: its `issue`, its `prs`, its `message` and its `hint`. Also report any `findings`, with their hints. Ask nothing, and stop. Nothing has changed.

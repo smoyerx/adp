@@ -44,7 +44,9 @@ leading #.`,
 				return err
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "design", Result: designPlanJSON(p)})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "design", Result: designPlanJSON(p)}); err != nil {
+					return err
+				}
 			} else {
 				designText(cmd.OutOrStdout(), p)
 			}

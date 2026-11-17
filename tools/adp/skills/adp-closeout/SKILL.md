@@ -17,7 +17,7 @@ Follow [Version check](references/cli.md#version-check) with version {{adp-versi
 
 ## 2. Check the input
 
-It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). Read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/closeout.yaml`](references/adp-json/closeout.yaml), the `"closeout <N>"` entry.
+It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`:** report each finding with its hint, following [Reporting](references/cli.md#reporting). A finding anywhere in a change or quickfix stops `closeout` closing anything in it, so the write plan has no writes. Stop.

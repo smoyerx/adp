@@ -329,14 +329,10 @@ const (
 
 // adrsRow runs adp list with args and checks its adrs.
 func adrsRow(id string, given func(*fake), args []string, adrs ...string) row {
-	form := "list --adrs"
-	if !slices.Contains(args, "--adrs") {
-		form = "list <N>"
-	}
 	if adrs == nil {
 		adrs = []string{}
 	}
-	return row{id: id, given: given, args: append([]string{"list"}, args...), form: form, adrs: adrs}
+	return row{id: id, given: given, args: append([]string{"list"}, args...), adrs: adrs}
 }
 
 // adrSummary renders a result's adrs as "name|scope|status|superseded_by",
@@ -452,7 +448,6 @@ type row struct {
 	given func(*fake)
 	args  []string
 	env   []string // the process environment
-	form  string   // the reference document's command form, for JSON rows
 
 	text   []string // substrings of stdout (or of stderr, when exit is 1)
 	result string   // the JSON result, or "" for an error row
@@ -539,13 +534,10 @@ func evidenceSummary(result map[string]any) []string {
 // overviewRow runs adp list with args and checks its result as
 // overviewSummary gives it, and, for the overview, its findings.
 func overviewRow(id string, given func(*fake), args []string, overview, findings []string, msgs ...string) row {
-	form := "list"
-	if slices.Contains(args, "--changes") {
-		form = "list --changes"
-	} else if findings == nil {
+	if !slices.Contains(args, "--changes") && findings == nil {
 		findings = []string{}
 	}
-	return row{id: id, given: given, args: append([]string{"list"}, args...), form: form,
+	return row{id: id, given: given, args: append([]string{"list"}, args...),
 		overview: overview, findings: findings, msgs: msgs}
 }
 
@@ -605,7 +597,7 @@ func findingRow(id string, given func(*fake), n int, findings []string, status m
 	if findings == nil {
 		findings = []string{}
 	}
-	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)}, form: "list <N>",
+	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)},
 		findings: findings, status: status, msgs: msgs}
 }
 
@@ -632,7 +624,7 @@ func findingSummary(f map[string]any) string {
 // statusRow runs adp list <n> and checks the statuses named, and that
 // stdout has each text.
 func statusRow(id string, given func(*fake), n int, status map[string]string, text ...string) row {
-	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)}, form: "list <N>", status: status, text: text}
+	return row{id: id, given: given, args: []string{"list", fmt.Sprint(n)}, status: status, text: text}
 }
 
 // Status objects as JSON, for whole results.
@@ -646,7 +638,7 @@ const (
 
 // sliceRow is a D row whose design fits the slice format.
 func sliceRow(id, design string, slices ...string) row {
-	return row{id: id, given: withDesign(design), args: []string{"list", "10"}, form: "list <N>", slices: slices}
+	return row{id: id, given: withDesign(design), args: []string{"list", "10"}, slices: slices}
 }
 
 // closedDropped closes #12 as not planned, for a D row whose S2 is
@@ -659,7 +651,7 @@ func closedDropped(r row) row {
 
 // invalidRow is a D row whose design gives design-invalid.
 func invalidRow(id, design string, probs ...prob) row {
-	return row{id: id, given: withDesign(design), args: []string{"list", "10"}, form: "list <N>", probs: probs}
+	return row{id: id, given: withDesign(design), args: []string{"list", "10"}, probs: probs}
 }
 
 // k1Result is adp list 10's result in the base state.
@@ -681,49 +673,49 @@ var (
 )
 
 var rows = []row{
-	{id: "K1", args: []string{"list", "10"}, form: "list <N>",
+	{id: "K1", args: []string{"list", "10"},
 		text: []string{"#10: change ticket", "folder: docs/changes/10-pay/",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none",
 			"S2 #12: Declined cards show an error; blocked by: S1"},
 		result: k1Result},
-	{id: "K2", args: []string{"list", "11"}, form: "list <N>",
+	{id: "K2", args: []string{"list", "11"},
 		text:   []string{"#11: slice ticket S1 of change #10"},
 		result: `{"number": 11, "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S1", "status": ` + readyToStart + `, "change_status": ` + inProgress + `, "findings": []}`},
-	{id: "K3", args: []string{"list", "#20"}, form: "list <N>",
+	{id: "K3", args: []string{"list", "#20"},
 		text:   []string{"#20: quickfix ticket"},
 		result: `{"number": 20, "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
-	{id: "K4", args: []string{"list", "30"}, form: "list <N>",
+	{id: "K4", args: []string{"list", "30"},
 		text:   []string{"#30: outside ADP"},
 		result: `{"number": 30, "kind": "outside", "state": "open", "status": null, "findings": []}`},
-	{id: "K15", args: []string{"list", "10"}, form: "list <N>",
+	{id: "K15", args: []string{"list", "10"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 10) },
 		text:   []string{"#10: change ticket", "folder: docs/changes/10-pay/"},
 		result: k1Result},
-	{id: "K16", args: []string{"list", "20"}, form: "list <N>",
+	{id: "K16", args: []string{"list", "20"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 20) },
 		text:   []string{"#20: quickfix ticket"},
 		result: `{"number": 20, "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
-	{id: "C1", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C1", args: []string{"list", "10"},
 		given:  func(f *fake) { f.moveFolder("products/app1/docs/changes/10-pay/") },
 		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
 		result: strings.Replace(k1Result, `"docs/changes/10-pay/"`, `"products/app1/docs/changes/10-pay/"`, 1)},
-	{id: "C6", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C6", args: []string{"list", "10"},
 		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/010-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
-	{id: "C7", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C7", args: []string{"list", "10"},
 		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/10-/", "docs/changes/10/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
-	{id: "C8", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C8", args: []string{"list", "10"},
 		given:  and(noSubIssues, func(f *fake) { f.moveFolder("Docs/changes/10-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
-	{id: "C3", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C3", args: []string{"list", "10"},
 		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }),
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
 		result: `{"number": 10, "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
-	{id: "C15", args: []string{"list", "10"}, form: "list <N>",
+	{id: "C15", args: []string{"list", "10"},
 		given: func(f *fake) {
 			noSubIssues(f)
 			f.facts.Paths = []string{"docs/changes/10-pay/Design.md", "docs/changes/10-pay/spec.md"}
@@ -895,7 +887,7 @@ var rows = []row{
 	}, 10, map[string]string{"S1": "ready_to_start", "S3": "ready_to_start"}),
 	sliceRow("D29", "D29", slice1, slice2),
 	// A slice ticket's report has its change's design-invalid.
-	{id: "D4/slice-ticket", args: []string{"list", "11"}, form: "list <N>", given: withDesign("D4"),
+	{id: "D4/slice-ticket", args: []string{"list", "11"}, given: withDesign("D4"),
 		text:  []string{"#11: slice ticket S1 of change #10", "design-invalid", "no Slices section"},
 		probs: []prob{{0, "no Slices section"}}},
 
@@ -1003,7 +995,7 @@ var rows = []row{
 	evidenceRow("SK28", func(f *fake) { f.openPROn(40, "release-1", "ADP-Ticket: #20") }, 20,
 		[]string{"pr-off-branch p:40 q:20"}, "state open", "prs open 40 | merged"),
 
-	{id: "M10", args: []string{"list", "12"}, form: "list <N>",
+	{id: "M10", args: []string{"list", "12"},
 		given:  func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: s2" },
 		text:   []string{"#12: slice ticket S2 of change #10"},
 		result: `{"number": 12, "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S2", "status": ` + blockedByS1 + `, "change_status": ` + inProgress + `, "findings": []}`},
@@ -1019,14 +1011,14 @@ var rows = []row{
 	{id: "E8", args: []string{"list", "ten"}, errMsg: `"ten" isn't an issue number`},
 
 	// The overview and --changes, spec §3.8.
-	{id: "L1", args: []string{"list"}, form: "list", overview: baseOverview, findings: []string{},
+	{id: "L1", args: []string{"list"}, overview: baseOverview, findings: []string{},
 		text: []string{"changes:", "#10: docs/changes/10-pay/; status: In progress",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Ready to start",
 			"S2 #12: Declined cards show an error; blocked by: S1; status: Blocked by S1",
 			"quickfixes:", "#20: Ready to start", "needs attention: nothing"}},
 	prRow("L2", "ADP-Ticket: #<num>", []string{"pr-field-invalid p:40"}),
 	overviewRow("L3", func(f *fake) { f.facts.Issues[30].Body = "ADP-Slice: S3" }, nil, baseOverview, nil),
-	{id: "L4", args: []string{"list", "--changes"}, form: "list --changes",
+	{id: "L4", args: []string{"list", "--changes"},
 		overview: []string{"change #10 docs/changes/10-pay/ in_progress"},
 		text:     []string{"#10: docs/changes/10-pay/; status: In progress"}},
 	overviewRow("L5", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"--changes"},
@@ -1121,8 +1113,8 @@ var rows = []row{
 		[]string{"10"}, "ADR-10-a|-|accepted|-", "ADR-10-b|libs/x|superseded|ADR-12-y"),
 	adrsRow("A11/quickfix", and(withADR("docs/adr/20-q.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)), []string{"20"},
 		"ADR-20-q|-|accepted|-"),
-	{id: "A11/slice-ticket", args: []string{"list", "11"}, form: "list <N>", given: withADR("docs/adr/11-a.md", acceptedADR), noADRs: true},
-	{id: "A11/outside", args: []string{"list", "30"}, form: "list <N>", given: withADR("docs/adr/30-a.md", acceptedADR), noADRs: true},
+	{id: "A11/slice-ticket", args: []string{"list", "11"}, given: withADR("docs/adr/11-a.md", acceptedADR), noADRs: true},
+	{id: "A11/outside", args: []string{"list", "30"}, given: withADR("docs/adr/30-a.md", acceptedADR), noADRs: true},
 	{id: "E8/adrs-with-changes", args: []string{"list", "--adrs", "--changes"}, errMsg: "--adrs and --changes can't be used together"},
 	{id: "E8/adrs-two-scopes", args: []string{"list", "--adrs", "a", "b"}, errMsg: "adp list --adrs takes at most one scope"},
 	{id: "E8/two-numbers", args: []string{"list", "10", "11"}, errMsg: "takes at most one issue number"},
@@ -1133,7 +1125,7 @@ var rows = []row{
 }
 
 func TestScenarios(t *testing.T) {
-	ref := loadReference(t)
+	ref := readReference(t)
 	seen := map[string]bool{}
 	for _, r := range append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...) {
 		t.Run(r.id, func(t *testing.T) {
@@ -1295,7 +1287,7 @@ func TestScenarios(t *testing.T) {
 						r.errMsg, res.Code, res.Stdout, res.Stderr)
 				}
 			}
-			ref.check(t, r.form, doc, seen)
+			ref.check(t, doc, seen)
 		})
 	}
 	ref.checkAllSeen(t, seen)

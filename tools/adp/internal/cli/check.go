@@ -86,7 +86,9 @@ repository as gh does.`,
 			}
 			failures := rules.Check(facts, pr)
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "check", Result: checkJSON(n, failures)})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "check", Result: checkJSON(n, failures)}); err != nil {
+					return err
+				}
 			} else {
 				checkText(cmd.OutOrStdout(), n, failures)
 			}

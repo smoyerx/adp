@@ -83,8 +83,10 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 				return err
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "pr",
-					Result: map[string]any{"number": ref.Number, "url": ref.URL}})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "pr",
+					Result: map[string]any{"number": ref.Number, "url": ref.URL}}); err != nil {
+					return err
+				}
 			} else {
 				fmt.Fprintf(cmd.OutOrStdout(), "opened PR #%d: %s\n", ref.Number, ref.URL)
 			}

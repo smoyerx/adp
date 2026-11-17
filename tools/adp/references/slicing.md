@@ -47,7 +47,7 @@ Each slice is a subsection of the design's Slices section:
 
 ## 4. Check the PR
 
-The design PR runs the `adp check` CI check, which fails a `design.md` that doesn't fit the slice format. Once the PR is open, run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli), and read [`adp-json/common.yaml`](adp-json/common.yaml) and [`adp-json/check.yaml`](adp-json/check.yaml):
+The design PR runs the `adp check` CI check, which fails a `design.md` that doesn't fit the slice format. Once the PR is open, run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
 
 ```bash
 adp check <PR> --json

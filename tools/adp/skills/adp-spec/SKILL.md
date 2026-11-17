@@ -19,7 +19,7 @@ Follow [Version check](references/cli.md#version-check) with version {{adp-versi
 
 ## 2. Check the input
 
-Run `adp spec --json` for new work, or `adp spec <N> --json` for an existing issue (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). Read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/spec.yaml`](references/adp-json/spec.yaml), the `"spec [<N>]"` entry.
+Run `adp spec --json` for new work, or `adp spec <N> --json` for an existing issue (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:

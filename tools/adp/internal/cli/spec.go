@@ -67,7 +67,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					return err
 				}
 				if *asJSON {
-					writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "spec", Result: specPlanJSON(p)})
+					if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "spec", Result: specPlanJSON(p)}); err != nil {
+						return err
+					}
 				} else {
 					specText(cmd.OutOrStdout(), p)
 				}
@@ -105,7 +107,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 			if *asJSON {
 				out := madeJSON(made)
 				out["folder_name"] = name
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "spec", Result: out})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "spec", Result: out}); err != nil {
+					return err
+				}
 			} else {
 				madeText(cmd.OutOrStdout(), made)
 				fmt.Fprintf(cmd.OutOrStdout(), "change folder: %s\n", name)

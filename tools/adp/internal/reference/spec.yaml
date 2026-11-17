@@ -1,0 +1,90 @@
+# The JSON reference document for the `adp` CLI: `adp spec`.
+# The format, the envelope, the shapes and the hints are in common.yaml.
+
+command: "spec"
+description: "`adp spec [<N>] [--scope <path>] [--title <title>]` without --apply: the write plan for starting a change (#54's spec §2.4). Read-only. With no <N>, it creates a change ticket; --title, given only then, gives the change folder's slug. Given an open issue outside ADP, it adopts it by adding adp:change. Given an open change ticket that is Specifying, it has no writes: that is already the ticket. Any other issue gives no writes and a report: a change ticket whose change folder exists, so its spec has merged (spec-merged), a quickfix or slice ticket (spec-adp-ticket), or a closed issue (spec-closed). An issue with no kind, or a Specifying change ticket a finding concerns, gives no writes, no report and no evidence, only the findings. --scope <path> is the change's scope: <docs> is <path>/docs/, or the root docs/ with no --scope or --scope .; a path that isn't a directory on the default branch is an error. A number that is a pull request, or no issue, is an error. When the input is taken, title, body, slug, docs and folder give the evidence; when it isn't, all five are null. `adp spec --apply --create --title <title> --body-file <file>` creates an issue with the title, a body, and adp:change, in one request; it never refuses. The body is the file's text (- reads standard input) with trailing whitespace trimmed, then a blank line and a pointer the CLI writes: \"The spec is in this issue's change folder once its PR merges; `adp list` with this issue's number shows where.\" With an empty text, the body is the pointer alone. `adp spec <N> --apply --adopt` works the write plan out again and adds adp:change to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. --scope isn't taken with --apply: the ticket needs no scope. A failed write gives the error write-failed. Exit status 0 only once every write is made."
+result:
+  target:
+    type: "object"
+    nullable: "true"
+    always: "false"
+    description: "The issue given; null when no <N> was given. Absent in an apply run."
+    shape: "target"
+  commit:
+    type: "string"
+    always: "false"
+    description: "The default branch's head commit the write plan was read from. Absent in an apply run."
+  writes:
+    type: "array"
+    always: "false"
+    description: "The writes an apply run would make once a human confirms them; empty for none. At most one: a create with no <N>, or a label for an issue outside ADP. Empty for a change ticket that is Specifying, which is already the ticket: the input is still taken, with its evidence. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write."
+      shape: "write"
+  reports:
+    type: "array"
+    always: "false"
+    description: "Why an issue isn't taken, each with its hint; empty otherwise. At most one. When it isn't empty, writes is empty and the evidence is null. spec-merged's hint names `adp pr --ticket <N>`, with <N> the issue's number. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One report."
+      shape: "report"
+  findings:
+    type: "array"
+    always: "false"
+    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a Specifying change ticket, or about an issue with no kind, gives no writes and null evidence. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. They are listed alongside a report too. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One finding."
+      shape: "finding"
+  warnings:
+    type: "array"
+    always: "false"
+    description: "Given only when the input is taken; empty for none. open-pr: an open PR names the Specifying change ticket, such as an earlier spec PR. docs-missing: <docs> doesn't exist on the default branch yet, so the spec PR creates it. A skill names each and asks whether to continue. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One warning."
+      shape: "warning"
+  title:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "When <N> is given and taken, the issue's current title: the source of the slug. Null with no <N>, and when the input isn't taken. Absent in an apply run."
+  body:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "When <N> is given and taken, the issue's body, which a spec's Intent starts from; empty for none. Null with no <N>, and when the input isn't taken. Absent in an apply run."
+  slug:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "The change folder's slug, worked out from the issue's title, or from --title when creating (#54's spec §2.5). It's permanent once the ticket exists. Null when creating with no --title, and when the input isn't taken. With no <N>, the folder's name is <new number>-<slug>, the number being the new issue's. Absent in an apply run."
+  docs:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "<docs>, with a trailing slash, such as \"docs/\" or \"libs/x/docs/\": the change folder goes in <docs>changes/. Given whenever <N> is given and taken, and when creating with --scope. Null when creating with no --scope, and when the input isn't taken. Absent in an apply run."
+  folder:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "When <N> is given and taken, the change folder's path, <docs>changes/<N>-<slug>/, with a trailing slash, such as \"libs/x/docs/changes/30-refund-flow/\": where spec.md is written. Null with no <N>, since the number doesn't exist yet: the folder is then <docs>changes/<new number>-<slug>/; and null when the input isn't taken. Absent in an apply run."
+  made:
+    type: "array"
+    always: "false"
+    description: "Each write made, in the order made: one. Present only in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write made; a create has its new issue's number."
+      shape: "write"
+  folder_name:
+    type: "string"
+    always: "false"
+    description: "The change folder's name, <N>-<slug>, such as \"31-card-refunds\": with --create, from the new number and --title; with --adopt, from the issue's title. The folder's path is <docs>changes/<folder_name>/, once the scope is settled: run `adp spec <N> --scope <path>` for it. Present only in an apply run."

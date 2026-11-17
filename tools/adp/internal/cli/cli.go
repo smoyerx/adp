@@ -18,6 +18,7 @@ import (
 	"adp/internal/grammar"
 	"adp/internal/model"
 	"adp/internal/plan"
+	"adp/internal/reference"
 	"adp/internal/rules"
 )
 
@@ -54,7 +55,9 @@ func Run(ctx context.Context, args, env []string, stdin io.Reader, src model.Sou
 	// may not have been parsed, so look for it in args too.
 	stdout.Reset()
 	if asJSON || wantsJSON(args) {
-		writeJSON(&stdout, envelope{Version: adp.Version(), Command: commandName(root, args), Error: errorJSON(err)})
+		if err := writeJSON(&stdout, envelope{Version: adp.Version(), Command: commandName(root, args), Error: errorJSON(err)}); err != nil {
+			panic(err) // an error document has only envelope paths, which are always documented
+		}
 	} else {
 		fmt.Fprintf(&stderr, "adp: %s\n", err)
 	}
@@ -123,15 +126,42 @@ func errorJSON(err error) *errorDoc {
 	return doc
 }
 
-func writeJSON(w io.Writer, v any) {
+// loadReference loads the JSON reference document; a test may replace it.
+var loadReference = reference.Load
+
+// referenceBugError is a document's field with no description in the JSON
+// reference document: a bug in adp (#94's design, The reference section).
+type referenceBugError struct{ err error }
+
+func (e *referenceBugError) Error() string {
+	return fmt.Sprintf("bug in adp: its JSON reference document doesn't describe the output, so it printed none: %v. Any write the command made before this was made", e.err)
+}
+
+// writeJSON prints env with its reference section: version, command, result
+// or error, then reference, whose keys are sorted, so the same document
+// always gives the same bytes.
+func writeJSON(w io.Writer, env envelope) error {
+	doc, err := loadReference()
+	if err != nil {
+		return &referenceBugError{err}
+	}
+	section, err := doc.Section(env.Command, env)
+	if err != nil {
+		return &referenceBugError{err}
+	}
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false) // titles such as `adp list <N>` stay readable
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(v); err != nil {
+	out := struct {
+		envelope
+		Reference map[string]string `json:"reference"`
+	}{env, section}
+	if err := enc.Encode(out); err != nil {
 		panic(err) // only plain values are marshaled
 	}
-	w.Write(buf.Bytes())
+	_, err = w.Write(buf.Bytes())
+	return err
 }
 
 func newRoot(src model.Source, w model.Writer, env []string, asJSON *bool) *cobra.Command {
@@ -150,7 +180,7 @@ tree, the index or any ref.`,
 	}
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
-	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, documented in references/adp-json/")
+	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, with a reference section that describes each of its fields")
 	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON))
 	return root
 }
@@ -226,7 +256,9 @@ Run it inside a clone of the repository.`,
 				result, text = report.json(), report.text
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "list", Result: result})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "list", Result: result}); err != nil {
+					return err
+				}
 			} else {
 				text(cmd.OutOrStdout())
 			}

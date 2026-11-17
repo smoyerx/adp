@@ -25,7 +25,7 @@ result:
   warnings:
     type: "array"
     always: "false"
-    description: "What the developer weighs before the writes are made; empty for none. Given only when the ticket is taken, so never with a report, or with a slice or quickfix ticket's findings. An open PR naming an issue outside ADP is a finding (pr-names-outside-adp), not a warning. Absent in an apply run."
+    description: "What the developer weighs before the writes are made; empty for none. Given only when the ticket is taken, so never with a report, or with a slice or quickfix ticket's findings. assigned-to-other: the ticket is assigned to someone other than the current user; assignees names them. open-pr: an open PR names the ticket; prs lists them. An open PR naming an issue outside ADP is a finding (pr-names-outside-adp), not a warning. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -43,7 +43,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding that takes a slice or quickfix ticket's status away gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and its writes are still made. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding that takes a slice or quickfix ticket's status away gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and its writes are still made. Absent in an apply run."
     items:
       type: "object"
       always: "true"

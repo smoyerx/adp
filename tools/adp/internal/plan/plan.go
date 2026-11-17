@@ -124,6 +124,9 @@ type Warning struct {
 	PRs       []int    // open-pr: the open PRs that name the ticket
 }
 
+// Hint is the warning's hint, from Warnings.
+func (w Warning) Hint() string { return lookup(Warnings, "warning", w.Code) }
+
 // ChangeEvidence is a slice ticket's change: what the developer reads to
 // build the slice, at the write plan's commit.
 type ChangeEvidence struct {

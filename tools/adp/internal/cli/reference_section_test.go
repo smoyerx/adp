@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"adp/internal/model"
+	"adp/internal/plan"
 	"adp/internal/reference"
 )
 
@@ -135,6 +136,22 @@ func TestReferenceSection(t *testing.T) {
 			t.Errorf("result.findings:\n  list 10: %v\n  list:    %v", a, b)
 		}
 	})
+}
+
+// TestWarningHint is #94's spec J11: a warning carries its code's hint, and
+// the reference section describes it.
+func TestWarningHint(t *testing.T) {
+	_, doc, ref := runJSON(t, assignees(11, "ann"), "implement", "11")
+	ws, _ := doc["result"].(map[string]any)["warnings"].([]any)
+	if len(ws) != 1 {
+		t.Fatalf("warnings %v, want one", ws)
+	}
+	w := ws[0].(map[string]any)
+	want := plan.Warning{Code: plan.WarningAssignedToOther}.Hint()
+	if w["code"] != plan.WarningAssignedToOther || w["hint"] != want || want == "" {
+		t.Errorf("warning %v, want code %s with hint %q", w, plan.WarningAssignedToOther, want)
+	}
+	hasKeys(t, ref, []string{"result.warnings[].hint"}, nil)
 }
 
 // TestReferenceBug checks that a field with no description gives an error

@@ -11,7 +11,7 @@ result:
   kind:
     type: "string"
     always: "false"
-    description: "Present given an issue number. The issue's kind (adp.md §5 Issue kinds): \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
+    description: "Present given an issue number. The issue's kind: \"change\", \"quickfix\", \"slice\", or \"outside\" for an issue outside ADP; \"none\" for a shape that needs attention instead of having a kind: an issue with both labels, a sub-issue of a change ticket that isn't a slice ticket, or an unlabeled issue that isn't a slice ticket but has an ADP-Slice: line or is named by a change folder."
   state:
     type: "string"
     always: "false"
@@ -19,7 +19,7 @@ result:
   prs:
     type: "object"
     always: "false"
-    description: "Present when kind is \"change\", \"slice\" or \"quickfix\": the PRs whose ADP-Ticket: field names the issue, given even when status is null. Unlike status's PRs, open counts open PRs on any base, which is what abandon stops on (adp.md §5 Abandoning)."
+    description: "Present when kind is \"change\", \"slice\" or \"quickfix\": the PRs whose ADP-Ticket: field names the issue, given even when status is null. Unlike status's PRs, open counts open PRs on any base, which is what adp abandon stops on."
     shape: "prs"
   tickets:
     type: "array"
@@ -51,7 +51,7 @@ result:
     type: "object"
     nullable: "true"
     always: "false"
-    description: "Present given an issue number. The issue's ADP status (adp.md §5 Status) with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding takes the status away (see findings[].changes and findings[].quickfixes), including from a closed ticket. A slice ticket whose slice isn't in its change's design.md also has none."
+    description: "Present given an issue number. The issue's ADP status with its evidence. Null when the issue has none: it is outside ADP, it has no kind, or a finding takes the status away (see findings[].changes and findings[].quickfixes), including from a closed ticket. A slice ticket whose slice isn't in its change's design.md also has none."
     shape: "status"
   folder:
     type: "string"
@@ -181,7 +181,7 @@ result:
   adrs:
     type: "array"
     always: "false"
-    description: "With --adrs: every ADR on the default branch, or only those directly in the scope given, ordered by path. Given an issue number, present when its kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; a pre-ADP ADR whose file name starts with the same bare number is included, so treat that list as a warning, not a record (adp.md §8), and it doesn't depend on the ticket's status or findings. Empty when there is none."
+    description: "With --adrs: every ADR on the default branch, or only those directly in the scope given, ordered by path. Given an issue number, present when its kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; a pre-ADP ADR whose file name starts with the same bare number is included, so treat that list as a warning, not a record, and it doesn't depend on the ticket's status or findings. Empty when there is none."
     items:
       type: "object"
       always: "true"

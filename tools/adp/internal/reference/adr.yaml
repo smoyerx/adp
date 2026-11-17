@@ -35,7 +35,7 @@ result:
   findings:
     type: "array"
     always: "true"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. They are listed whether or not the input is taken; a skill names them. Only an issue with no kind (both-labels) is stopped by its findings, with adrs null and no report."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. They are listed whether or not the input is taken; a skill names them. Only an issue with no kind (both-labels) is stopped by its findings, with adrs null and no report."
     items:
       type: "object"
       always: "true"
@@ -55,4 +55,4 @@ result:
     type: "string"
     nullable: "true"
     always: "true"
-    description: "When a change ticket is taken and the change has one change folder on the default branch, its path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\"; the change's scope is the path above docs/. Null for a quickfix ticket, for a change ticket with no change folder yet, and when the input isn't taken."
+    description: "When a change ticket is taken and the change has one change folder on the default branch, its path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\"; the change's scope is the path before /docs/. Null for a quickfix ticket, for a change ticket with no change folder yet, and when the input isn't taken."

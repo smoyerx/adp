@@ -7,9 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/plan"
 	"adp/internal/reference"
-	"adp/internal/rules"
 )
 
 // refDoc is the JSON reference document (internal/reference), with the
@@ -160,55 +158,6 @@ func (d refDoc) unseen(seen map[string]bool) []string {
 	}
 	sort.Strings(missing)
 	return missing
-}
-
-// TestCatalogue checks the reference document's findings against the CLI's
-// catalogue, code by code and hint by hint (spec §4, criterion 3).
-func TestCatalogue(t *testing.T) {
-	doc := readReference(t)
-	if len(doc.Findings) != len(rules.Catalogue) {
-		t.Errorf("the reference has %d findings, the CLI %d", len(doc.Findings), len(rules.Catalogue))
-	}
-	for i := 0; i < min(len(doc.Findings), len(rules.Catalogue)); i++ {
-		got, want := doc.Findings[i], rules.Catalogue[i]
-		if got.Code != want.Code || got.Hint != want.Hint || !slices.Equal(got.Subjects, want.Subjects) {
-			t.Errorf("finding %d: reference %+v, CLI %+v", i, got, want)
-		}
-	}
-	// The write commands' hints and warnings (#32's design, Hints and
-	// warnings).
-	var hints, warnings []string
-	for _, h := range doc.Hints {
-		hints = append(hints, h.Code+": "+h.Hint)
-	}
-	for _, w := range doc.Warnings {
-		warnings = append(warnings, w.Code+": "+w.Description)
-	}
-	var wantHints, wantWarnings []string
-	for _, h := range plan.Hints {
-		wantHints = append(wantHints, h.Code+": "+h.Hint)
-	}
-	for _, w := range plan.Warnings {
-		wantWarnings = append(wantWarnings, w.Code+": "+w.Description)
-	}
-	if !slices.Equal(hints, wantHints) {
-		t.Errorf("hints:\n  reference %q\n  CLI       %q", hints, wantHints)
-	}
-	if !slices.Equal(warnings, wantWarnings) {
-		t.Errorf("warnings:\n  reference %q\n  CLI       %q", warnings, wantWarnings)
-	}
-	// adp pr's refusals that aren't findings, and adp check's
-	// closing-keyword failure (#32's spec §2.5, §2.7).
-	var refusals, wantRefusals []string
-	for _, r := range doc.Refusals {
-		refusals = append(refusals, r.Code+": "+r.Hint)
-	}
-	for _, r := range rules.Refusals {
-		wantRefusals = append(wantRefusals, r.Code+": "+r.Hint)
-	}
-	if !slices.Equal(refusals, wantRefusals) {
-		t.Errorf("refusals:\n  reference %q\n  CLI       %q", refusals, wantRefusals)
-	}
 }
 
 // TestShapeFieldsSeenOnce checks that a field a shape gives counts as seen

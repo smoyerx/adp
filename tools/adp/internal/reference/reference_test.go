@@ -56,10 +56,6 @@ shapes:
         type: "integer"
         always: "false"
         description: "B."
-findings: []
-hints: []
-warnings: []
-refusals: []
 `
 
 const list = `command: "list"
@@ -131,6 +127,11 @@ func TestDocumentRules(t *testing.T) {
 			"list: result.ns: no description"},
 		{"bad type", map[string]string{"common": common, "list": strings.Replace(list, `type: "integer"`, `type: "number"`, 1)},
 			`list: result.ns[]: type "number"`},
+		// #94's spec J13: the catalogues are the CLI's code, not the document's.
+		{"findings catalogue", map[string]string{"common": common + "findings: []\n", "list": list}, "field findings not found"},
+		{"hints catalogue", map[string]string{"common": common + "hints: []\n", "list": list}, "field hints not found"},
+		{"warnings catalogue", map[string]string{"common": common + "warnings: []\n", "list": list}, "field warnings not found"},
+		{"refusals catalogue", map[string]string{"common": common + "refusals: []\n", "list": list}, "field refusals not found"},
 		{"bad always", map[string]string{"common": common, "list": strings.Replace(list, `always: "true"`, `always: "yes"`, 1)},
 			`always must be "true" or "false"`},
 	}
@@ -220,5 +221,86 @@ func TestField(t *testing.T) {
 	}
 	if _, ok := d.Field("list", "result.ps[].c"); ok {
 		t.Error("result.ps[].c found")
+	}
+}
+
+// pointsAway says how a field's description points to something the output
+// doesn't carry, or "" when it doesn't: a section mark, the word below or
+// above, or a quoted command form such as "list <N>" (#94's design, Each
+// description stands alone). It's a lint: a review still judges whether a
+// description stands alone.
+func pointsAway(description string, commands []string) string {
+	if strings.Contains(description, "§") {
+		return "a section mark"
+	}
+	for _, w := range strings.FieldsFunc(strings.ToLower(description), func(r rune) bool {
+		return !('a' <= r && r <= 'z')
+	}) {
+		if w == "below" || w == "above" {
+			return "the word " + w
+		}
+	}
+	for _, c := range commands {
+		if strings.Contains(description, `"`+c+" ") {
+			return "the command form " + `"` + c + ` …"`
+		}
+	}
+	return ""
+}
+
+func TestPointsAway(t *testing.T) {
+	commands := []string{"list", "tickets"}
+	for _, c := range []struct {
+		description string
+		points      bool
+	}{
+		{"The issue's number.", false},
+		{`The command run, such as "list".`, false},
+		{"Its status, as adp list gives it.", false},
+		{"The kind (adp.md §5 Issue kinds).", true},
+		{"One of those in hints below.", true},
+		{"See the description Above.", true},
+		{`The issue, as "list <N>" gives it.`, true},
+		{`For "tickets <N>", the slice.`, true},
+		{"The path that holds docs/, such as libs/x.", false},
+	} {
+		if got := pointsAway(c.description, commands) != ""; got != c.points {
+			t.Errorf("%q: points away %v, want %v", c.description, got, c.points)
+		}
+	}
+}
+
+// TestDescriptionsStandAlone fails each field description in the document
+// that points to something the output doesn't carry: a catalogue, another
+// command's output, a form's prose, or a spec section. Shapes are checked
+// where they're used, since expansion copies their fields there.
+func TestDescriptionsStandAlone(t *testing.T) {
+	d, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	commands := slices.Sorted(maps.Keys(d.Commands))
+	var walk func(where string, f Field)
+	walk = func(where string, f Field) {
+		if why := pointsAway(f.Description, commands); why != "" {
+			if f.Origin != "" {
+				where = f.Origin
+			}
+			t.Errorf("%s: description has %s: %q", where, why, f.Description)
+		}
+		for name, sub := range f.Fields {
+			walk(where+"."+name, sub)
+		}
+		if f.Items != nil {
+			walk(where+"[]", *f.Items)
+		}
+	}
+	for name, f := range d.Envelope {
+		walk(name, f)
+	}
+	for _, c := range commands {
+		for name, f := range d.Commands[c].Result {
+			walk(c+": result."+name, f)
+		}
 	}
 }

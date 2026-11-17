@@ -92,7 +92,7 @@ result:
   adrs:
     type: "array"
     always: "false"
-    description: "For a change or quickfix ticket, the ADRs named for it, as \"list <N>\"'s adrs gives them; empty for a slice ticket, or when merged is empty. They stay accepted. One that no longer holds without the work is superseded by a new ADR. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record. Absent in an apply run."
+    description: "For a change or quickfix ticket, the ADRs named for it, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; empty for a slice ticket, or when merged is empty. They stay accepted. One that no longer holds without the work is superseded by a new ADR. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -110,7 +110,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them. They don't stop the write plan, except those that leave a kind unsure (see the description above). Absent in an apply run."
+    description: "The findings about the issue. They don't stop the write plan, except those that leave a kind unsure, which give no writes: an issue with no kind, such as both-labels, or a change ticket with not-a-slice-ticket or duplicate-slice-id. Absent in an apply run."
     items:
       type: "object"
       always: "true"

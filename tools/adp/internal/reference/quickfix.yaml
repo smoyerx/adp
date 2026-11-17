@@ -35,7 +35,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a quickfix ticket, or about an issue with no kind, gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a quickfix ticket, or about an issue with no kind, gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. Absent in an apply run."
     items:
       type: "object"
       always: "true"

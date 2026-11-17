@@ -35,7 +35,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a Specifying change ticket, or about an issue with no kind, gives no writes and null evidence. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. They are listed alongside a report too. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a Specifying change ticket, or about an issue with no kind, gives no writes and null evidence. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. They are listed alongside a report too. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -64,7 +64,7 @@ result:
     type: "string"
     nullable: "true"
     always: "false"
-    description: "The change folder's slug, worked out from the issue's title, or from --title when creating (#54's spec §2.5). It's permanent once the ticket exists. Null when creating with no --title, and when the input isn't taken. With no <N>, the folder's name is <new number>-<slug>, the number being the new issue's. Absent in an apply run."
+    description: "The change folder's slug, worked out from the issue's title, or from --title when creating. It's permanent once the ticket exists. Null when creating with no --title, and when the input isn't taken. With no <N>, the folder's name is <new number>-<slug>, the number being the new issue's. Absent in an apply run."
   docs:
     type: "string"
     nullable: "true"

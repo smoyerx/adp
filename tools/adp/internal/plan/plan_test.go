@@ -239,7 +239,7 @@ func TestCataloguesHaveUniqueCodes(t *testing.T) {
 		seen[h.Code] = true
 	}
 	for _, w := range Warnings {
-		if seen[w.Code] || w.Description == "" {
+		if seen[w.Code] || w.Hint == "" {
 			t.Errorf("warning %+v", w)
 		}
 		seen[w.Code] = true
@@ -434,6 +434,33 @@ func TestBlockWriteString(t *testing.T) {
 	} {
 		if got := c.w.String(); got != c.want {
 			t.Errorf("%+v: %q, want %q", c.w, got, c.want)
+		}
+	}
+}
+
+// TestWarningHints is #94's spec J12: every warning code the CLI gives has a
+// non-empty hint, fixed for its code.
+func TestWarningHints(t *testing.T) {
+	codes := []string{WarningAssignedToOther, WarningOpenPR, WarningUnblocksDependents,
+		WarningSpecMayOverpromise, WarningDocsMissing, WarningPlainDesignLinks}
+	if len(Warnings) != len(codes) {
+		t.Errorf("%d warnings in the catalogue, want %d", len(Warnings), len(codes))
+	}
+	for _, c := range codes {
+		n := 0
+		for _, w := range Warnings {
+			if w.Code == c {
+				n++
+				if strings.TrimSpace(w.Hint) == "" {
+					t.Errorf("%s: empty hint", c)
+				}
+				if got := (Warning{Code: c, Message: "m"}).Hint(); got != w.Hint {
+					t.Errorf("%s: Hint() = %q, want %q", c, got, w.Hint)
+				}
+			}
+		}
+		if n != 1 {
+			t.Errorf("%s is in the catalogue %d times", c, n)
 		}
 	}
 }

@@ -14,7 +14,7 @@ A write plan's `result` gives its `target` and the default branch `commit` it re
 - **`writes`**: what an apply run would do, such as "create an issue labeled adp:quickfix" or "add adp:quickfix to #30". Show each write in plain words.
 - **`reports`**: normal states the command doesn't act on, such as an issue it doesn't take. Give each report's `message` and `hint`, following [Reporting](cli.md#reporting).
 - **`findings`**: shapes that need attention. Give each finding with its hint (cli.md's [Reporting](cli.md#reporting)). Change nothing about them.
-- **`warnings`** and **`stops`**: the files of the commands that give them say what each one means.
+- **`warnings`** and **`stops`**: each carries its message and hint. Give a warning following [Reporting](cli.md#reporting), and a stop as the skill says.
 
 An empty `writes` means there is nothing to confirm and nothing to apply. Say why, from the reports and findings. If there are none, the skill's own instructions say what an empty write plan means.
 

@@ -34,7 +34,7 @@ result:
   findings:
     type: "array"
     always: "true"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a change takes its status away, so a change ticket with a finding is never taken: folder and spec are null, with no report."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a change takes its status away, so a change ticket with a finding is never taken: folder and spec are null, with no report."
     items:
       type: "object"
       always: "true"
@@ -53,7 +53,7 @@ result:
     type: "string"
     nullable: "true"
     always: "true"
-    description: "When the input is taken, the change folder's path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\". design.md goes in it, and the ADRs' default scope is the path above docs/. Null when the input isn't taken: a skill stops on a null folder."
+    description: "When the input is taken, the change folder's path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\". design.md goes in it, and the ADRs' default scope is the path before /docs/. Null when the input isn't taken: a skill stops on a null folder."
   spec:
     type: "string"
     nullable: "true"

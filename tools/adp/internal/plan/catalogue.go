@@ -58,9 +58,9 @@ type HintSpec struct {
 	Hint string
 }
 
-// Hints is every hint the write commands give, adp.md §5's and #32's spec
-// §2.4's new ones. The JSON reference document's hints section is checked
-// against it by test. Each write command's slice adds its own.
+// Hints is every hint the write commands' reports give, adp.md §5's and
+// #32's spec §2.4's new ones. The CLI's code is the one copy of this
+// catalogue. Each write command's slice adds its own.
 var Hints = []HintSpec{
 	{HintAlreadyADPTicket, "Work on a change goes in its slices, and new work gets its own quickfix."},
 	{HintClosedStaysClosed, "A closed ticket stays closed; file a new quickfix that mentions it."},
@@ -93,29 +93,26 @@ var Hints = []HintSpec{
 	{HintEverySliceHasTicket, "Nothing to create. After a design amendment adds a slice, re-run `tickets`."},
 }
 
-func hint(code string) string {
-	for _, h := range Hints {
+func hint(code string) string { return lookup(Hints, "hint", code) }
+
+// lookup is code's text in specs, which must hold it.
+func lookup(specs []HintSpec, what, code string) string {
+	for _, h := range specs {
 		if h.Code == code {
 			return h.Hint
 		}
 	}
-	panic("plan: hint not in the catalogue: " + code)
+	panic("plan: " + what + " not in the catalogue: " + code)
 }
 
-// WarningSpec is one warning a write plan gives: a stable code and when.
-type WarningSpec struct {
-	Code        string
-	Description string
-}
-
-// Warnings is every warning the write commands give (#32's spec §2.4). The
-// JSON reference document's warnings section is checked against it by
-// test.
-var Warnings = []WarningSpec{
-	{WarningAssignedToOther, "adp implement: the ticket is assigned to someone other than the current user; the warning names them."},
-	{WarningOpenPR, "adp implement, adp spec on a change ticket that is Specifying, and adp design on a change ticket that is Designing: an open PR names the ticket; the warning lists them."},
-	{WarningUnblocksDependents, "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."},
-	{WarningSpecMayOverpromise, "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."},
-	{WarningDocsMissing, "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."},
-	{WarningPlainDesignLinks, "adp tickets: GitHub's render of design.md couldn't be read, or its heading anchors don't match the design's headings, so each new ticket's design link goes to design.md with no anchor; it still names the slice. The message says why."},
+// Warnings is every warning the write commands give, each with its hint:
+// what the developer weighs before continuing (#94's spec §2.2). The CLI's
+// code is the one copy of this catalogue.
+var Warnings = []HintSpec{
+	{WarningAssignedToOther, "Check with them before starting: continuing adds you as an assignee and keeps them."},
+	{WarningOpenPR, "If it holds earlier work for this ticket, such as an earlier spec or design PR, continue on it instead; otherwise the ticket gets a second open PR."},
+	{WarningUnblocksDependents, "Each slice it blocks will look ready to start. If one can't be built without this slice, drop it too, or amend the design."},
+	{WarningSpecMayOverpromise, "Amend the spec and the design by a normal PR naming the change ticket, so they promise only what will be delivered."},
+	{WarningDocsMissing, "The spec PR creates the directory. Check that the change's scope is right before continuing."},
+	{WarningPlainDesignLinks, "Each ticket still names its slice, and its link opens `design.md` at the top. Continue, or re-run later, once GitHub's render can be read."},
 }

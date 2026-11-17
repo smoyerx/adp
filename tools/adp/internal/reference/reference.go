@@ -7,7 +7,9 @@
 // fields, every form of it in one tree. They are the CLI's JSON contract
 // with the skills. Whoever writes or changes a skill reads them here; the
 // skills read a field's meaning from the output's reference section, built
-// from these files' descriptions.
+// from these files' descriptions. The catalogues of findings, hints,
+// warnings and refusals aren't here: each is in the CLI's code, and each
+// entry's hint reaches a skill in the output.
 package reference
 
 import (
@@ -32,12 +34,6 @@ var files embed.FS
 type Doc struct {
 	Envelope map[string]Field
 	Commands map[string]Command
-
-	// The catalogues, which #94's S2 removes.
-	Findings []Finding
-	Hints    []Hint
-	Warnings []Warning
-	Refusals []Hint
 }
 
 // Command is one command's file.
@@ -64,32 +60,9 @@ type Field struct {
 	Origin string `yaml:"-"`
 }
 
-// Finding is one entry of the findings catalogue.
-type Finding struct {
-	Code     string   `yaml:"code"`
-	Subjects []string `yaml:"subjects"`
-	Hint     string   `yaml:"hint"`
-}
-
-// Hint is one entry of the hints or refusals catalogue.
-type Hint struct {
-	Code string `yaml:"code"`
-	Hint string `yaml:"hint"`
-}
-
-// Warning is one entry of the warnings catalogue.
-type Warning struct {
-	Code        string `yaml:"code"`
-	Description string `yaml:"description"`
-}
-
 type commonFile struct {
 	Envelope map[string]Field `yaml:"envelope"`
 	Shapes   map[string]shape `yaml:"shapes"`
-	Findings []Finding        `yaml:"findings"`
-	Hints    []Hint           `yaml:"hints"`
-	Warnings []Warning        `yaml:"warnings"`
-	Refusals []Hint           `yaml:"refusals"`
 }
 
 type shape struct {
@@ -148,11 +121,10 @@ func parse(fsys fs.FS) (*Doc, []string) {
 				continue
 			}
 			sawCommon = true
-			if f.Envelope == nil || f.Shapes == nil || f.Findings == nil || f.Hints == nil || f.Warnings == nil || f.Refusals == nil {
-				bad("common.yaml needs envelope, shapes, findings, hints, warnings and refusals")
+			if f.Envelope == nil || f.Shapes == nil {
+				bad("common.yaml needs envelope and shapes")
 			}
 			doc.Envelope, shapes = f.Envelope, f.Shapes
-			doc.Findings, doc.Hints, doc.Warnings, doc.Refusals = f.Findings, f.Hints, f.Warnings, f.Refusals
 			continue
 		}
 		var c Command

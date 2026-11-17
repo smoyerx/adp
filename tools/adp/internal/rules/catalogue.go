@@ -16,8 +16,8 @@ type FindingSpec struct {
 	Hint     string
 }
 
-// Catalogue is every finding the CLI reports, from spec §2.5. The JSON
-// reference document's findings section is checked against it by test.
+// Catalogue is every finding the CLI reports, from spec §2.5. It is the
+// catalogue's one copy: each finding carries its hint in the output.
 var Catalogue = []FindingSpec{
 	{"both-labels", []string{SubjectIssue},
 		"Remove the label that's wrong."},

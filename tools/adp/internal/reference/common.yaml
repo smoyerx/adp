@@ -9,8 +9,7 @@
 # field's meaning from the output's reference section.
 #
 # Files:
-#   common.yaml:  what every command shares: the envelope, the shapes, and
-#                 the catalogues of findings, hints, warnings and refusals.
+#   common.yaml:  what every command shares: the envelope and the shapes.
 #   <command>.yaml, such as list.yaml or check.yaml: that command's output,
 #                 every form of it in one result tree.
 #
@@ -27,15 +26,6 @@
 #   result:      the `result` object, the union of the command's forms' result
 #                fields. A path has one description in every form, saying
 #                when the field is present if it isn't always.
-#   findings:  each finding code, the kinds of subject it concerns, and its
-#              hint (common.yaml). Section names in hints (Status, Metadata
-#              lines, §8) refer to adp.md.
-#   hints:     each hint code a write plan's reports give, and its hint
-#              (common.yaml).
-#   warnings:  each warning code a write plan gives, and when (common.yaml).
-#   refusals:  each reason code adp pr refuses for that isn't a finding's,
-#              and its hint (common.yaml). adp check's closing-keyword
-#              failure has the same code and hint.
 #
 # Each field gives:
 #   type:        string, integer, boolean, object or array.
@@ -123,16 +113,16 @@ envelope:
             hint:
               type: "string"
               always: "true"
-              description: "What to do about it: the code's hint in refusals below, or, for a finding's code, in findings below."
+              description: "What to do about it, fixed for the code."
 
 shapes:
   write:
-    description: "One write to GitHub: in a write plan, one it would make; in an apply result or an error, one named in an apply run, or, for \"tickets <N>\", one the write plan worked out again from the slices named."
+    description: "One write to GitHub: in a write plan, one it would make; in an apply result or an error, one named in an apply run, or, for adp tickets, one the write plan worked out again from the slices named."
     fields:
       op:
         type: "string"
         always: "true"
-        description: "What the write does: \"create\" (create an issue: with label, its title and body given to the apply run; or, for \"tickets <N>\", a slice ticket of slice, a sub-issue of parent from the start, with the title and body the write plan gives), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason), \"comment\" (post body as a comment on issue) or \"block\" (write a native blocked-by dependency: issue, slice's ticket, is blocked by blocker, blocker_slice's ticket; written only for GitHub's own views, since ADP reads Blocked by: from design.md)."
+        description: "What the write does: \"create\" (create an issue: with label, its title and body given to the apply run; or, for adp tickets, a slice ticket of slice, a sub-issue of parent from the start, with the title and body the write plan gives), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason), \"comment\" (post body as a comment on issue) or \"block\" (write a native blocked-by dependency: issue, slice's ticket, is blocked by blocker, blocker_slice's ticket; written only for GitHub's own views, since ADP reads Blocked by: from design.md)."
       issue:
         type: "integer"
         nullable: "true"
@@ -184,7 +174,7 @@ shapes:
         always: "false"
         description: "Present when op is \"block\": the blocking slice's id."
   target:
-    description: "The issue a write plan is for, as \"list <N>\" gives it."
+    description: "The issue a write plan is for."
     fields:
       number:
         type: "integer"
@@ -193,7 +183,7 @@ shapes:
       kind:
         type: "string"
         always: "true"
-        description: "The issue's kind, as \"list <N>\"'s kind: \"change\", \"quickfix\", \"slice\", \"outside\" or \"none\"."
+        description: "The issue's kind: \"change\", \"quickfix\", \"slice\", \"outside\" or \"none\"."
       state:
         type: "string"
         always: "true"
@@ -202,7 +192,7 @@ shapes:
         type: "object"
         nullable: "true"
         always: "true"
-        description: "The issue's status, as \"list <N>\"'s status; null when it has none: it is outside ADP, it has no kind, or a finding takes it away."
+        description: "The issue's status, with its evidence; null when it has none: it is outside ADP, it has no kind, or a finding takes it away."
         shape: "status"
   report:
     description: "A normal state the write plan doesn't act on, with its next step (glossary, Report), such as an issue the command doesn't take. Not a finding: it takes away no status. A skill gives it with its hint and changes nothing for it."
@@ -211,17 +201,17 @@ shapes:
         type: "integer"
         nullable: "true"
         always: "true"
-        description: "The issue the report is about; null only for \"adr [<N>]\" given no <N>."
+        description: "The issue the report is about; null only for adp adr given no issue number."
       status:
         type: "object"
         nullable: "true"
         always: "true"
-        description: "The issue's status, as \"list <N>\"'s status; null when it has none."
+        description: "The issue's status, with its evidence; null when it has none."
         shape: "status"
       code:
         type: "string"
         always: "true"
-        description: "The report's code, one of those in hints below."
+        description: "The report's code: a stable name for the state, which its hint goes with."
       message:
         type: "string"
         always: "true"
@@ -229,18 +219,22 @@ shapes:
       hint:
         type: "string"
         always: "true"
-        description: "The next step: the code's hint in hints below."
+        description: "The next step, fixed for the code."
   warning:
     description: "Something the developer weighs before the write plan's writes are made, such as the ticket being someone else's. A skill names it, with its assignees or PRs, and asks whether to continue."
     fields:
       code:
         type: "string"
         always: "true"
-        description: "The warning's code, one of those in warnings below."
+        description: "The warning's code: a stable name for what was found, which its hint goes with."
       message:
         type: "string"
         always: "true"
         description: "What was found, for people, such as \"#11 is assigned to @ann\"."
+      hint:
+        type: "string"
+        always: "true"
+        description: "What the developer weighs before continuing: the warning's next step, fixed for its code."
       assignees:
         type: "array"
         always: "true"
@@ -271,13 +265,13 @@ shapes:
       merged:
         type: "array"
         always: "true"
-        description: "The PRs merged into the default branch whose current field names the ticket, in number order, as \"list <N>\"'s status.merged_prs."
+        description: "The PRs merged into the default branch whose current field names the ticket, in number order. A PR merged without naming it, such as one that closed it with a closing keyword, isn't here."
         items:
           type: "integer"
           always: "true"
           description: "A PR's number."
   status:
-    description: "A ticket's ADP status (adp.md §5 Status) with its evidence."
+    description: "A ticket's ADP status with its evidence."
     fields:
       value:
         type: "string"
@@ -345,7 +339,7 @@ shapes:
         type: "object"
         nullable: "true"
         always: "true"
-        description: "The slice ticket's status, as \"list <N>\"'s status gives it for a slice ticket; null when the slice has no ticket, or a finding in the change takes it away."
+        description: "The slice ticket's status, with its evidence; null when the slice has no ticket, or a finding in the change takes it away."
         shape: "status"
   open_status:
     description: "An open ticket's status, without blockers."
@@ -353,7 +347,7 @@ shapes:
       value:
         type: "string"
         always: "true"
-        description: "One of status.value's values in \"list <N>\" for an open ticket of this kind."
+        description: "The status. An open change ticket: \"specifying\", \"designing\", \"needs_tickets\", \"in_progress\" or \"ready_to_close\". An open quickfix ticket: \"in_progress\", \"ready_to_close\" or \"ready_to_start\"."
       close_reason:
         type: "string"
         nullable: "true"
@@ -381,7 +375,7 @@ shapes:
       code:
         type: "string"
         always: "true"
-        description: "The finding's code, one of those in findings below."
+        description: "The finding's code: a stable name for the shape, which its hint goes with."
       message:
         type: "string"
         always: "true"
@@ -389,11 +383,11 @@ shapes:
       hint:
         type: "string"
         always: "true"
-        description: "How to resolve it: the code's hint in findings below."
+        description: "How to resolve it, fixed for the code."
       issues:
         type: "array"
         always: "true"
-        description: "The issues the finding concerns, in number order; see findings below for each code's subjects."
+        description: "The issues the finding concerns, in number order."
         items:
           type: "integer"
           always: "true"
@@ -425,7 +419,7 @@ shapes:
       changes:
         type: "array"
         always: "true"
-        description: "The change tickets whose changes the finding belongs to, in number order (spec §2.5): a finding about a change ticket, its change folder or design.md, any sub-issue of it, or a PR whose field names one of these tickets. The finding takes away the status of each change and of every one of its slice tickets."
+        description: "The change tickets whose changes the finding belongs to, in number order: a finding about a change ticket, its change folder or design.md, any sub-issue of it, or a PR whose field names one of these tickets. The finding takes away the status of each change and of every one of its slice tickets."
         items:
           type: "integer"
           always: "true"
@@ -474,7 +468,7 @@ shapes:
         type: "string"
         nullable: "true"
         always: "true"
-        description: "The path above docs/, such as \"libs/x\", or null for the root docs/adr/."
+        description: "The path before /docs/, such as \"libs/x\", or null for the root docs/adr/."
       status:
         type: "string"
         nullable: "true"
@@ -485,142 +479,3 @@ shapes:
         nullable: "true"
         always: "true"
         description: "The frontmatter's superseded_by, such as \"ADR-12-y\", when it is a non-empty string; null otherwise. It is read whatever status is."
-
-findings:
-  - code: "both-labels"
-    subjects: ["issue"]
-    hint: "Remove the label that's wrong."
-  - code: "not-a-slice-ticket"
-    subjects: ["issue"]
-    hint: "Remove the sub-issue's wrong label, add or correct its `ADP-Slice:` line by hand, or remove its sub-issue link."
-  - code: "duplicate-slice-id"
-    subjects: ["issue", "slice"]
-    hint: "Remove the extra ticket's sub-issue link and its `ADP-Slice:` line, and close it."
-  - code: "stray-slice-line"
-    subjects: ["issue"]
-    hint: "If its change ticket lost `adp:change`, re-add it (§8). If it was detached to wait for its slice, re-link it once a merged design defines the slice. Otherwise remove the line."
-  - code: "open-slice-under-closed-change"
-    subjects: ["issue"]
-    hint: "If the change ticket was closed by mistake, reopen it (Status). Otherwise run `abandon` on the slice ticket."
-  - code: "open-dropped-slice"
-    subjects: ["issue", "slice"]
-    hint: "Run `abandon` on the ticket."
-  - code: "unknown-slice"
-    subjects: ["issue", "slice"]
-    hint: "Fix the ticket's `ADP-Slice:` line, or remove its sub-issue link (it can be re-linked once a merged design defines its slice, before running `tickets`, and until then a skill given it reports it); if its work won't be done and the ticket is open, run `abandon` on it."
-  - code: "folder-without-spec"
-    subjects: ["folder"]
-    hint: "Add the missing `spec.md` by a normal PR."
-  - code: "folder-number-reused"
-    subjects: ["folder"]
-    hint: "Rename the folder that doesn't belong to the ticket, or give its number a leading zero (§8)."
-  - code: "folder-number-not-issue"
-    subjects: ["folder"]
-    hint: "Rename the folder, or give its number a leading zero (§8)."
-  - code: "folder-issue-not-change"
-    subjects: ["folder", "issue"]
-    hint: "Add `adp:change` if the folder belongs to that ticket. Otherwise, rename the folder that doesn't belong, or give its number a leading zero (§8)."
-  - code: "design-invalid"
-    subjects: ["folder"]
-    hint: "Fix `design.md` by a design amendment PR naming the change ticket; `adp check` on that PR shows whether the fix parses."
-  - code: "pr-field-invalid"
-    subjects: ["pr"]
-    hint: "Correct the line to the key's form (Metadata lines), and keep exactly one `ADP-Ticket:` line; set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
-  - code: "pr-names-non-issue"
-    subjects: ["pr"]
-    hint: "Set `ADP-Ticket:` to the right issue, or `none` if the work is outside ADP."
-  - code: "pr-off-branch"
-    subjects: ["pr"]
-    hint: "Retarget it to the default branch, or set its `ADP-Ticket:` to `none` if it's outside ADP."
-  - code: "pr-names-closed"
-    subjects: ["pr", "issue"]
-    hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise set its `ADP-Ticket:` to the right open ticket; a closed ticket stays closed, so new work gets a quickfix."
-  - code: "pr-names-outside-adp"
-    subjects: ["pr", "issue"]
-    hint: "Add the label for the issue's kind; otherwise, set the PR's `ADP-Ticket:` to the right ticket, or `none`."
-
-hints:
-  - code: "already-adp-ticket"
-    hint: "Work on a change goes in its slices, and new work gets its own quickfix."
-  - code: "closed-stays-closed"
-    hint: "A closed ticket stays closed; file a new quickfix that mentions it."
-  - code: "quickfix-named-by-pr"
-    hint: "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow (Switching paths)."
-  - code: "change-ticket"
-    hint: "Pick a slice ticket that is Ready to start (`list <change>`)."
-  - code: "blocked"
-    hint: "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."
-  - code: "closed-ticket"
-    hint: "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."
-  - code: "slice-ticket"
-    hint: "Re-run on its change ticket."
-  - code: "in-progress"
-    hint: "Merge or close its open PR, then re-run."
-  - code: "ready-to-start"
-    hint: "Implement it (`implement`), or drop it (`abandon` on the ticket)."
-  - code: "needs-tickets"
-    hint: "Run `tickets`; or mark the slice dropped in a design amendment PR (§4)."
-  - code: "not-designed"
-    hint: "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."
-  - code: "nothing-to-close"
-    hint: "Nothing to close."
-  - code: "nothing-delivered"
-    hint: "Run `abandon` on the change ticket."
-  - code: "outside-adp"
-    hint: "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."
-  - code: "nothing-to-abandon"
-    hint: "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."
-  - code: "abandon-outside-adp"
-    hint: "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."
-  - code: "open-pr-names-ticket"
-    hint: "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."
-  - code: "adr-no-ticket"
-    hint: "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."
-  - code: "adr-slice-ticket"
-    hint: "Give its change ticket: a change's ADRs are named for the change."
-  - code: "spec-merged"
-    hint: "To change it, amend `spec.md` by a normal PR, opened with `adp pr --ticket <N>`. If the change is Designing, its next step is `design`."
-  - code: "spec-adp-ticket"
-    hint: "To move a quickfix or slice to the full flow, run `abandon` on it, then run `spec` with no issue."
-  - code: "spec-closed"
-    hint: "A closed ticket stays closed. For new work, run `spec` with no issue."
-  - code: "design-not-specified"
-    hint: "Merge the spec PR, then re-run."
-  - code: "design-merged"
-    hint: "Amend `design.md` by a normal PR, opened with `adp pr --ticket <N>`; once it merges, re-run `tickets`."
-  - code: "design-takes-change"
-    hint: "`design` takes a change ticket. To start a change, run `spec`."
-  - code: "tickets-not-designed"
-    hint: "Merge the spec and design PRs, then re-run."
-  - code: "tickets-closed-change"
-    hint: "If it was closed by mistake while its work continues, reopen it (Status). Otherwise there is nothing to create, and new work becomes a quickfix or a new change."
-  - code: "tickets-takes-change"
-    hint: "`tickets` takes a change ticket."
-  - code: "every-slice-has-ticket"
-    hint: "Nothing to create. After a design amendment adds a slice, re-run `tickets`."
-
-warnings:
-  - code: "assigned-to-other"
-    description: "adp implement: the ticket is assigned to someone other than the current user; the warning names them."
-  - code: "open-pr"
-    description: "adp implement, adp spec on a change ticket that is Specifying, and adp design on a change ticket that is Designing: an open PR names the ticket; the warning lists them."
-  - code: "unblocks-dependents"
-    description: "adp abandon on a slice ticket: each slice it blocks that isn't finished will look unblocked once it closes."
-  - code: "spec-may-overpromise"
-    description: "adp abandon on a slice ticket while its change continues: the spec and design may now promise more than will be delivered."
-  - code: "docs-missing"
-    description: "adp spec: <docs>, the directory the change folder goes in, doesn't exist on the default branch yet; the spec PR creates it."
-  - code: "plain-design-links"
-    description: "adp tickets: GitHub's render of design.md couldn't be read, or its heading anchors don't match the design's headings, so each new ticket's design link goes to design.md with no anchor; it still names the slice. The message says why."
-
-refusals:
-  - code: "closing-keyword"
-    hint: "Reword it so that no form of close, fix or resolve comes directly before an issue reference, such as \"`closeout` closes ticket 10\" or \"the ticket (#10) is closed by `closeout`\". The `ADP-Ticket:` field names the ticket, and `closeout` closes it (Closing keywords)."
-  - code: "adp-ticket-line"
-    hint: "Remove the `ADP-Ticket:` line from the body: `adp pr` writes the field from `--ticket`."
-  - code: "default-branch"
-    hint: "Create a branch for the work, push it, and open the PR from that branch."
-  - code: "not-pushed"
-    hint: "Push the branch first, such as with `git push -u origin <branch>`, then open the PR again."
-  - code: "detached-head"
-    hint: "Check out the branch that holds the work, or create one at this commit, push it, and open the PR from it."

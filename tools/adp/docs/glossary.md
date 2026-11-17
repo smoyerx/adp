@@ -40,9 +40,11 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They write only to a scratch repository. Contrast *scenario table*. (CLI spec §2.11)
 
-**Hint** — The suggested resolution a finding carries. It helps, but is never a complete list of fixes. (Needs attention)
+**Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes. (Needs attention)
 
 **Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (Implementation; #32's spec §2.2)
+
+**JSON reference document** — The YAML files in the `adp` CLI's source that describe each field of its `--json` output: the single, tested source of the reference section's descriptions, read by whoever writes or changes a skill. Not in the bundle; no skill reads it at run time. (Packaging; #94's spec §2.3)
 
 **Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name. (Issue kinds)
 
@@ -55,6 +57,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (Skill set). (Issue kinds, PRs and the `ADP-Ticket:` field)
 
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (Issue kinds, the principle *A genuinely lighter path*)
+
+**Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there. *Avoid:* JSON reference document, its source. (Packaging; #94's spec §2.1)
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (Needs attention; #32's spec §2.3)
 
@@ -74,7 +78,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (Status)
 
-**Warning** — Something a skill names, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (Tickets)
+**Warning** — Something a skill names, with its hint, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (Tickets)
 
 **Write command** — A skill command that can write to GitHub, given `--apply`: `adp spec`, `adp tickets`, `adp quickfix`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions. (#32's spec §2.3, §2.4; #54's spec §2.3)
 

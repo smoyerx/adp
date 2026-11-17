@@ -54,6 +54,14 @@ This section says where each artifact lives and what produces it. The rules for 
 | Implementation PR | GitHub PR | However many the work actually takes; each names the ticket (§5, PRs) | Developer/agent, ad hoc or via `implement` |
 | ADR | Git (`<docs>/adr/<ticket>-<slug>.md`, §4) | A decision with no code of its own, in place of implementation PRs (§7, `quickfix` and `adr`); otherwise as in the full lifecycle | `adr`, called by `quickfix --adr` or given its ticket directly |
 
+### Founding documents
+
+A project may start from documents written outside of ADP, such as a PRD, `ARCHITECTURE.md` or ADP's own `tools/adp/docs/adp.md`. ADP doesn't produce or track them, but its work reads them as guidance. The project's `CLAUDE.md`/`AGENTS.md` names each one, says where it is and how to use it, and agents read them through it. A document it doesn't name isn't a founding document.
+
+- **A spec or design PR may amend one where its work requires it,** adding to, changing or removing what the document says. Its description names each change to the document and says why.
+- **An implementation PR doesn't amend one.** For a slice, the amendment goes in a spec or design amendment PR, which `implement` opens first (§7, Implementation). For a quickfix, it goes in a quickfix of its own.
+- **Any other edit is standalone:** made outside ADP with `ADP-Ticket: none`, or through ADP as its own work, such as a quickfix. ADP doesn't police which.
+
 ---
 
 ## 4. Directory layout
@@ -610,6 +618,7 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **Spec PRs.** The intent is captured, the behavior is described from the user's side in the glossary's terms, and the acceptance criteria would let anyone tell the change is done. No implementation decisions — those belong in the design.
 - **Design PRs — slices.** Each slice is vertical (or a justified foundation or wide-refactor step), demoable or verifiable on its own, and small enough for one agent session. The first slice is a walking skeleton or foundation. Each `Blocked by:` is a real prerequisite, so independent slices can run in parallel. Slice ids are unique and permanent, and no slice has been deleted (§4).
 - **Glossary.** New or changed terms are in the right glossary (§4) and follow the glossary discipline (§7, Interviewing).
+- **Founding documents.** A PR that amends a founding document follows §3, Founding documents: only a spec or design PR, only where its work requires, with each change named in its description.
 - **ADRs.** The decision passes the ADR tests (§7, Interviewing). Its "Revisit if" names conditions someone could actually observe. It sits in the scope the decision governs (§4); if not, move the file.
 - **ADR supersession.** Check the updates `adr` proposes to the ADRs a new one supersedes, in any `<docs>/adr/`, and look for any it missed (§4, Frontmatter).
 - **`ADP-Ticket:` field.** `adp check` covers the field's format; the reviewer checks that every PR names the right open issue for what it does, or `none` for untracked work, and targets the default branch (§5, PRs). No PR carries a closing keyword (§5, Closing keywords). If `none` is covering work that should be tracked, ask for a quickfix ticket.
@@ -628,7 +637,6 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **GitHub Projects integration.** Deferred. Every ADP ticket status can be worked out from GitHub's own data (§5, Status), so a future Action can drive a Projects board's Status field from the same `adp` CLI `list` uses. ADP's labels give only an issue's kind; add status labels or custom fields only if a Projects workflow turns out to need a signal that can't be worked out that way.
 - **Cross-change dependencies, ADP version markers, branch naming.** Deferred until real use needs them. Slice `Blocked by:` names only slices in the same change, and ADP never reads native dependencies, so a dependency on another change's work isn't expressed in ADP yet; one added by hand as a native GitHub dependency shows in GitHub's views but blocks nothing in ADP. Artifacts carry no ADP version, so a later format change will need a migration note rather than detection. Branch names are left to team convention.
 - **Repository configuration.** Deferred. A root `.adp.yaml`, read by the `adp` CLI from the default branch, once real use needs one; the first expected setting is paths the CLI ignores when finding change folders, and configurable label names (§5, Issue kinds) wait for it too. It may narrow where ADP looks, but never changes what the rules mean, so every repository shares one normal case.
-- **Founding documents.** A project may start from documents written outside of ADP. A map like `ARCHITECTURE.md` stays outside ADP: agents read it through `CLAUDE.md`/`AGENTS.md`, and a standalone edit to it carries `ADP-Ticket: none`. A founding *spec* is different, and ADP has one example so far, its own `tools/adp/docs/adp.md`. Decide how to treat founding specs if the pattern recurs.
 - **Multi-tracker adapters, formal verification-evidence schema, living/delta specs.** Explicitly out of scope until ADP has been run on real work and a concrete need appears.
 
 ---

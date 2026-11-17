@@ -36,6 +36,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Finished** — Of a slice: its ticket is closed, for any reason, or it is dropped. A slice blocks others until it's finished. (Document structure)
 
+**Founding document** — A document a project starts from, written outside of ADP, such as a PRD or `ARCHITECTURE.md`, and named in the project's `CLAUDE.md`/`AGENTS.md`. ADP's work reads it as guidance, and a spec or design PR may amend it where its work requires, but ADP doesn't produce or track it. *Avoid:* outside ADP, which describes issues and PRs. Contrast *ADR*, which ADP produces. (Founding documents)
+
 **GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They write only to a scratch repository. Contrast *scenario table*. (CLI spec §2.11)
 
 **Hint** — The suggested resolution a finding carries. It helps, but is never a complete list of fixes. (Needs attention)

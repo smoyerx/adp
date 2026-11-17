@@ -58,7 +58,7 @@ Every JSON document the `adp` CLI prints with `--json` has a top-level field `re
 - **`reference` is an object keyed by path.** Each key is the path of a field present in the document, and its value is that field's description, a non-empty string.
 - **A path** is the field's names from the top of the document, joined by `.`, with `[]` after each array it passes through, such as `result.writes[].op` or `error.writes[].write.issue`. A field that appears in several elements of an array has one key, however many elements repeat it.
 - **Exactly the fields present are described.** Every field present in the document has a key, including obvious ones such as `version` or `result.target.number`, and including an object or array field as well as each field inside it. No key names a field that isn't present. A field whose value is null, an empty array or an empty string is present. A field that is absent from the document, or present only inside an empty array or a null object, has no key. `reference` describes no field inside itself.
-- **The descriptions come from the JSON reference document,** the same text for the same field wherever it appears. A description says what the field means, including when it is null, and when it is present if it isn't always. It never points to a catalogue or to a command form's prose description, since neither reaches a skill.
+- **The descriptions come from the JSON reference document,** the same text for the same field wherever it appears. A field is a path in one command's output: `result.writes` in `adp design` and in `adp closeout` are two fields, while `result.findings` in `adp list` and in `adp list --changes` is one. A description says what the field means, including when it is null, and when it is present if it isn't always. It never points to a catalogue or to a command form's prose description, since neither reaches a skill.
 - **A command form's prose description is left out.** What a skill does is in its SKILL.md, and an error explains itself through its message, and its code and hint where it has them.
 
 ### 2.2 Warnings carry a hint
@@ -116,7 +116,7 @@ As in #54's spec §3: **CLI** rows are automated tests named by their ids, run o
 | J7 | Write plan as #54's SP3; then `#30` is labeled `adp:quickfix` | `adp spec 30 --apply --adopt --json` | `write-plan-changed`: keys for `error.code`, `error.writes`, `error.writes[].write.op` and `error.writes[].reason`; none for `error.writes[].made` |
 | J8 | Any scenario | The same command twice | The same `reference` |
 | J9 | Any scenario | The command without `--json` | The same text output as before this change |
-| J10 | A field documented with a description in the JSON reference document | Two scenarios that emit it in different forms | The same description in both |
+| J10 | A field documented with a description in the JSON reference document | Two scenarios of its command that emit it in different forms | The same description in both |
 
 ### 3.2 Warnings
 

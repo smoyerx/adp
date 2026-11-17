@@ -1,0 +1,95 @@
+# The JSON reference document for the `adp` CLI: `adp implement`.
+# The format, the envelope, the shapes, the hints and the warnings are in common.yaml.
+
+command: "implement"
+description: "`adp implement <N>` without --apply: the write plan for taking a ticket to build (#32's spec §2.4). Read-only. Given an open slice ticket that isn't Blocked, or an open quickfix ticket, with a status, it assigns the current user, unless they already are an assignee, when it has no writes. Given an open issue outside ADP, it adds adp:quickfix, then assigns the current user unless they already are. Those cases may give warnings: the ticket is assigned to someone else (assigned-to-other), or an open PR names it (open-pr). Any other issue gives no writes and a report: a closed issue (closed-ticket), a change ticket (change-ticket), or a Blocked slice ticket (blocked). An issue with no kind, or a slice or quickfix ticket a finding takes the status of, gives no writes and the findings. A number that is a pull request, or no issue, is an error. `adp implement <N> --apply --assign [--label]` works the write plan out again and makes the named writes only if they are still exactly the write plan's: --assign names the assign, and --label the adp:quickfix label an issue outside ADP gets. Otherwise it writes nothing and gives the error write-plan-changed. The label is made before the assign. A failed write gives the error write-failed, with each write and whether it was made. Exit status 0 only once every write is made."
+result:
+  target:
+    type: "object"
+    always: "false"
+    description: "The issue given. Absent in an apply run."
+    shape: "target"
+  commit:
+    type: "string"
+    always: "false"
+    description: "The default branch's head commit the write plan was read from. A skill reads the spec, design and other documents at this commit, never from the working tree. Absent in an apply run."
+  writes:
+    type: "array"
+    always: "false"
+    description: "The writes an apply run would make once a human confirms them, in the order made; empty for none. For an issue outside ADP, a label (adp:quickfix), then an assign; otherwise at most an assign. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write."
+      shape: "write"
+  warnings:
+    type: "array"
+    always: "false"
+    description: "What the developer weighs before the writes are made; empty for none. Given only when the ticket is taken, so never with a report, or with a slice or quickfix ticket's findings. An open PR naming an issue outside ADP is a finding (pr-names-outside-adp), not a warning. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One warning."
+      shape: "warning"
+  reports:
+    type: "array"
+    always: "false"
+    description: "Why an issue isn't taken, each with its hint; empty otherwise. When it isn't empty, writes and warnings are empty. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One report."
+      shape: "report"
+  findings:
+    type: "array"
+    always: "false"
+    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding that takes a slice or quickfix ticket's status away gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and its writes are still made. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One finding."
+      shape: "finding"
+  change:
+    type: "object"
+    nullable: "true"
+    always: "false"
+    description: "For a slice ticket with a status, its change, whatever the writes, even none: the paths a skill reads at commit to build the slice. Null for any other issue, or when the change has no single change folder. Absent in an apply run."
+    fields:
+      ticket:
+        type: "integer"
+        always: "true"
+        description: "The change ticket's number."
+      folder:
+        type: "string"
+        always: "true"
+        description: "The change folder, with a trailing slash, such as \"docs/changes/10-pay/\"."
+      spec:
+        type: "string"
+        always: "true"
+        description: "The path of the change's spec.md."
+      design:
+        type: "string"
+        always: "true"
+        description: "The path of the change's design.md."
+      slice:
+        type: "object"
+        always: "true"
+        description: "The slice the ticket builds, in the design's Slices section."
+        fields:
+          id:
+            type: "string"
+            always: "true"
+            description: "The slice's id, such as \"S1\"."
+          title:
+            type: "string"
+            always: "true"
+            description: "The slice's title: its heading's text after the first colon."
+  made:
+    type: "array"
+    always: "false"
+    description: "Each write made, in the order made. Present only in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write made."
+      shape: "write"

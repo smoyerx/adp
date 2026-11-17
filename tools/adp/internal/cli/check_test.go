@@ -88,7 +88,7 @@ type checkWant struct {
 
 // checkRow runs adp check 40 on #40 with body and files.
 func checkRow(id, body string, files []string, given func(*fake), want checkWant) row {
-	return row{id: id, args: []string{"check", "40"}, form: "check", check: &want, given: func(f *fake) {
+	return row{id: id, args: []string{"check", "40"}, check: &want, given: func(f *fake) {
 		f.checkPR(body, files...)
 		if given != nil {
 			given(f)
@@ -162,7 +162,7 @@ func checkRows() []row {
 				"the title", "`fix #12`", "`resolves #13`")),
 
 		// The PR from the Actions event.
-		{id: "X1/from-event", args: []string{"check"}, form: "check", check: &checkWant{passed: true},
+		{id: "X1/from-event", args: []string{"check"}, check: &checkWant{passed: true},
 			env:   actionsEnv("pull_request", "testdata/event-40.json"),
 			given: func(f *fake) { f.checkPR(ok) }},
 		{id: "X9", args: []string{"check"}, errMsg: "no PR number, and not in a GitHub Actions pull_request event"},
@@ -208,7 +208,7 @@ func actionsEnv(event, payload string) []string {
 }
 
 // runCheckRow runs an adp check row, as text and as JSON.
-func runCheckRow(t *testing.T, ref *refDoc, r row, f *fake, seen map[string]bool) {
+func runCheckRow(t *testing.T, ref refDoc, r row, f *fake, seen map[string]bool) {
 	t.Helper()
 	want := r.check
 	code := 0
@@ -287,7 +287,7 @@ func runCheckRow(t *testing.T, ref *refDoc, r row, f *fake, seen map[string]bool
 			t.Errorf("no failure's message has %q: %q", m, messages)
 		}
 	}
-	ref.check(t, r.form, doc, seen)
+	ref.check(t, doc, seen)
 }
 
 func TestCheckReadsNoClone(t *testing.T) {

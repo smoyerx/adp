@@ -1,28 +1,32 @@
 # The JSON reference document for the `adp` CLI: common.yaml.
 #
-# Every `adp` command given `--json` prints one JSON document on stdout. The
-# files in this directory document each field of those documents, so a skill
-# can be written against the CLI's output without reading its source. They
-# ship in every skill at the same version as the CLI, and the CLI's tests
-# check the CLI's real output against them.
+# Every `adp` command given `--json` prints one JSON document on stdout, and
+# each document carries a reference section: every field present in it, by
+# its path, with its description from these files. The files are embedded in
+# the CLI, and the CLI's tests check its real output against them. They are
+# the CLI's JSON contract with the skills: whoever writes or changes a skill
+# reads them here. The skills themselves don't carry them; a skill reads a
+# field's meaning from the output's reference section.
 #
 # Files:
 #   common.yaml:  what every command shares: the envelope, the shapes, and
 #                 the catalogues of findings, hints, warnings and refusals.
-#                 Every skill reads it.
-#   <command>.yaml, such as list.yaml or check.yaml: the forms of that one
-#                 command. A skill reads the file of each command it runs,
-#                 never the whole directory.
+#   <command>.yaml, such as list.yaml or check.yaml: that command's output,
+#                 every form of it in one result tree.
 #
 # Sections:
-#   envelope:  the fields every document has (common.yaml).
-#   shapes:    values that appear in more than one place, each written once
-#              (common.yaml). A field that gives `shape: "<name>"` is an
-#              object whose fields are that shape's fields; its own type,
-#              nullable, always and description still apply.
-#   commands:  one entry per command form (the command's file). `command`
-#              is the envelope's `command` value; `result` documents the
-#              `result` object.
+#   envelope:    the fields every document has (common.yaml).
+#   shapes:      values that appear in more than one place, each written once
+#                (common.yaml). A field that gives `shape: "<name>"` is an
+#                object whose fields are that shape's fields; its own type,
+#                nullable, always and description still apply.
+#   command:     the envelope's `command` value, which is the file's name
+#                (the command's file).
+#   description: the command's prose, covering every form, for whoever
+#                writes a skill. It never reaches a skill.
+#   result:      the `result` object, the union of the command's forms' result
+#                fields. A path has one description in every form, saying
+#                when the field is present if it isn't always.
 #   findings:  each finding code, the kinds of subject it concerns, and its
 #              hint (common.yaml). Section names in hints (Status, Metadata
 #              lines, §8) refer to adp.md.
@@ -36,9 +40,9 @@
 # Each field gives:
 #   type:        string, integer, boolean, object or array.
 #   nullable:    "true" when the value may be null.
-#   always:      "true" when the field is present in every document of its
-#                form; "false" when the description says when it is.
-#   description: what it means.
+#   always:      "true" when the field is present in every document whose
+#                parent holds it; "false" when the description says when it is.
+#   description: what it means. Only this reaches the reference section.
 #   fields:      an object's fields, or shape: a shape that gives them;
 #   items:       an array's elements.
 #
@@ -59,7 +63,7 @@ envelope:
   result:
     type: "object"
     always: "false"
-    description: "The command's answer, present when it answered (exit status 0). Its fields depend on the command form; see commands."
+    description: "The command's answer, present when it answered (exit status 0)."
   error:
     type: "object"
     always: "false"

@@ -63,7 +63,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					return err
 				}
 				if *asJSON {
-					writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: planJSON(p)})
+					if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: planJSON(p)}); err != nil {
+						return err
+					}
 				} else {
 					planText(cmd.OutOrStdout(), p)
 				}
@@ -97,7 +99,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 				return err
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: madeJSON(made)})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: madeJSON(made)}); err != nil {
+					return err
+				}
 			} else {
 				madeText(cmd.OutOrStdout(), made)
 			}

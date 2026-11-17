@@ -142,11 +142,7 @@ type writeWant struct {
 
 // writeRow is a row for a write command, args[0]: quickfix or implement.
 func writeRow(id string, given func(*fake), args []string, w writeWant) row {
-	form := map[string]string{"quickfix": "quickfix [<N>]", "implement": "implement <N>", "closeout": "closeout <N>", "abandon": "abandon <N>", "adr": "adr [<N>]", "spec": "spec [<N>]", "design": "design <N>", "tickets": "tickets <N>"}[args[0]]
-	if slices.Contains(args, "--apply") {
-		form = args[0] + " --apply"
-	}
-	return row{id: id, given: given, args: args, form: form, write: &w}
+	return row{id: id, given: given, args: args, write: &w}
 }
 
 // The write plan of each row is checked whole: no writes, reports or
@@ -264,7 +260,7 @@ func orEmpty(s []string) []string {
 // runWriteRow runs a write row's command as text and as JSON, each on a
 // fresh state, and checks the output, the JSON against the reference, and
 // what was written.
-func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
+func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 	t.Helper()
 	w := r.write
 	for _, asJSON := range []bool{false, true} {
@@ -390,7 +386,7 @@ func runWriteRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if doc["command"] != r.args[0] {
 			t.Errorf("command = %v", doc["command"])
 		}
-		ref.check(t, r.form, doc, seen)
+		ref.check(t, doc, seen)
 		if w.errCode != "" {
 			e, _ := doc["error"].(map[string]any)
 			if res.Code != 1 || e == nil || e["code"] != w.errCode || doc["result"] != nil {

@@ -5,7 +5,7 @@ Every ADP skill that writes to GitHub follows this file. The skill never writes 
 1. **The write plan.** Run the command without `--apply`. It writes nothing. It prints the writes it would make, and why it would make them.
 2. **The apply run.** Once the developer confirms, run the command again with `--apply`, naming the confirmed writes as flags. It works the write plan out again from current state, and makes the named writes only if they all still hold.
 
-Follow [`cli.md`](cli.md) for every call: run the version check first, always pass `--json`, and read [`adp-json/common.yaml`](adp-json/common.yaml) and the command's own file, such as [`adp-json/quickfix.yaml`](adp-json/quickfix.yaml).
+Follow [`cli.md`](cli.md) for every call: run the version check first, and always pass `--json`.
 
 ## 1. Show the write plan
 

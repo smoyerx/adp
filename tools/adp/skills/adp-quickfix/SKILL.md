@@ -19,7 +19,7 @@ Follow [Version check](references/cli.md#version-check) with version {{adp-versi
 
 ## 2. Check the input
 
-Run `adp quickfix --json` for new work, or `adp quickfix <N> --json` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli). Read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/quickfix.yaml`](references/adp-json/quickfix.yaml), the `"quickfix [<N>]"` entry.
+Run `adp quickfix --json` for new work, or `adp quickfix <N> --json` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`, with no `writes`:** report each finding with its hint, following [Reporting](references/cli.md#reporting), and stop.

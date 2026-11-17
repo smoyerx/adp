@@ -46,7 +46,9 @@ adp adr has no --apply. Run it inside a clone of the repository. <N> may have a 
 				return err
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "adr", Result: adrPlanJSON(p, adrs)})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "adr", Result: adrPlanJSON(p, adrs)}); err != nil {
+					return err
+				}
 			} else {
 				adrText(cmd.OutOrStdout(), p, adrs)
 			}

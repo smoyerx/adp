@@ -70,7 +70,7 @@ type prWant struct {
 }
 
 func openRow(id string, given func(*fake), args []string, w prWant) row {
-	return row{id: id, given: given, args: append([]string{"pr"}, args...), form: "pr", pr: &w}
+	return row{id: id, given: given, args: append([]string{"pr"}, args...), pr: &w}
 }
 
 // prArgs is spec §3.5's run, with the --ticket shown.
@@ -140,7 +140,7 @@ func init() { rows = append(rows, prRows...) }
 // runPRRow runs an adp pr row as text and as JSON, each on a fresh state,
 // and checks the output, the JSON against the reference, and what was
 // written.
-func runPRRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
+func runPRRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 	t.Helper()
 	w := r.pr
 	for _, asJSON := range []bool{false, true} {
@@ -202,7 +202,7 @@ func runPRRow(t *testing.T, ref *refDoc, r row, seen map[string]bool) {
 		if doc["command"] != "pr" || res.Code != wantCode || res.Stderr != "" {
 			t.Fatalf("command %v, exit %d, stderr %q; want pr, exit %d", doc["command"], res.Code, res.Stderr, wantCode)
 		}
-		ref.check(t, r.form, doc, seen)
+		ref.check(t, doc, seen)
 		if w.opened != "" {
 			result, _ := doc["result"].(map[string]any)
 			if got := fmt.Sprintf("#%v %v", result["number"], result["url"]); got != w.opened || doc["error"] != nil {

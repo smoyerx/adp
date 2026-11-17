@@ -17,7 +17,7 @@ Follow [Version check](references/cli.md#version-check) with version {{adp-versi
 
 ## 2. Check the input
 
-Run `adp implement <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). Read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/implement.yaml`](references/adp-json/implement.yaml), the `"implement <N>"` entry.
+Run `adp implement <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.

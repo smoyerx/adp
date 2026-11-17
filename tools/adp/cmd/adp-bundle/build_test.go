@@ -82,6 +82,35 @@ func TestB1SkillDirectories(t *testing.T) {
 	}
 }
 
+// B7: as B6 (TestB1SkillDirectories, which also checks that each built skill
+// holds every other shared reference and the glossary), with no adp-json/
+// in any built skill, and no skill or shared reference naming it (#94's
+// spec §3.3).
+func TestB7NoJSONReference(t *testing.T) {
+	out := buildReal(t)
+	err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() && d.Name() == "adp-json" {
+			t.Errorf("%s is in the bundle", p)
+		}
+		if !d.IsDir() && strings.HasSuffix(p, ".md") {
+			data, err := os.ReadFile(p)
+			if err != nil {
+				return err
+			}
+			if bytes.Contains(data, []byte("adp-json")) {
+				t.Errorf("%s names adp-json", p)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // B2: every source and built skill passes the Agent Skills validator.
 func TestB2Valid(t *testing.T) {
 	skills, err := fs.ReadDir(adp.Source, "skills")

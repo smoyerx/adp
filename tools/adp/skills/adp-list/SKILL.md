@@ -28,7 +28,7 @@ A request that names no number and isn't about ADRs gets the overview. `<N>` may
 
 ## 3. Run it and read the answer
 
-Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). Before presenting the answer, read [`references/adp-json/common.yaml`](references/adp-json/common.yaml) and [`references/adp-json/list.yaml`](references/adp-json/list.yaml), the entry for the form you ran. Look up terms in [`references/glossary.md`](references/glossary.md). On an `error`, follow [Errors](references/cli.md#errors).
+Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). Look up terms in [`references/glossary.md`](references/glossary.md). On an `error`, follow [Errors](references/cli.md#errors).
 
 ## 4. Present it
 

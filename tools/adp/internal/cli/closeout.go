@@ -58,7 +58,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					return err
 				}
 				if *asJSON {
-					writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "closeout", Result: closeoutPlanJSON(p)})
+					if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "closeout", Result: closeoutPlanJSON(p)}); err != nil {
+						return err
+					}
 				} else {
 					planText(cmd.OutOrStdout(), p)
 					criteriaText(cmd.OutOrStdout(), p)
@@ -81,7 +83,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 				return err
 			}
 			if *asJSON {
-				writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "closeout", Result: madeJSON(made)})
+				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "closeout", Result: madeJSON(made)}); err != nil {
+					return err
+				}
 			} else {
 				madeText(cmd.OutOrStdout(), made)
 			}

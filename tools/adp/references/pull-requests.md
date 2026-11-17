@@ -2,7 +2,7 @@
 
 Every ADP skill that opens a PR follows this file. The skill never opens a PR itself, with `gh pr create` or any other way. It runs `adp pr`, which writes the PR's `ADP-Ticket:` field and refuses a PR that would break ADP's rules. A PR is a draft that a human reviews and merges, so opening one needs no confirmation of its own.
 
-Follow [`cli.md`](cli.md) for every call: run the version check first, always pass `--json`, and read [`adp-json/common.yaml`](adp-json/common.yaml) and [`adp-json/pr.yaml`](adp-json/pr.yaml).
+Follow [`cli.md`](cli.md) for every call: run the version check first, and always pass `--json`.
 
 ## 1. Which ticket the PR names
 

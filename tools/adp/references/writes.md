@@ -9,7 +9,7 @@ Follow [`cli.md`](cli.md) for every call: run the version check first, and alway
 
 ## 1. Show the write plan
 
-A write plan's `result` gives its `target` and the default branch `commit` it read. Depending on the command (see its file), it also gives:
+A write plan's `result` gives its `target` and the default branch `commit` it read. Depending on the command, it also gives:
 
 - **`writes`**: what an apply run would do, such as "create an issue labeled adp:quickfix" or "add adp:quickfix to #30". Show each write in plain words.
 - **`reports`**: normal states the command doesn't act on, such as an issue it doesn't take. Give each report's `message` and `hint`, following [Reporting](cli.md#reporting).

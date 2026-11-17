@@ -27,7 +27,7 @@ Run `adp spec --json` for new work, or `adp spec <N> --json` for an existing iss
     - a quickfix or slice ticket (`spec-adp-ticket`);
     - a closed issue (`spec-closed`).
 - **With `<N>`, a null `folder` and no report:** the input isn't taken. Report each finding with its hint, and stop.
-- **`warnings`:** name each one, with its message and its `prs`, and ask the developer whether to continue. If they don't, stop. Nothing has changed.
+- **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **Otherwise, continue.** Keep the write plan's `writes`, the issue's `title` and `body`, and the `commit`. If the write plan also has findings, such as an open PR that names the issue, report them too. Adopting the issue is still the write.
 
 ## 3. Interview

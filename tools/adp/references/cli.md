@@ -34,5 +34,5 @@ A document with `error` instead of `result` means the command couldn't answer (e
 Report in the CLI's words: its statuses, codes, messages and hints, not a paraphrase that changes what they say. Show a status by its name, such as "Ready to start" for `ready_to_start`.
 
 - **A finding** is a shape that needs attention. It's an answer, not an error. Give its code and message, the issues, PRs, slices and folders it concerns, and its hint. A finding takes away the status of everything in its change or quickfix, so say that's why a status is missing. Change nothing about it: the hint is a suggestion that helps, never a complete list of fixes, and the developer decides.
-- **A warning** is something to know before acting, such as a ticket assigned to someone else. Name it, and ask the developer whether to continue. It takes away no status.
+- **A warning** is something to know before acting, such as a ticket assigned to someone else. Give its code, message and hint, and its assignees or PRs, then ask the developer whether to continue. It takes away no status.
 - **A report** is a normal state the skill doesn't act on, such as a ticket In progress. Give it with its next step. It isn't a finding.

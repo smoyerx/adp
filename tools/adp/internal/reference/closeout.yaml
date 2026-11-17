@@ -34,7 +34,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them. A finding anywhere in a change or quickfix takes its status away, so the write plan closes nothing in it. Absent in an apply run."
+    description: "The findings about the issue. A finding anywhere in a change or quickfix takes its status away, so the write plan closes nothing in it. Absent in an apply run."
     items:
       type: "object"
       always: "true"

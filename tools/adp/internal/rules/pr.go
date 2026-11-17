@@ -27,8 +27,8 @@ type RefusalSpec struct {
 	Hint string
 }
 
-// Refusals is the catalogue of refusal codes. The JSON reference
-// document's refusals section is checked against it by test.
+// Refusals is the catalogue of refusal codes. It is the catalogue's one
+// copy: each refusal carries its hint in the output.
 var Refusals = []RefusalSpec{
 	{RefusalClosingKeyword, "Reword it so that no form of close, fix or resolve comes directly before an issue reference, such as \"`closeout` closes ticket 10\" or \"the ticket (#10) is closed by `closeout`\". The `ADP-Ticket:` field names the ticket, and `closeout` closes it (Closing keywords)."},
 	{RefusalADPTicketLine, "Remove the `ADP-Ticket:` line from the body: `adp pr` writes the field from `--ticket`."},

@@ -34,7 +34,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue, as \"list <N>\" gives them: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in the change, such as an unknown slice or an open dropped slice, gives no writes and null evidence: tickets creates nothing in a change that needs attention. They are listed alongside a report too. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in the change, such as an unknown slice or an open dropped slice, gives no writes and null evidence: tickets creates nothing in a change that needs attention. They are listed alongside a report too. Absent in an apply run."
     items:
       type: "object"
       always: "true"

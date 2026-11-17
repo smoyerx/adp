@@ -23,7 +23,7 @@ Run `adp implement <N> --json` (`<N>` may have a leading `#`), following [Callin
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.
 - **`findings`, with no `writes`:** report each finding with its hint, and stop.
 - **`findings`, with `writes`:** this happens only for an open issue outside ADP, such as one an open PR names. Report the findings, and continue.
-- **`warnings`:** name each one, with its message and its `assignees` or `prs`. Then ask the developer whether to continue. If they don't, stop. Nothing has changed.
+- **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **No `writes` and no `warnings`:** the developer is already assigned. Continue, and skip the apply in step 5.
 
 Keep the write plan's `writes` and `commit`, and its `change`, for the steps below.

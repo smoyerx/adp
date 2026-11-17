@@ -146,7 +146,7 @@ func warningsJSON(ws []plan.Warning) []map[string]any {
 		if prs == nil {
 			prs = []int{}
 		}
-		out = append(out, map[string]any{"code": w.Code, "message": w.Message, "assignees": assignees, "prs": prs})
+		out = append(out, map[string]any{"code": w.Code, "message": w.Message, "hint": w.Hint(), "assignees": assignees, "prs": prs})
 	}
 	return out
 }

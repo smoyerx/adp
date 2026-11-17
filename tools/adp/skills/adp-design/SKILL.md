@@ -27,7 +27,7 @@ Run `adp design <N> --json` (`<N>` may have a leading `#`), following [Calling t
     - a quickfix ticket or an issue outside ADP (`design-takes-change`);
     - a closed issue (`closed-ticket`).
 - **A null `folder` and no report:** the input isn't taken. Report each finding with its hint, and stop.
-- **`warnings`:** name each one, with its message and its `prs`, and ask the developer whether to continue. An open PR may be an earlier design PR for this change. If they don't continue, stop. Nothing has changed.
+- **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **Otherwise, continue.** Keep `commit`, `folder` and `spec`.
 
 ## 3. Read

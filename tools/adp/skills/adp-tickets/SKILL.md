@@ -27,7 +27,7 @@ Run `adp tickets <N> --json` (`<N>` may have a leading `#`), following [Calling 
     - a slice ticket (`slice-ticket`);
     - a quickfix ticket or an issue outside ADP (`tickets-takes-change`).
 - **`findings`, with no `writes`:** report each finding with its hint, and stop. A finding anywhere in the change stops `tickets` creating anything in it.
-- **`warnings`:** name each one with its message, and ask the developer whether to continue. `plain-design-links` means each new ticket's design link goes to `design.md` with no anchor, and still names the slice; the message says why. If they don't continue, stop. Nothing has changed.
+- **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **Otherwise, continue** with the write plan.
 
 ## 3. Confirm

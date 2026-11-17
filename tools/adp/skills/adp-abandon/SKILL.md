@@ -31,9 +31,7 @@ Follow [`references/writes.md`](references/writes.md). Show the developer everyt
 - **The closes:** each `close` write in plain words, such as "close #12 as not planned". For a change, also "close change ticket #10 as not planned".
 - **What merged, which stays:** for each `merged` entry, its `issue`, its `state` and its `prs`, or "none". Merged work is never reverted. To remove merged code, file a quickfix that reverts it, so the removal is a PR a person reviews.
 - **The ADRs, which stay `accepted`:** each entry of `adrs`, by `name`. Any that no longer holds without this work is superseded by a new ADR (`quickfix --adr`). The list is a warning, not a record: a pre-ADP ADR with the same leading number can appear in it.
-- **The warnings,** for a slice ticket, each with its `message`:
-    - `unblocks-dependents`: a slice that this one blocks will look unblocked once it closes, though its prerequisite never landed.
-    - `spec-may-overpromise`: the spec and design may now promise more than will be delivered. A normal PR can amend them.
+- **The warnings,** for a slice ticket, each following [Reporting](references/cli.md#reporting). They're answered by the one question below, not asked about one by one.
 - **The findings,** each with its hint. They don't stop the closes. Change nothing about them.
 - **The closing comment,** for a change: the `comment` write's `body`, which will be posted on the change ticket.
 

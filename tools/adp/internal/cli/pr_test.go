@@ -159,7 +159,7 @@ func runPRRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		if asJSON {
 			args = append(args, "--json")
 		}
-		res := Run(context.Background(), args, nil, strings.NewReader(w.stdin), f, f)
+		res := run(args, nil, strings.NewReader(w.stdin), f)
 		if !slices.Equal(f.calls, w.wrote) && (len(f.calls) > 0 || len(w.wrote) > 0) {
 			t.Errorf("json=%v: wrote %q, want %q", asJSON, f.calls, w.wrote)
 		}

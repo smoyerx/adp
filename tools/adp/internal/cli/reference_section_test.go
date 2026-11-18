@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"adp"
 	"context"
 	"encoding/json"
 	"slices"
@@ -21,6 +22,15 @@ func runJSON(t *testing.T, given func(*fake), args ...string) (Result, map[strin
 		given(f)
 	}
 	res := Run(context.Background(), append(slices.Clone(args), "--json"), nil, nil, f, f)
+	// V1: on a fresh state, --skill-version at the CLI's own version gives
+	// the same document and exit status.
+	g := base()
+	if given != nil {
+		given(g)
+	}
+	if v1 := Run(context.Background(), append(slices.Clone(args), "--json", "--skill-version", adp.Version()), nil, nil, g, g); v1 != res || !slices.Equal(g.calls, f.calls) {
+		t.Errorf("V1: with --skill-version %s:\n%+v\nwithout it:\n%+v", adp.Version(), v1, res)
+	}
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 		t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)

@@ -216,7 +216,7 @@ func runCheckRow(t *testing.T, ref refDoc, r row, f *fake, seen map[string]bool)
 		code = 1
 	}
 	// Text.
-	res := Run(context.Background(), r.args, r.env, nil, f, f)
+	res := run(r.args, r.env, nil, f)
 	if res.Code != code || res.Stderr != "" {
 		t.Fatalf("exit %d, stderr %q, want exit %d\n%s", res.Code, res.Stderr, code, res.Stdout)
 	}
@@ -237,7 +237,7 @@ func runCheckRow(t *testing.T, ref refDoc, r row, f *fake, seen map[string]bool)
 	}
 
 	// JSON.
-	res = Run(context.Background(), append(clone(r.args), "--json"), r.env, nil, f, f)
+	res = run(append(clone(r.args), "--json"), r.env, nil, f)
 	var doc map[string]any
 	if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
 		t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)

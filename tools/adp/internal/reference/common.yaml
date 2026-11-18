@@ -45,7 +45,7 @@ envelope:
   version:
     type: "string"
     always: "true"
-    description: "The CLI's version, a bare semantic version such as 0.1.0. A skill requires the exact version it was released with."
+    description: "The CLI's version, a bare semantic version such as 0.1.0, as a string. It is the one field fixed across versions: every document of every version has it, so a skill compares it with the exact version it requires before reading anything else."
   command:
     type: "string"
     always: "true"

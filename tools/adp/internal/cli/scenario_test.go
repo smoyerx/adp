@@ -1129,168 +1129,182 @@ func TestScenarios(t *testing.T) {
 	seen := map[string]bool{}
 	for _, r := range append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...) {
 		t.Run(r.id, func(t *testing.T) {
-			f := base()
-			if r.given != nil {
-				r.given(f)
-			}
-			if r.write != nil {
-				runWriteRow(t, ref, r, seen)
-				return
-			}
-			if r.pr != nil {
-				runPRRow(t, ref, r, seen)
-				return
-			}
-			if r.check != nil {
-				runCheckRow(t, ref, r, f, seen)
-				return
-			}
-			// Only write rows write.
-			defer func() {
-				if len(f.calls) > 0 {
-					t.Errorf("wrote %q", f.calls)
+			plain := recordRow(t, false, func(t *testing.T) { runRow(t, ref, r, seen) })
+			// V1: the same row, given --skill-version at the CLI's own
+			// version, gives the same output, exit status and writes.
+			t.Run("V1", func(t *testing.T) {
+				if got := recordRow(t, true, func(t *testing.T) { runRow(t, ref, r, seen) }); !slices.Equal(got, plain) {
+					t.Errorf("with --skill-version %s:\n%s\nwithout it:\n%s", adp.Version(), strings.Join(got, "\n"), strings.Join(plain, "\n"))
 				}
-			}()
-			// Text.
-			res := Run(context.Background(), r.args, r.env, nil, f, f)
-			if r.answers() {
-				if res.Code != 0 || res.Stderr != "" {
-					t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
-				}
-				for _, s := range r.text {
-					if !strings.Contains(res.Stdout, s) {
-						t.Errorf("stdout lacks %q:\n%s", s, res.Stdout)
-					}
-				}
-				for _, s := range r.findings {
-					code, _, _ := strings.Cut(s, " ")
-					hint := (rules.Finding{Code: code}).Hint()
-					if !strings.Contains(res.Stdout, "  "+code+": ") || !strings.Contains(res.Stdout, "hint: "+hint) {
-						t.Errorf("stdout lacks %s with its hint:\n%s", code, res.Stdout)
-					}
-				}
-				for _, s := range r.slices {
-					// sliceSummary's "S2 #12 Title | S1" is "S2 #12: Title; blocked by: S1" in text.
-					id, rest, _ := strings.Cut(s, " ")
-					ticket, rest, _ := strings.Cut(rest, " ")
-					if ticket == "-" {
-						ticket = "no ticket"
-					}
-					title, blocked, _ := strings.Cut(rest, " | ")
-					want := fmt.Sprintf("%s %s: %s; blocked by: %s", id, ticket, title, strings.ReplaceAll(blocked, " | dropped: ", "; dropped: "))
-					if !strings.Contains(res.Stdout, want) {
-						t.Errorf("stdout lacks %q:\n%s", want, res.Stdout)
-					}
-				}
-				for _, a := range r.adrs {
-					name, _, _ := strings.Cut(a, "|")
-					if !strings.Contains(res.Stdout, name+"  ") {
-						t.Errorf("stdout lacks ADR %s:\n%s", name, res.Stdout)
-					}
-				}
-				if r.adrs != nil && len(r.adrs) == 0 && !strings.Contains(res.Stdout, "no ADRs") {
-					t.Errorf("stdout doesn't say there are no ADRs:\n%s", res.Stdout)
-				}
-				for _, p := range r.probs {
-					want := p.msg
-					if p.line != 0 {
-						want = fmt.Sprintf("line %d: ", p.line)
-					}
-					if !strings.Contains(res.Stdout, "design-invalid") || !strings.Contains(res.Stdout, want) || !strings.Contains(res.Stdout, p.msg) {
-						t.Errorf("stdout lacks design-invalid with %q and %q:\n%s", want, p.msg, res.Stdout)
-					}
-				}
-			} else {
-				if res.Code != 1 || res.Stdout != "" || !strings.Contains(res.Stderr, r.errMsg) {
-					t.Errorf("want exit 1, no stdout and %q on stderr; got exit %d, stdout %q, stderr %q",
-						r.errMsg, res.Code, res.Stdout, res.Stderr)
-				}
-			}
-
-			// JSON (E8 for error rows).
-			res = Run(context.Background(), append(clone(r.args), "--json"), r.env, nil, f, f)
-			var doc map[string]any
-			if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
-				t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
-			}
-			if doc["version"] != adp.Version() {
-				t.Errorf("version = %v, want %s", doc["version"], adp.Version())
-			}
-			if doc["command"] != r.args[0] {
-				t.Errorf("command = %v, want %s", doc["command"], r.args[0])
-			}
-			if r.overview != nil {
-				result, _ := doc["result"].(map[string]any)
-				if res.Code != 0 || result == nil {
-					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
-				}
-				if got := overviewSummary(result); !slices.Equal(got, r.overview) {
-					t.Errorf("overview:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.overview, "\n  "))
-				}
-			}
-			if r.adrs != nil || r.noADRs {
-				result, _ := doc["result"].(map[string]any)
-				if res.Code != 0 || result == nil {
-					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
-				}
-				_, has := result["adrs"]
-				if r.noADRs && has {
-					t.Errorf("adrs = %v, want no adrs field", result["adrs"])
-				}
-				if got := adrSummary(result); r.adrs != nil && (!has || !slices.Equal(got, r.adrs)) {
-					t.Errorf("adrs:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.adrs, "\n  "))
-				}
-			}
-			if r.evidence != nil {
-				result, _ := doc["result"].(map[string]any)
-				if got := evidenceSummary(result); !slices.Equal(got, r.evidence) {
-					t.Errorf("evidence:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.evidence, "\n  "))
-				}
-			}
-			if r.findings != nil {
-				result, _ := doc["result"].(map[string]any)
-				if res.Code != 0 || result == nil {
-					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
-				}
-				checkFindings(t, result, r.findings, r.msgs)
-			}
-			if r.status != nil {
-				result, _ := doc["result"].(map[string]any)
-				if res.Code != 0 || result == nil {
-					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
-				}
-				got := statuses(result)
-				for k, want := range r.status {
-					if got[k] != want {
-						t.Errorf("%s = %q, want %q", k, got[k], want)
-					}
-				}
-			} else if r.slices != nil || r.probs != nil {
-				result, _ := doc["result"].(map[string]any)
-				if res.Code != 0 || result == nil {
-					t.Fatalf("exit %d, %s", res.Code, res.Stdout)
-				}
-				checkDesignResult(t, result, r.slices, r.probs)
-			} else if r.result != "" {
-				var want any
-				if err := json.Unmarshal([]byte(r.result), &want); err != nil {
-					t.Fatal(err)
-				}
-				if res.Code != 0 || !reflect.DeepEqual(doc["result"], want) || doc["error"] != nil {
-					t.Errorf("exit %d, result %v, want exit 0, result %v", res.Code, doc["result"], want)
-				}
-			} else if !r.answers() {
-				e, _ := doc["error"].(map[string]any)
-				msg, _ := e["message"].(string)
-				if res.Code != 1 || doc["result"] != nil || !strings.Contains(msg, r.errMsg) || res.Stderr != "" {
-					t.Errorf("want exit 1 and an error document with %q; got exit %d, %s, stderr %q",
-						r.errMsg, res.Code, res.Stdout, res.Stderr)
-				}
-			}
-			ref.check(t, doc, seen)
+			})
 		})
 	}
 	ref.checkAllSeen(t, seen)
+}
+
+// runRow runs a scenario row on a fresh state, as text and as JSON, and
+// checks it.
+func runRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
+	t.Helper()
+	f := base()
+	if r.given != nil {
+		r.given(f)
+	}
+	if r.write != nil {
+		runWriteRow(t, ref, r, seen)
+		return
+	}
+	if r.pr != nil {
+		runPRRow(t, ref, r, seen)
+		return
+	}
+	if r.check != nil {
+		runCheckRow(t, ref, r, f, seen)
+		return
+	}
+	// Only write rows write.
+	defer func() {
+		if len(f.calls) > 0 {
+			t.Errorf("wrote %q", f.calls)
+		}
+	}()
+	// Text.
+	res := run(r.args, r.env, nil, f)
+	if r.answers() {
+		if res.Code != 0 || res.Stderr != "" {
+			t.Fatalf("exit %d, stderr %q", res.Code, res.Stderr)
+		}
+		for _, s := range r.text {
+			if !strings.Contains(res.Stdout, s) {
+				t.Errorf("stdout lacks %q:\n%s", s, res.Stdout)
+			}
+		}
+		for _, s := range r.findings {
+			code, _, _ := strings.Cut(s, " ")
+			hint := (rules.Finding{Code: code}).Hint()
+			if !strings.Contains(res.Stdout, "  "+code+": ") || !strings.Contains(res.Stdout, "hint: "+hint) {
+				t.Errorf("stdout lacks %s with its hint:\n%s", code, res.Stdout)
+			}
+		}
+		for _, s := range r.slices {
+			// sliceSummary's "S2 #12 Title | S1" is "S2 #12: Title; blocked by: S1" in text.
+			id, rest, _ := strings.Cut(s, " ")
+			ticket, rest, _ := strings.Cut(rest, " ")
+			if ticket == "-" {
+				ticket = "no ticket"
+			}
+			title, blocked, _ := strings.Cut(rest, " | ")
+			want := fmt.Sprintf("%s %s: %s; blocked by: %s", id, ticket, title, strings.ReplaceAll(blocked, " | dropped: ", "; dropped: "))
+			if !strings.Contains(res.Stdout, want) {
+				t.Errorf("stdout lacks %q:\n%s", want, res.Stdout)
+			}
+		}
+		for _, a := range r.adrs {
+			name, _, _ := strings.Cut(a, "|")
+			if !strings.Contains(res.Stdout, name+"  ") {
+				t.Errorf("stdout lacks ADR %s:\n%s", name, res.Stdout)
+			}
+		}
+		if r.adrs != nil && len(r.adrs) == 0 && !strings.Contains(res.Stdout, "no ADRs") {
+			t.Errorf("stdout doesn't say there are no ADRs:\n%s", res.Stdout)
+		}
+		for _, p := range r.probs {
+			want := p.msg
+			if p.line != 0 {
+				want = fmt.Sprintf("line %d: ", p.line)
+			}
+			if !strings.Contains(res.Stdout, "design-invalid") || !strings.Contains(res.Stdout, want) || !strings.Contains(res.Stdout, p.msg) {
+				t.Errorf("stdout lacks design-invalid with %q and %q:\n%s", want, p.msg, res.Stdout)
+			}
+		}
+	} else {
+		if res.Code != 1 || res.Stdout != "" || !strings.Contains(res.Stderr, r.errMsg) {
+			t.Errorf("want exit 1, no stdout and %q on stderr; got exit %d, stdout %q, stderr %q",
+				r.errMsg, res.Code, res.Stdout, res.Stderr)
+		}
+	}
+
+	// JSON (E8 for error rows).
+	res = run(append(clone(r.args), "--json"), r.env, nil, f)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
+		t.Fatalf("--json stdout isn't one JSON document: %v\n%s", err, res.Stdout)
+	}
+	if doc["version"] != adp.Version() {
+		t.Errorf("version = %v, want %s", doc["version"], adp.Version())
+	}
+	if doc["command"] != r.args[0] {
+		t.Errorf("command = %v, want %s", doc["command"], r.args[0])
+	}
+	if r.overview != nil {
+		result, _ := doc["result"].(map[string]any)
+		if res.Code != 0 || result == nil {
+			t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+		}
+		if got := overviewSummary(result); !slices.Equal(got, r.overview) {
+			t.Errorf("overview:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.overview, "\n  "))
+		}
+	}
+	if r.adrs != nil || r.noADRs {
+		result, _ := doc["result"].(map[string]any)
+		if res.Code != 0 || result == nil {
+			t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+		}
+		_, has := result["adrs"]
+		if r.noADRs && has {
+			t.Errorf("adrs = %v, want no adrs field", result["adrs"])
+		}
+		if got := adrSummary(result); r.adrs != nil && (!has || !slices.Equal(got, r.adrs)) {
+			t.Errorf("adrs:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.adrs, "\n  "))
+		}
+	}
+	if r.evidence != nil {
+		result, _ := doc["result"].(map[string]any)
+		if got := evidenceSummary(result); !slices.Equal(got, r.evidence) {
+			t.Errorf("evidence:\n  %s\nwant:\n  %s", strings.Join(got, "\n  "), strings.Join(r.evidence, "\n  "))
+		}
+	}
+	if r.findings != nil {
+		result, _ := doc["result"].(map[string]any)
+		if res.Code != 0 || result == nil {
+			t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+		}
+		checkFindings(t, result, r.findings, r.msgs)
+	}
+	if r.status != nil {
+		result, _ := doc["result"].(map[string]any)
+		if res.Code != 0 || result == nil {
+			t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+		}
+		got := statuses(result)
+		for k, want := range r.status {
+			if got[k] != want {
+				t.Errorf("%s = %q, want %q", k, got[k], want)
+			}
+		}
+	} else if r.slices != nil || r.probs != nil {
+		result, _ := doc["result"].(map[string]any)
+		if res.Code != 0 || result == nil {
+			t.Fatalf("exit %d, %s", res.Code, res.Stdout)
+		}
+		checkDesignResult(t, result, r.slices, r.probs)
+	} else if r.result != "" {
+		var want any
+		if err := json.Unmarshal([]byte(r.result), &want); err != nil {
+			t.Fatal(err)
+		}
+		if res.Code != 0 || !reflect.DeepEqual(doc["result"], want) || doc["error"] != nil {
+			t.Errorf("exit %d, result %v, want exit 0, result %v", res.Code, doc["result"], want)
+		}
+	} else if !r.answers() {
+		e, _ := doc["error"].(map[string]any)
+		msg, _ := e["message"].(string)
+		if res.Code != 1 || doc["result"] != nil || !strings.Contains(msg, r.errMsg) || res.Stderr != "" {
+			t.Errorf("want exit 1 and an error document with %q; got exit %d, %s, stderr %q",
+				r.errMsg, res.Code, res.Stdout, res.Stderr)
+		}
+	}
+	ref.check(t, doc, seen)
 }
 
 // checkFindings checks a list <N> result's findings against want, in any
@@ -1373,6 +1387,7 @@ func clone(s []string) []string { return append([]string(nil), s...) }
 func clone2(rs []row) []row { return append([]row(nil), rs...) }
 
 func TestVersionAndHelp(t *testing.T) {
+	// E9 is also #103's spec V5: --version is unchanged by --skill-version.
 	t.Run("E9", func(t *testing.T) {
 		res := Run(context.Background(), []string{"--version"}, nil, nil, nil, nil)
 		if res.Code != 0 || res.Stdout != adp.Version()+"\n" {

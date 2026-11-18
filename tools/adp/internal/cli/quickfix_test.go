@@ -277,7 +277,7 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 			args[i] = path
 		}
 		if w.plan != nil {
-			res := Run(context.Background(), append(clone(w.plan), "--json"), nil, nil, f, f)
+			res := run(append(clone(w.plan), "--json"), nil, nil, f)
 			if res.Code != 0 || !strings.Contains(res.Stdout, `"op"`) {
 				t.Fatalf("the write plan first: exit %d, %s", res.Code, res.Stdout)
 			}
@@ -288,7 +288,7 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		if asJSON {
 			args = append(args, "--json")
 		}
-		res := Run(context.Background(), args, r.env, strings.NewReader(w.stdin), f, f)
+		res := run(args, r.env, strings.NewReader(w.stdin), f)
 		if !slices.Equal(f.calls, w.wrote) && (len(f.calls) > 0 || len(w.wrote) > 0) {
 			t.Errorf("json=%v: wrote %q, want %q", asJSON, f.calls, w.wrote)
 		}
@@ -313,7 +313,7 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 			}
 		}
 		if w.rerun != nil {
-			res := Run(context.Background(), append(clone(w.rerun), "--json"), nil, nil, f, f)
+			res := run(append(clone(w.rerun), "--json"), nil, nil, f)
 			var doc map[string]any
 			_ = json.Unmarshal([]byte(res.Stdout), &doc)
 			result, _ := doc["result"].(map[string]any)

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"adp"
 	"maps"
 	"slices"
 	"sort"
@@ -55,6 +56,10 @@ func key(command string, path []string) string {
 // a walk of its own.
 func (d refDoc) check(t *testing.T, doc map[string]any, seen map[string]bool) {
 	t.Helper()
+	// V6: the one field fixed across versions (ADR-103-version-field-fixed-across-versions).
+	if v, ok := doc["version"].(string); !ok || v != adp.Version() {
+		t.Errorf("version = %#v, want the string %q", doc["version"], adp.Version())
+	}
 	command, _ := doc["command"].(string)
 	paths := map[string]bool{}
 	var walk func(path []string, v any)
@@ -170,6 +175,7 @@ func TestShapeFieldsSeenOnce(t *testing.T) {
 	}
 	d := refDoc{&reference.Doc{
 		Envelope: map[string]reference.Field{
+			"version": {Type: "string", Always: "true", Description: "The version."},
 			"command": {Type: "string", Always: "true", Description: "The command."},
 			"result":  {Type: "object", Always: "false", Description: "The answer."},
 		},
@@ -180,8 +186,8 @@ func TestShapeFieldsSeenOnce(t *testing.T) {
 		}}},
 	}}
 	seen := map[string]bool{}
-	d.check(t, map[string]any{"command": "list", "result": map[string]any{"p": map[string]any{"a": 1.0}, "q": map[string]any{}},
-		"reference": map[string]any{"command": "c", "result": "r", "result.p": "p", "result.p.a": "a", "result.q": "q"}}, seen)
+	d.check(t, map[string]any{"version": adp.Version(), "command": "list", "result": map[string]any{"p": map[string]any{"a": 1.0}, "q": map[string]any{}},
+		"reference": map[string]any{"version": "v", "command": "c", "result": "r", "result.p": "p", "result.p.a": "a", "result.q": "q"}}, seen)
 	got := d.unseen(seen)
 	if !slices.Equal(got, []string{"list: result.own"}) {
 		t.Errorf("unseen %q, want only the command's own field", got)

@@ -181,6 +181,16 @@ tree, the index or any ref.`,
 	root.SetVersionTemplate("{{.Version}}\n")
 	root.CompletionOptions.DisableDefaultCmd = true
 	root.PersistentFlags().BoolVar(asJSON, "json", false, "print one JSON document, with a reference section that describes each of its fields")
+	var skillVersion string
+	root.PersistentFlags().StringVar(&skillVersion, "skill-version", "", "for skills: the adp version the skill requires; given another version, the command refuses before doing anything")
+	// Cobra runs this once, after parsing flags and arguments and before any
+	// command's RunE, so a refusal reads and writes nothing (#103's design).
+	root.PersistentPreRunE = func(cmd *cobra.Command, _ []string) error {
+		if !cmd.Flags().Changed("skill-version") || skillVersion == adp.Version() {
+			return nil
+		}
+		return fmt.Errorf("this adp is version %s, but --skill-version asks for %s: install adp %s", adp.Version(), skillVersion, skillVersion)
+	}
 	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON))
 	return root
 }

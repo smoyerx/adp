@@ -15,15 +15,19 @@ This skill requires the `adp` CLI at version **{{adp-version}}**.
 
 Follow [`references/adr.md`](references/adr.md), step 1, with the ticket you were given. If you weren't given one, and the conversation doesn't name one, run `adp adr --json --skill-version {{adp-version}}` with no ticket: its report says what to do. Where step 1 says to stop, stop. Nothing has changed.
 
-## 2. Start a branch
+## 2. Interview and name it
 
-Work on a branch of your own, started at the write plan's `commit`, such as `git switch -c <N>-adr-<slug> <commit>`. If the working tree has changes, tell the developer and ask before switching branches.
+Follow [`references/adr.md`](references/adr.md), steps 2 to 4: interview on the decision, propose its scope, and name it.
 
-## 3. Draft the ADR
+## 3. Start a branch
 
-Follow [`references/adr.md`](references/adr.md), steps 2 to 7: interview on the decision, propose its scope, name it, find the ADRs it supersedes, and write it, following the drafting rules.
+Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `adr-<slug>`, with the slug step 2 named.
 
-## 4. Open the PR
+## 4. Write the ADR
+
+Follow [`references/adr.md`](references/adr.md), steps 5 to 7: find the ADRs it supersedes, and write it, following the drafting rules.
+
+## 5. Open the PR
 
 Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview settled (`references/interviewing.md` section 2). Then follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The PR's description:
 
@@ -31,7 +35,7 @@ Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview
 - names any ADR it supersedes;
 - explains a scope other than the change's own, if you proposed one.
 
-## 5. Hand off
+## 6. Hand off
 
 Give the PR's number and URL. Then say:
 

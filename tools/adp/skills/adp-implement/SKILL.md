@@ -60,9 +60,9 @@ On exit 0, report each write made.
 
 ## 5. Build
 
-Build on a branch of its own, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
+Start the ticket's branch: follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
 
-If the plan includes a spec or design amendment, open it first, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. If the developer chose to wait for it, stop here: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
+If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its branch follows `branches.md` too, with `<change.ticket>` and the kind `spec` or `design`. Its description names each change to a founding document, and why. If the developer chose to wait for it, stop here: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
 
 ## 6. Open the PR
 

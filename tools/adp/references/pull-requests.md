@@ -2,7 +2,7 @@
 
 Every ADP skill that opens a PR follows this file. The skill never opens a PR itself, with `gh pr create` or any other way. It runs `adp pr`, which writes the PR's `ADP-Ticket:` field and refuses a PR that would break ADP's rules. A PR is a draft that a human reviews and merges, so opening one needs no confirmation of its own.
 
-Follow [`cli.md`](cli.md) for every call: run the version check first, and always pass `--json`.
+Follow [`cli.md`](cli.md) for every call.
 
 ## 1. Which ticket the PR names
 
@@ -37,7 +37,7 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
 ```bash
 git push -u origin <branch>
-adp pr --ticket <N|none> --title "<title>" --body-file - --json <<'EOF'
+adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'
 <body>
 EOF
 ```

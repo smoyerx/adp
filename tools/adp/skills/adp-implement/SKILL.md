@@ -11,24 +11,20 @@ Builds one ticket: a slice ticket of a change, or a quickfix ticket, or an open 
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the version
+## 1. Check the input
 
-Follow [Version check](references/cli.md#version-check) with version {{adp-version}}. On a mismatch, stop there.
-
-## 2. Check the input
-
-Run `adp implement <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp implement <N> --json --skill-version {{adp-version}}` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.
 - **`findings`, with no `writes`:** report each finding with its hint, and stop.
 - **`findings`, with `writes`:** this happens only for an open issue outside ADP, such as one an open PR names. Report the findings, and continue.
 - **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
-- **No `writes` and no `warnings`:** the developer is already assigned. Continue, and skip the apply in step 5.
+- **No `writes` and no `warnings`:** the developer is already assigned. Continue, and skip the apply in step 4.
 
 Keep the write plan's `writes` and `commit`, and its `change`, for the steps below.
 
-## 3. Read
+## 2. Read
 
 Read only from the write plan's `commit`, never from the working tree, which may hold other work.
 
@@ -36,7 +32,7 @@ Read only from the write plan's `commit`, never from the working tree, which may
 - **A quickfix ticket, or an issue outside ADP:** read the issue's title and body with `gh issue view <N>`.
 - **Any ticket:** read the glossaries, the ADRs (in `docs/adr/` directories), and the `CLAUDE.md` or `AGENTS.md` files that cover the code the work touches, at the same commit.
 
-## 4. Plan the implementation
+## 3. Plan the implementation
 
 Work out the implementation plan, show it to the developer, and stop until they approve it. Write no code and run no apply before then. If the harness has a plan mode, use it. Otherwise show the plan in the conversation and wait for the developer's answer. The plan says what the work builds, where, and in what order, test-first at the design's seams.
 
@@ -47,33 +43,33 @@ Work out the implementation plan, show it to the developer, and stop until they 
 
 If the developer asks for changes, revise the plan and ask again. If they decline, stop. Nothing has changed.
 
-## 5. Apply
+## 4. Apply
 
 Once the plan is approved, the first step, before any code, is the apply run, following [`references/writes.md`](references/writes.md):
 
 ```bash
-adp implement <N> --apply --assign --json
+adp implement <N> --apply --assign --json --skill-version {{adp-version}}
 ```
 
 Add `--label` exactly when the write plan's writes include adding adp:quickfix. Skip the apply when there are no writes.
 
-- **`write-plan-changed`:** stop. Say which writes no longer hold, and why, from each entry's `reason`. Write no code. Start again from step 2, and work the implementation plan out again.
+- **`write-plan-changed`:** stop. Say which writes no longer hold, and why, from each entry's `reason`. Write no code. Start again from step 1, and work the implementation plan out again.
 - **`write-failed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
 
 On exit 0, report each write made.
 
-## 6. Build
+## 5. Build
 
 Build on a branch of its own, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
 
-If the plan includes a spec or design amendment, open it first, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 7). Its description names each change to a founding document, and why. If the developer chose to wait for it, stop here: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
+If the plan includes a spec or design amendment, open it first, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. If the developer chose to wait for it, stop here: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
 
-## 7. Open the PR
+## 6. Open the PR
 
 Follow [`references/pull-requests.md`](references/pull-requests.md): push the branch, then run `adp pr --ticket <N>`. If review splits the work, open more PRs the same way, each naming `#N`.
 
 On `pr-refused`, fix each reason and run `adp pr` again. Never open the PR another way.
 
-## 8. Remind
+## 7. Remind
 
 Remind the developer to run `adp-closeout` once they believe the work is complete. For a slice ticket, that's on the change ticket, `change.ticket`. For a quickfix ticket, it's on the ticket itself.

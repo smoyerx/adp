@@ -11,13 +11,9 @@ Writes a change's `design.md`, the *how*, with its slices, and an ADR for each d
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the version
+## 1. Check the change ticket
 
-Follow [Version check](references/cli.md#version-check) with version {{adp-version}}. On a mismatch, stop there.
-
-## 2. Check the change ticket
-
-Run `adp design <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp design <N> --json --skill-version {{adp-version}}` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
@@ -30,30 +26,30 @@ Run `adp design <N> --json` (`<N>` may have a leading `#`), following [Calling t
 - **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **Otherwise, continue.** Keep `commit`, `folder` and `spec`.
 
-## 3. Read
+## 2. Read
 
 Read only at `commit` (`git show <commit>:<path>`), never from the working tree, which may hold other work.
 
 - **The spec:** `git show <commit>:<spec>`. The design must deliver what it specifies, and its acceptance criteria.
 - **The glossaries:** the root `docs/glossary.md`, and `<docs>/glossary.md` for the change's scope, where `<docs>` is `folder` without its last two parts, `changes/<name>/`.
-- **The ADRs:** `adp list --adrs --json` lists them. Read those that cover the code the change touches.
+- **The ADRs:** `adp list --adrs --json --skill-version {{adp-version}}` lists them. Read those that cover the code the change touches.
 - **`CLAUDE.md` and `AGENTS.md`** files that cover that code, and the code itself, enough to answer what the codebase can.
 
-## 4. Start a branch
+## 3. Start a branch
 
 Start a branch of your own at `commit`, such as `git switch -c <N>-design <commit>`. If the working tree has changes, tell the developer and ask before switching branches. Every ADR, `design.md` and any glossary or spec change go in this branch.
 
-## 5. Interview
+## 4. Interview
 
 Follow [`references/interviewing.md`](references/interviewing.md), its sections 1–4 and its `design` section: the approach, the alternatives, the seams to test at, what each slice delivers, and what blocks what. Ask only what the spec, the codebase and the conversation don't answer.
 
 **Record each decision as it's made.** When a decision passes the ADR tests, follow [`references/adr.md`](references/adr.md) with `<N>` right away, then carry on with the interview. Its step 1 checks the ticket again. The ADR and any edits to the ADRs it supersedes stay in this branch, and go in the design PR. Keep a list of the ADRs you write, with any each one supersedes, for the PR description.
 
-## 6. Write `design.md`
+## 5. Write `design.md`
 
 Write `<folder>design.md`, in that folder and nowhere else. It's the *how*, for engineers, with no frontmatter, in three sections:
 
-- **Design:** the implementation decisions: the modules touched, the interfaces, and any schema and API changes. Name each ADR from step 5 where its decision applies, such as `ADR-<N>-<slug>`.
+- **Design:** the implementation decisions: the modules touched, the interfaces, and any schema and API changes. Name each ADR from step 4 where its decision applies, such as `ADR-<N>-<slug>`.
 - **Test seams:** where the change is tested, preferring existing seams and the highest seam possible; ideally one.
 - **Slices:** follow [`references/slicing.md`](references/slicing.md), its sections 1–3. The slice format is exact: the CLI parses it.
 
@@ -62,7 +58,7 @@ In the same branch:
 - **Glossary terms** the interview settled, following `interviewing.md` section 2.
 - **An amendment to `spec.md`,** if the interview showed the spec is wrong or incomplete. Change only what the design needs, and say so in the PR description.
 
-## 7. Open the PR
+## 6. Open the PR
 
 Commit everything. Follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The description:
 
@@ -70,11 +66,11 @@ Commit everything. Follow [`references/pull-requests.md`](references/pull-reques
 - names each ADR, any ADR it supersedes, and any ADR whose scope isn't the change's, with why;
 - names any amendment to `spec.md`, and why.
 
-## 8. Check the PR
+## 7. Check the PR
 
-Follow `slicing.md` section 4: run `adp check <PR> --json`. On a failure, fix the slices or whatever else it names, commit, push, and run it again until it passes. Never open the PR another way.
+Follow `slicing.md` section 4: run `adp check <PR> --json --skill-version {{adp-version}}`. On a failure, fix the slices or whatever else it names, commit, push, and run it again until it passes. Never open the PR another way.
 
-## 9. Hand off
+## 8. Hand off
 
 Give the PR's number and URL. Then say:
 

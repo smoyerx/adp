@@ -99,22 +99,28 @@ func assemble(src fs.FS, name string) (fstest.MapFS, error) {
 	return files, nil
 }
 
-// stamp puts the version into SKILL.md: every {{adp-version}}, including the
-// one metadata.adp-version must hold. Any other placeholder is an error.
+// stamp puts the version into every Markdown file of a skill, SKILL.md and
+// its references/ copies alike: every {{adp-version}}, including the one
+// SKILL.md's metadata.adp-version must hold. Any other placeholder is an
+// error.
 func stamp(files fstest.MapFS, name, version string) error {
-	f := files[name+"/SKILL.md"]
-	data := bytes.ReplaceAll(f.Data, []byte(versionPlaceholder), []byte(version))
-	if left := placeholder.FindAll(data, -1); len(left) > 0 {
-		return fmt.Errorf("skills/%s/SKILL.md: unknown placeholder %s", name, bytes.Join(left, []byte(", ")))
+	for p, f := range files {
+		if !strings.HasSuffix(p, ".md") {
+			continue
+		}
+		data := bytes.ReplaceAll(f.Data, []byte(versionPlaceholder), []byte(version))
+		if left := placeholder.FindAll(data, -1); len(left) > 0 {
+			return fmt.Errorf("skills/%s: %s: unknown placeholder %s", name, strings.TrimPrefix(p, name+"/"), bytes.Join(left, []byte(", ")))
+		}
+		f.Data = data
 	}
-	fm, _, err := frontmatter(data)
+	fm, _, err := frontmatter(files[name+"/SKILL.md"].Data)
 	if err != nil {
 		return fmt.Errorf("skills/%s/SKILL.md: %w", name, err)
 	}
 	if meta, _ := fm["metadata"].(map[string]any); meta["adp-version"] != version {
 		return fmt.Errorf("skills/%s/SKILL.md: metadata.adp-version must be %q", name, versionPlaceholder)
 	}
-	f.Data = data
 	return nil
 }
 

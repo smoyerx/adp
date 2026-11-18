@@ -48,7 +48,7 @@ func sharedFiles(t *testing.T) map[string][]byte {
 }
 
 // B1: one directory per skill, each with SKILL.md and a references/ holding
-// every shared file and glossary.md, byte for byte. Until #54's last slice,
+// every shared file and glossary.md, byte for byte once stamped. Until #54's last slice,
 // the bundle has all nine skills (#54's spec §3.6, B6).
 func TestB1SkillDirectories(t *testing.T) {
 	out := buildReal(t)
@@ -64,8 +64,9 @@ func TestB1SkillDirectories(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 				continue
 			}
+			want = bytes.ReplaceAll(want, []byte(versionPlaceholder), []byte(adp.Version()))
 			if !bytes.Equal(got, want) {
-				t.Errorf("%s/%s differs from the source", name, p)
+				t.Errorf("%s/%s differs from the stamped source", name, p)
 			}
 		}
 	}
@@ -162,9 +163,22 @@ func TestB3NoHarnessNames(t *testing.T) {
 }
 
 // The version: each built SKILL.md has VERSION's value in its body and
-// metadata.adp-version, and no placeholder left.
+// metadata.adp-version, and no file in any built skill has a placeholder left.
 func TestVersion(t *testing.T) {
 	out := buildReal(t)
+	err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if bytes.Contains(data, []byte("{{")) {
+			t.Errorf("%s has a placeholder left", p)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
 	data, err := os.ReadFile(filepath.Join(out, "adp-list", "SKILL.md"))
 	if err != nil {
 		t.Fatal(err)
@@ -180,8 +194,73 @@ func TestVersion(t *testing.T) {
 	if !strings.Contains(body, adp.Version()) {
 		t.Errorf("the body doesn't carry %s", adp.Version())
 	}
-	if bytes.Contains(data, []byte("{{")) {
-		t.Error("a placeholder is left")
+}
+
+// adpCall is a code span or a code block line that runs an adp command with
+// --json.
+var adpCall = regexp.MustCompile(`^adp [a-z]+\b.*--json`)
+
+// codeTexts returns each code span and each code block line in a Markdown
+// file, as the text an agent would run.
+func codeTexts(data []byte) []string {
+	var out []string
+	fenced := false
+	span := regexp.MustCompile("`([^`]+)`")
+	for _, line := range strings.Split(string(data), "\n") {
+		trimmed := strings.TrimSpace(line)
+		if strings.HasPrefix(trimmed, "```") {
+			fenced = !fenced
+			continue
+		}
+		if fenced {
+			out = append(out, trimmed)
+			continue
+		}
+		for _, m := range span.FindAllStringSubmatch(line, -1) {
+			out = append(out, m[1])
+		}
+	}
+	return out
+}
+
+// SK55, SK56 at the build: no built skill runs adp --version or has a version
+// check step, and every adp call with --json passes --skill-version with the
+// bundle's version (#103's spec §3.2).
+func TestSkillVersionOnEveryCall(t *testing.T) {
+	out := buildReal(t)
+	step := regexp.MustCompile(`(?m)^#+ .*[Cc]heck the version`)
+	want := "--skill-version " + adp.Version()
+	calls := 0
+	err := filepath.WalkDir(out, func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".md") {
+			return err
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		if bytes.Contains(data, []byte("adp --version")) {
+			t.Errorf("%s runs adp --version", p)
+		}
+		if step.Match(data) {
+			t.Errorf("%s has a version check step", p)
+		}
+		for _, c := range codeTexts(data) {
+			if !adpCall.MatchString(c) {
+				continue
+			}
+			calls++
+			if !strings.Contains(c, want) {
+				t.Errorf("%s: %q doesn't pass %s", p, c, want)
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls == 0 {
+		t.Error("found no adp calls")
 	}
 }
 
@@ -197,7 +276,7 @@ Requires adp {{adp-version}}. See [the CLI](references/cli.md).
 func fixture(skill string) fstest.MapFS {
 	return fstest.MapFS{
 		"skills/adp-x/SKILL.md": {Data: []byte(skill)},
-		"references/cli.md":     {Data: []byte("cli\n")},
+		"references/cli.md":     {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
 		"docs/glossary.md":      {Data: []byte("glossary\n")},
 	}
 }
@@ -215,6 +294,10 @@ func TestBuildFixture(t *testing.T) {
 	if !strings.Contains(string(got), `adp-version: "9.9.9"`) || !strings.Contains(string(got), "Requires adp 9.9.9.") {
 		t.Errorf("SKILL.md:\n%s", got)
 	}
+	ref, _ := os.ReadFile(filepath.Join(out, "adp-x", "references", "cli.md"))
+	if string(ref) != "Run `adp list --json --skill-version 9.9.9`.\n" {
+		t.Errorf("references/cli.md isn't stamped:\n%s", ref)
+	}
 }
 
 // Build errors write nothing.
@@ -225,6 +308,11 @@ func TestBuildErrors(t *testing.T) {
 		want string
 	}{
 		{"unknown placeholder", fixture(goodSkill + "{{other}}\n"), "{{other}}"},
+		{"unknown placeholder in a reference", func() fstest.MapFS {
+			f := fixture(goodSkill)
+			f["references/cli.md"] = &fstest.MapFile{Data: []byte("{{other}}\n")}
+			return f
+		}(), "references/cli.md: unknown placeholder {{other}}"},
 		{"no version in metadata", fixture(strings.Replace(goodSkill, `"{{adp-version}}"`, `"1.0.0"`, 1)), "metadata.adp-version"},
 		{"invalid source", fixture(strings.Replace(goodSkill, "name: adp-x", "name: adp-y", 1)), "name"},
 		{"shared path collision", func() fstest.MapFS {

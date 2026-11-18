@@ -14,7 +14,7 @@ Its input is `<N>`, the ticket the ADR is named for. That's a change ticket, or 
 
 ## 1. Check the ticket
 
-Run `adp adr <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json`.
+Run `adp adr <N> --json --skill-version {{adp-version}}` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json --skill-version {{adp-version}}`.
 
 - **An `error`:** follow [Errors](cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](cli.md#reporting), and stop. These are: no ticket, or an issue outside ADP; a slice ticket; a quickfix ticket that a PR names; and a closed issue.
@@ -45,7 +45,7 @@ The file is `<N>-<slug>.md`, and the ADR is referred to as `ADR-<N>-<slug>`.
 
 ## 5. Find the ADRs it supersedes
 
-Run `adp list --adrs --json`. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or scope suggests it covers the same decision, at `commit`.
+Run `adp list --adrs --json --skill-version {{adp-version}}`. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or scope suggests it covers the same decision, at `commit`.
 
 For each ADR that this decision replaces, edit it in the same branch. In its frontmatter, set `status: superseded` and `superseded_by: ADR-<N>-<slug>`. Change nothing else in it: an accepted ADR is frozen. Name each superseded ADR in the PR description. If none is superseded, say so to the developer.
 

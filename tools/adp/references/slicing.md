@@ -50,7 +50,7 @@ Each slice is a subsection of the design's Slices section:
 The design PR runs the `adp check` CI check, which fails a `design.md` that doesn't fit the slice format. Once the PR is open, run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
 
 ```bash
-adp check <PR> --json
+adp check <PR> --json --skill-version {{adp-version}}
 ```
 
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.

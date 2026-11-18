@@ -11,26 +11,22 @@ Answers ADP status questions with `adp list`, and presents the answer. Read-only
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the version
-
-Follow [Version check](references/cli.md#version-check) with version {{adp-version}}. On a mismatch, stop there.
-
-## 2. Pick the form
+## 1. Pick the form
 
 | Asked about | Run |
 |---|---|
-| The open work, or what needs attention | `adp list --json` |
-| One issue, ticket or change, by number | `adp list <N> --json` |
-| Only the current changes, and where their folders are | `adp list --changes --json` |
-| ADRs, all or in one scope | `adp list --adrs [<scope>] --json` (`.` is the root `docs/adr/`) |
+| The open work, or what needs attention | `adp list --json --skill-version {{adp-version}}` |
+| One issue, ticket or change, by number | `adp list <N> --json --skill-version {{adp-version}}` |
+| Only the current changes, and where their folders are | `adp list --changes --json --skill-version {{adp-version}}` |
+| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version {{adp-version}}` (`.` is the root `docs/adr/`) |
 
 A request that names no number and isn't about ADRs gets the overview. `<N>` may have a leading `#`.
 
-## 3. Run it and read the answer
+## 2. Run it and read the answer
 
 Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). Look up terms in [`references/glossary.md`](references/glossary.md). On an `error`, follow [Errors](references/cli.md#errors).
 
-## 4. Present it
+## 3. Present it
 
 Present the CLI's answer as it gives it, following [Reporting](references/cli.md#reporting). Don't add statuses, findings or fixes of your own.
 

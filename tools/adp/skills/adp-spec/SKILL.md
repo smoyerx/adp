@@ -61,7 +61,7 @@ With the change ticket's number, `<N>`:
 
 1. **Settle the scope** once the interview shows where the bulk of the work lands. The scope is a directory path, such as `libs/payments`, or none for repository-wide work. The developer decides.
 2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version {{adp-version}}`, or with no `--scope` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
-3. **Start a branch** of your own at the write plan's `commit`, such as `git switch -c <N>-spec <commit>`. If the working tree has changes, tell the developer and ask before switching branches.
+3. **Start a branch.** Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `spec`.
 4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter, in three sections:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. For an adopted issue or an existing change ticket, start from the issue's `body`, and refine it with the interview.
     - **Specification:** the externally visible behavior, as user stories or scenarios, in the glossary's terms. Follow `interviewing.md`'s note on scenarios that share a starting state.

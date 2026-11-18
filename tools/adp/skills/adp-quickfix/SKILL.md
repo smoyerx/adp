@@ -52,7 +52,7 @@ On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.
 
 With the quickfix ticket's number, `<N>`, the one that was created or adopted, or the one that already was:
 
-1. **Draft it.** Follow [`references/adr.md`](references/adr.md), all of it, in this session, on a branch of your own started at the `commit` its step 1 gives. The decision is the one the eligibility check settled, so the interview only fills the gaps. Where step 1 says to stop, stop: the ticket stays, for the developer to continue or abandon.
+1. **Draft it.** Follow [`references/adr.md`](references/adr.md), all of it, in this session. Once its step 4 names the ADR, and before its step 5, start a branch: follow [`references/branches.md`](references/branches.md), with the `commit` its step 1 gives and the kind `adr-<slug>`. The decision is the one the eligibility check settled, so the interview only fills the gaps. Where step 1 says to stop, stop: the ticket stays, for the developer to continue or abandon.
 2. **Open its PR.** Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview settled (`references/interviewing.md` section 2). Follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The description says what was decided, names any ADR it supersedes, and explains the scope.
 
 Then give the PR's number and URL, and say that once it merges, `adp-closeout` on the ticket closes it. Stop there: step 5 is for work with code.

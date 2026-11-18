@@ -37,7 +37,7 @@ Read only at `commit` (`git show <commit>:<path>`), never from the working tree,
 
 ## 3. Start a branch
 
-Start a branch of your own at `commit`, such as `git switch -c <N>-design <commit>`. If the working tree has changes, tell the developer and ask before switching branches. Every ADR, `design.md` and any glossary or spec change go in this branch.
+Follow [`references/branches.md`](references/branches.md), with `commit` and the kind `design`. Every ADR, `design.md` and any glossary or spec change go in this branch.
 
 ## 4. Interview
 

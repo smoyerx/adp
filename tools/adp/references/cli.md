@@ -4,14 +4,17 @@ Every ADP skill follows this file whenever it runs `adp`. The CLI does the mecha
 
 ## Version check
 
-Before any other `adp` call, run `adp --version`. It prints a bare version, such as `0.1.0`.
+Every `adp` call passes `--skill-version <v>`, with `<v>` the version the skill's SKILL.md requires. A CLI at any other version refuses before doing anything. Every JSON document has a top-level `version`, the CLI's version as a bare string, such as `0.1.0`: the one field that stays the same across versions.
 
-- It must equal the version the skill's SKILL.md requires, exactly. The skill was written for that version's output, and the JSON has no compatibility rules between versions.
-- On a mismatch, or if there's no `adp` command, **stop**. Don't run any other `adp` command, and don't read GitHub to answer in its place. Tell the developer: "This skill needs the `adp` CLI at version <required>, but found <found, or none>. Install `adp` <required>, then run the skill again."
+Check each call's output before reading anything else from it:
+
+- If it isn't a JSON document, or its `version` isn't the required version, exactly, **stop**. Don't run any other `adp` command, and don't read GitHub to answer in its place. Tell the developer: "This skill needs the `adp` CLI at version <required>, but found <the document's `version`, or none>. Install `adp` <required>, then run the skill again."
+- Otherwise, read its `result` or `error` as below.
 
 ## Calling the CLI
 
-- **Always pass `--json`.** The text output is for people, and its layout isn't a contract.
+- **Always pass `--json --skill-version <v>`,** with `<v>` the version the skill's SKILL.md requires, as every call in the skills writes it. The text output is for people, and its layout isn't a contract.
+- **Check the output's `version` first,** following [Version check](#version-check), before reading anything else from it.
 - **Run it inside a clone of the repository.** `adp` reads the default branch's head commit from GitHub. It never reads the working tree or the checked-out branch.
 - **Read a field's description before acting on it.** Every document carries a `reference` object: each field present in that document, by its path, such as `result.writes[].op`, with its description. Read the description of each field you act on there, even when the JSON looks clear: only it says what the field means, such as which PRs `merged_prs` counts.
 - **Look up any term** a description uses that you can't interpret, such as slice, finding or status, in [`glossary.md`](glossary.md).

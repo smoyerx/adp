@@ -5,7 +5,7 @@ Every ADP skill that writes to GitHub follows this file. The skill never writes 
 1. **The write plan.** Run the command without `--apply`. It writes nothing. It prints the writes it would make, and why it would make them.
 2. **The apply run.** Once the developer confirms, run the command again with `--apply`, naming the confirmed writes as flags. It works the write plan out again from current state, and makes the named writes only if they all still hold.
 
-Follow [`cli.md`](cli.md) for every call: run the version check first, and always pass `--json`.
+Follow [`cli.md`](cli.md) for every call.
 
 ## 1. Show the write plan
 
@@ -29,7 +29,7 @@ Ask only what the skill's instructions say to ask. Don't add writes of your own,
 Run the command with `--apply`, naming exactly the confirmed writes with the flags the skill gives. Pass any body text on standard input with `--body-file -`, never through a temporary file. For example:
 
 ```bash
-adp quickfix --apply --create --title "<title>" --body-file - --json <<'EOF'
+adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'
 <body>
 EOF
 ```

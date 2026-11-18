@@ -11,13 +11,9 @@ Creates a change's slice tickets from its merged `design.md`: one for each slice
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the version
+## 1. Check the change ticket
 
-Follow [Version check](references/cli.md#version-check) with version {{adp-version}}. On a mismatch, stop there.
-
-## 2. Check the change ticket
-
-Run `adp tickets <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp tickets <N> --json --skill-version {{adp-version}}` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
@@ -30,7 +26,7 @@ Run `adp tickets <N> --json` (`<N>` may have a leading `#`), following [Calling 
 - **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **Otherwise, continue** with the write plan.
 
-## 3. Confirm
+## 2. Confirm
 
 Follow [`references/writes.md`](references/writes.md). Show the whole write plan:
 
@@ -40,20 +36,20 @@ Follow [`references/writes.md`](references/writes.md). Show the whole write plan
 
 Ask for one confirmation of the whole write plan. The developer can't deselect a ticket here. To leave a slice out, it's marked `Dropped:` in a design amendment PR first. If they decline, stop. Nothing has changed.
 
-## 4. Apply
+## 3. Apply
 
 Once the developer confirms, run the apply with every slice the write plan creates a ticket for, comma-separated:
 
 ```bash
-adp tickets <N> --apply --create S<n>[,S<n>…] --json
+adp tickets <N> --apply --create S<n>[,S<n>…] --json --skill-version {{adp-version}}
 ```
 
 The blocked-by dependencies aren't named: they follow from the slices.
 
 - **Exit 0:** report each write made: each new ticket's number with its slice, and each blocked-by dependency.
-- **`write-plan-changed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). Nothing was written. Start again from step 2.
-- **`write-failed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). For each entry with `by_hand` true, tell the developer to add that dependency by hand: `issue` is blocked by `blocker`, such as with `gh issue edit <issue> --add-blocked-by <blocker>`. Running the write plan again creates only the tickets still missing, with their dependencies, so offer to start again from step 2.
+- **`write-plan-changed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). Nothing was written. Start again from step 1.
+- **`write-failed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). For each entry with `by_hand` true, tell the developer to add that dependency by hand: `issue` is blocked by `blocker`, such as with `gh issue edit <issue> --add-blocked-by <blocker>`. Running the write plan again creates only the tickets still missing, with their dependencies, so offer to start again from step 1.
 
-## 5. Hand off
+## 4. Hand off
 
 List the change's slice tickets with their numbers. Say that each slice is built with `adp-implement` on its ticket, starting with one that is Ready to start (`adp-list` on the change ticket shows which).

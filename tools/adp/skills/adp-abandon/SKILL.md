@@ -11,20 +11,16 @@ Closes work that won't be finished, as *not planned*: a whole change, one slice 
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the version
+## 1. Check the input
 
-Follow [Version check](references/cli.md#version-check) with version {{adp-version}}. On a mismatch, stop there.
-
-## 2. Check the input
-
-Run `adp abandon <N> --json` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp abandon <N> --json --skill-version {{adp-version}}` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`stops`:** an open PR still names the work. List each stop: its `issue`, its `prs`, its `message` and its `hint`. Also report any `findings`, with their hints. Ask nothing, and stop. Nothing has changed.
 - **No `writes`, and no `stops`:** give each report's message and hint, or each finding with its hint, following [Reporting](references/cli.md#reporting), and stop. These are a closed ticket, an issue outside ADP, and an issue whose kind a finding leaves unsure, such as a sub-issue of the change that isn't a slice ticket.
-- **`writes`:** continue. `adp abandon` decides from kinds and PRs, not status, so `findings` may come with writes. Keep them for step 3. They don't stop it.
+- **`writes`:** continue. `adp abandon` decides from kinds and PRs, not status, so `findings` may come with writes. Keep them for step 2. They don't stop it.
 
-## 3. Show the whole plan, and confirm once
+## 2. Show the whole plan, and confirm once
 
 Follow [`references/writes.md`](references/writes.md). Show the developer everything below, then ask **one** question: whether to close all of it. There's no deselection. To drop less, run the skill on fewer tickets, such as one slice ticket.
 
@@ -37,19 +33,19 @@ Follow [`references/writes.md`](references/writes.md). Show the developer everyt
 
 If the developer declines, say: "Nothing was changed. Re-run whenever ready." Then stop.
 
-## 4. Apply
+## 3. Apply
 
 Run one apply, naming every issue the write plan closes, which is every `close` write's `issue`, the change ticket included:
 
 ```bash
-adp abandon <N> --apply --close <N>[,<N>…] --json
+adp abandon <N> --apply --close <N>[,<N>…] --json --skill-version {{adp-version}}
 ```
 
-On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand. When the write plan is run again, start over from step 2.
+On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand. When the write plan is run again, start over from step 1.
 
 On exit 0, report each write made: each ticket closed as not planned and, for a change, its closing comment.
 
-## 5. Report
+## 4. Report
 
 - **A slice ticket:** the change continues. Abandoning a slice never closes the change ticket: `adp-closeout`, or a later `adp-abandon` of the change, does. If the spec or design now promises more than will be delivered, amend it by a normal PR.
 - **Moving a quickfix to the full flow:** start `adp-spec` next, with no issue, and mention the abandoned ticket in the new change ticket's body. A closed ticket stays closed, so `adp-spec` never takes it.

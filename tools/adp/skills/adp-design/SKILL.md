@@ -36,9 +36,9 @@ Follow [`references/branches.md`](references/branches.md), with `commit` and the
 
 ## 4. Interview
 
-Follow [`references/interviewing.md`](references/interviewing.md), its sections 1–4 and its `design` section: the approach, the alternatives, the seams to test at, what each slice delivers, and what blocks what. Ask only what the spec, the codebase and the conversation don't answer.
+Follow [the `design` interview](references/interviewing.md#design) in `interviewing.md`: the approach, the alternatives, the seams to test at, what each slice delivers, and what blocks what. Ask only what the spec, the codebase and the conversation don't answer.
 
-**Record each decision as it's made.** When a decision passes the ADR tests, follow [`references/adr.md`](references/adr.md), steps 1 to 7, with `<N>` right away, then carry on with the interview. Its step 1 checks the ticket again. The ADR and any edits to the ADRs it supersedes stay in this branch, and go in the design PR. Keep a list of the ADRs you write, with any each one supersedes, for the PR description.
+**Record each decision as it's made.** When a decision passes the ADR tests, follow [`references/adr.md`](references/adr.md) with `<N>` right away, then carry on with the interview. It checks the ticket again. The ADR and any edits to the ADRs it supersedes stay in this branch, and go in the design PR. Keep a list of the ADRs you write, with any each one supersedes, for the PR description.
 
 ## 5. Write `design.md`
 
@@ -46,11 +46,11 @@ Write `<folder>design.md`, in that folder and nowhere else. It's the *how*, for 
 
 - **Design:** the implementation decisions: the modules touched, the interfaces, and any schema and API changes. Name each ADR from step 4 where its decision applies, such as `ADR-<N>-<slug>`.
 - **Test seams:** where the change is tested, preferring existing seams and the highest seam possible; ideally one.
-- **Slices:** follow [`references/slicing.md`](references/slicing.md), its sections 1–3. The slice format is exact: the CLI parses it.
+- **Slices:** follow [`references/slicing.md`](references/slicing.md). The slice format is exact: the CLI parses it.
 
 In the same branch:
 
-- **Glossary terms** the interview settled, following `interviewing.md` section 2.
+- **Glossary terms** the interview settled, following [Terms and the glossaries](references/interviewing.md#2-terms-and-the-glossaries).
 - **An amendment to `spec.md`,** if the interview showed the spec is wrong or incomplete. Change only what the design needs, and say so in the PR description.
 
 ## 6. Open the PR
@@ -63,7 +63,7 @@ Commit everything. Follow [`references/pull-requests.md`](references/pull-reques
 
 ## 7. Check the PR
 
-Follow [`references/pull-requests.md`](references/pull-requests.md) section 5 for the design PR.
+Follow [Check the PR](references/pull-requests.md#5-check-the-pr) for the design PR.
 
 ## 8. Hand off
 

@@ -24,12 +24,13 @@ go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 
 ## ADP is built with ADP
 
-- Work goes through the adp-* skills: spec, design, tickets, implement, closeout. Open PRs with `adp pr`. After any `gh pr edit` on an ADP PR, check it again, following `references/pull-requests.md` section 5.
+- Work goes through the adp-* skills: spec, design, tickets, implement, closeout. Open PRs with `adp pr`. After any `gh pr edit` on an ADP PR, check it again, following [Check the PR](references/pull-requests.md#5-check-the-pr).
 
 ## Conventions for changing ADP
 
 - **Each rule lives in one place.** Other places point to a rule rather than restating it. Before editing `docs/adp.md`, a skill or a reference, grep for every place that states the rule or relies on its meaning, and say what each place becomes. A line can change meaning without its wording changing.
 - **Normal case exact, everything else to a human.** Specify the normal shapes exactly. Anything else is "needs attention", with a hint. Don't add rules for individual edge cases or new machinery when a hint will do.
+- **Cite another file's step or section by a heading link,** such as [Check the PR](references/pull-requests.md#5-check-the-pr), never by its number in prose. Within one file, numbers are fine. Where callers would cite a range of steps or splice a step of their own into a shared procedure, the shared file says what each caller follows instead, as `references/adr.md`'s table does. `adp-bundle` fails on a link or fragment that doesn't resolve, and on a prose citation.
 - **Keep ADP location-independent.** ADP will move to another repository, so moving it must stay a subtree move. Point out anything that would tie it to this repository.
 - **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.
 - **Lint Markdown.** After adding or editing Markdown files, run `npx --yes markdownlint-cli2 <files>` from the repository root, which uses the repository's config, and fix what it reports.

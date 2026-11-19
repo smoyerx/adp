@@ -6,7 +6,7 @@ Steps 1 to 8 end with the ADR and any edits that supersede older ADRs, written i
 
 | Skill | Follows | Then |
 |---|---|---|
-| `adp-adr` | Step 1, stopping on a quickfix ticket as its SKILL.md says; then steps 2 to 9 | One PR naming the change ticket |
+| `adp-adr` | Step 1, stopping on a quickfix ticket; then steps 2 to 9 | One PR naming the change ticket |
 | `adp-quickfix --adr` | Steps 1 to 9 | One PR naming the quickfix ticket |
 | `adp-design` | Steps 1 to 8 | The ADR stays in the design branch, and goes in the design PR |
 

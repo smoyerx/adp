@@ -135,6 +135,10 @@ type ChangeEvidence struct {
 	SliceID, SliceTitle  string
 }
 
+// IssueText is the issue's current title and body, which a skill reads in
+// place of reading the issue itself.
+type IssueText struct{ Title, Body string }
+
 // WritePlan is what a write command would write, and why. It is never
 // stored: an apply run works it out again (ADR-32-apply-re-plans-named-
 // writes).
@@ -149,6 +153,9 @@ type WritePlan struct {
 	Warnings []Warning
 	// Only adp implement's: a slice ticket's change.
 	Change *ChangeEvidence // a slice ticket with a status; nil otherwise
+	// Only adp implement's and adp quickfix's: the issue's text, when the
+	// input is taken; nil otherwise (#123's spec §2.2).
+	Text *IssueText
 	// Only adp closeout's: the acceptance criteria, when it closes the
 	// change; nil otherwise.
 	Criteria *Criteria
@@ -244,11 +251,15 @@ func Quickfix(f *model.Facts, n int, adr bool) WritePlan {
 		p.Writes = append(p.Writes, Write{Op: OpLabel, Issue: n, Label: model.LabelQuickfix})
 	case len(findings) > 0:
 		// A finding in the quickfix gives no writes, and no report.
+		return p
 	case adr:
 		prs := rules.PRsNaming(f, n)
 		if all := append(append([]int{}, prs.Open...), prs.Merged...); len(all) > 0 {
 			report(HintQuickfixNamedByPR, fmt.Sprintf("#%d is already named by %s", n, prList(all)))
 		}
+	}
+	if len(p.Reports) == 0 {
+		p.Text = &IssueText{Title: f.Issues[n].Title, Body: f.Issues[n].Body}
 	}
 	return p
 }
@@ -285,6 +296,7 @@ func Implement(f *model.Facts, n int) WritePlan {
 	}
 
 	issue := f.Issues[n]
+	p.Text = &IssueText{Title: issue.Title, Body: issue.Body}
 	var others []string
 	assigned := false
 	for _, a := range issue.Assignees {

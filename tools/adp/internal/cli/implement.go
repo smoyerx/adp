@@ -24,7 +24,8 @@ current user to it, unless they already are. Given an open issue outside ADP, it
 adp:quickfix. It warns when the ticket is assigned to someone else, or an open PR names it.
 A change ticket, a Blocked slice ticket or a closed issue gives no writes, with a report
 and its hint. For a slice ticket, it gives the change's folder, spec and design, and the
-slice, to read at the commit it gives.
+slice, to read at the commit it gives. When it takes the issue, it gives the issue's title
+and body.
 
 With --apply, it makes the writes a human confirmed:
   adp implement <N> --apply --assign [--label]
@@ -122,7 +123,7 @@ func applyImplement(ctx context.Context, src model.Source, w model.Writer, n int
 }
 
 // implementPlanJSON is adp implement's write plan: planJSON's, with its
-// warnings and change (implement.yaml).
+// warnings, change, and the issue's text (implement.yaml).
 func implementPlanJSON(p plan.WritePlan) map[string]any {
 	out := planJSON(p)
 	out["warnings"] = warningsJSON(p.Warnings)
@@ -132,7 +133,17 @@ func implementPlanJSON(p plan.WritePlan) map[string]any {
 			"slice": map[string]any{"id": c.SliceID, "title": c.SliceTitle}}
 	}
 	out["change"] = change
+	issueTextJSON(out, p.Text)
 	return out
+}
+
+// issueTextJSON adds the issue's title and body to a write plan's result,
+// each null when the input isn't taken (implement.yaml, quickfix.yaml).
+func issueTextJSON(out map[string]any, text *plan.IssueText) {
+	out["title"], out["body"] = nil, nil
+	if text != nil {
+		out["title"], out["body"] = text.Title, text.Body
+	}
 }
 
 // warningsJSON is a write plan's warnings (common.yaml, shapes: warning).

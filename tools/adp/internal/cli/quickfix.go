@@ -27,7 +27,7 @@ func newQuickfix(src model.Source, w model.Writer, asJSON *bool) *cobra.Command 
 creates an issue labeled adp:quickfix. Given an open issue outside ADP, it adds adp:quickfix
 to it. Given an open quickfix ticket with a status, it has no writes, since that is already
 the ticket; with --adr, only if no PR names it yet. Any other issue gives no writes, with a
-report and its hint.
+report and its hint. When it takes an issue, it gives the issue's title and body.
 
 With --apply, it makes the write a human confirmed:
   adp quickfix --apply --create --title <title> --body-file <file>
@@ -63,7 +63,7 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					return err
 				}
 				if *asJSON {
-					if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: planJSON(p)}); err != nil {
+					if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "quickfix", Result: quickfixPlanJSON(p)}); err != nil {
 						return err
 					}
 				} else {
@@ -116,6 +116,14 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 	f.StringVar(&title, "title", "", "with --create: the new issue's title")
 	f.StringVar(&bodyFile, "body-file", "", "with --create: a file holding the new issue's body, or - for standard input")
 	return cmd
+}
+
+// quickfixPlanJSON is adp quickfix's write plan: planJSON's, with the
+// issue's text (quickfix.yaml).
+func quickfixPlanJSON(p plan.WritePlan) map[string]any {
+	out := planJSON(p)
+	issueTextJSON(out, p.Text)
+	return out
 }
 
 // readBody reads a body from a file, or from stdin when path is "-".

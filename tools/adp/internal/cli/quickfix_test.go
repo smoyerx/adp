@@ -102,6 +102,9 @@ type writeWant struct {
 	// and its change as changeSummary gives it, checked when not "".
 	warnings []string
 	change   string
+	// adp implement's and adp quickfix's write plan: the issue's text, as
+	// issueText gives it, checked when not "".
+	issueText string
 	// Each issue's assignees after the run, when not nil.
 	assignees map[int][]string
 
@@ -174,6 +177,21 @@ var quickfixRows = []row{
 	writeRow("Q10/quickfix", nil, []string{"quickfix", "30", "--apply", "--adopt"},
 		writeWant{plan: []string{"quickfix", "30"}, between: func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelQuickfix} },
 			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | #30 is a quickfix ticket with nothing to write"}}),
+	writeRow("Q12", withText(30, "Refund flow", "Customers can't get refunds."), []string{"quickfix", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30"}, issueText: "Refund flow|Customers can't get refunds."}),
+	writeRow("Q12/quickfix", withText(20, "Fix the typo", "In the README."), []string{"quickfix", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", issueText: "Fix the typo|In the README."}),
+	writeRow("Q12/empty-body", withText(20, "Fix the typo", ""), []string{"quickfix", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", issueText: "Fix the typo|"}),
+	writeRow("Q13", nil, []string{"quickfix"}, writeWant{target: "null", writes: []string{"create an issue labeled adp:quickfix"}, issueText: "null|null"}),
+	writeRow("Q14", nil, []string{"quickfix", "10"},
+		writeWant{target: "#10 change open in_progress", reports: []string{"#10 already-adp-ticket"}, issueText: "null|null"}),
+	writeRow("Q14/adr", func(f *fake) { f.mergedPR(41, 20) }, []string{"quickfix", "20", "--adr"},
+		writeWant{target: "#20 quickfix open ready_to_close", reports: []string{"#20 quickfix-named-by-pr"}, issueText: "null|null"}),
+	writeRow("Q14/finding", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"quickfix", "30"},
+		writeWant{target: "#30 none open none", findings: []string{"both-labels"}, issueText: "null|null"}),
+	writeRow("Q14/apply", nil, []string{"quickfix", "30", "--apply", "--adopt"},
+		writeWant{plan: []string{"quickfix", "30"}, made: []string{"add adp:quickfix to #30"}, wrote: []string{"label #30 adp:quickfix"}, issueText: "missing|missing"}),
 	{id: "Q11/5", args: []string{"quickfix", "5"}, errMsg: "#5 is a pull request, not an issue"},
 	{id: "Q11/99", args: []string{"quickfix", "99"}, errMsg: "#99 isn't an issue in this repository"},
 	{id: "Q11/99-apply", args: []string{"quickfix", "99", "--apply", "--adopt"}, errMsg: "#99 isn't an issue in this repository"},
@@ -452,6 +470,11 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		if w.change != "" {
 			if got := changeSummary(result["change"]); got != w.change {
 				t.Errorf("change %q, want %q", got, w.change)
+			}
+		}
+		if w.issueText != "" {
+			if got := issueText(result); got != w.issueText {
+				t.Errorf("title and body %q, want %q", got, w.issueText)
 			}
 		}
 		if r.args[0] == "abandon" {

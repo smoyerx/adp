@@ -133,8 +133,8 @@ func applyAbandon(ctx context.Context, src model.Source, w model.Writer, n int, 
 // abandonPlanJSON is adp abandon's write plan: planJSON's, with its
 // warnings, stops, merged PRs and ADRs (abandon.yaml).
 func abandonPlanJSON(p plan.WritePlan, adrs []adr) map[string]any {
-	out := implementPlanJSON(p)
-	delete(out, "change")
+	out := planJSON(p)
+	out["warnings"] = warningsJSON(p.Warnings)
 	stops := []map[string]any{}
 	for _, s := range p.Stops {
 		stops = append(stops, map[string]any{"issue": s.Issue, "prs": s.PRs, "code": s.Code, "message": s.Message, "hint": s.Hint()})

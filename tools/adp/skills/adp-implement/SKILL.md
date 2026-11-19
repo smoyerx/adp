@@ -22,14 +22,14 @@ Run `adp implement <N> --json --skill-version {{adp-version}}` (`<N>` may have a
 - **`warnings`:** name each one, following [Reporting](references/cli.md#reporting), and ask the developer whether to continue. If they don't, stop. Nothing has changed.
 - **No `writes` and no `warnings`:** the developer is already assigned. Continue, and skip the apply in step 4.
 
-Keep the write plan's `writes` and `commit`, and its `change`, for the steps below.
+Keep the write plan's `writes` and `commit`, its `change`, and its `title` and `body`, for the steps below.
 
 ## 2. Read
 
 Follow [`references/reading.md`](references/reading.md), with the write plan's `commit`. Also read:
 
 - **For a slice ticket** (`change` isn't null): `git show <commit>:<change.spec>` and `git show <commit>:<change.design>`. Focus on the slice `change.slice.id` and on what it points to: its Acceptance rows, the spec sections and design sections it names, and the slices it's blocked by.
-- **For a quickfix ticket, or an issue outside ADP:** the issue's title and body, with `gh issue view <N>`.
+- **For a quickfix ticket, or an issue outside ADP:** the issue's title and body, from the write plan's `title` and `body`.
 
 ## 3. Plan the implementation
 

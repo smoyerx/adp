@@ -25,7 +25,7 @@ Run `adp quickfix --json --skill-version {{adp-version}}` for new work, or `adp 
 
 ## 2. Check that the work fits the fast path
 
-Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, you may read its title and body (`gh issue view <N>`). Decide its kind and status only from the CLI's JSON.
+Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, read its title and body from the write plan's `title` and `body`. Decide its kind and status only from the CLI's JSON.
 
 - **Without `--adr`:** the work is one ticket's worth, with no decision that passes the ADR tests.
 - **With `--adr`:** the work is exactly one decision, with no code. Work that has code as well as a decision belongs in the full flow.

@@ -55,3 +55,22 @@ An `error` with `code` `pr-refused` means **no PR was opened**. `error.reasons` 
 - **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches.
 
 Never open the PR another way to get around a refusal, and never ask the developer to. Any other `error` has only a `message`: follow cli.md's [Errors](cli.md#errors).
+
+## 5. Check the PR
+
+Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` field isn't valid, whose title or description has a closing-keyword phrase, or whose `design.md` doesn't fit the slice format. `adp pr` guards the field and the phrases when it opens a PR, but a later `gh pr edit` skips that guard. So run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
+
+- once a PR that changes a `design.md` is open, and after each later push that changes it;
+- after any `gh pr edit` of a PR's title or description.
+
+```bash
+adp check <PR> --json --skill-version {{adp-version}}
+```
+
+It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.
+
+- **`passed` is true:** done.
+- **`passed` is false:** fix each entry in `failures`, by a commit and a push or by editing the title or description, and run it again. For `design-invalid`, follow [`slicing.md`](slicing.md) section 4. For any other code, follow its hint.
+- **An `error`:** follow [Errors](cli.md#errors).
+
+Never open another PR, or change the PR's `ADP-Ticket:` field by hand, to get around a failure.

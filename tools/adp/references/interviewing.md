@@ -5,7 +5,7 @@ Every ADP skill that interviews follows this file: `adp-spec`, `adp-design` and 
 ## 1. The discipline
 
 - **One decision at a time.** Ask until the open questions are resolved, one question per decision, and wait for the answer before the next.
-- **Ask only what the codebase can't answer.** Read the code, the docs, the glossaries and the ADRs first. Don't ask the developer something you can look up.
+- **Ask only what the codebase can't answer.** First read what [`reading.md`](reading.md) lists, at the write plan's `commit`. Don't ask the developer something you can look up.
 - **Skip what's settled.** When the work was discussed before the skill was invoked, the interview only fills the gaps, and it may be empty. Don't ask again what the conversation already settled.
 - **Explain the problem before the options.** Say plainly what has to be decided and why it matters, then give the options, each with its trade-off, and say which you recommend.
 - **The developer decides.** Give your recommendation, never a decision made for them.

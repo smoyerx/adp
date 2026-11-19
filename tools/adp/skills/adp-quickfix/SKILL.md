@@ -25,7 +25,7 @@ Run `adp quickfix --json --skill-version {{adp-version}}` for new work, or `adp 
 
 ## 2. Check that the work fits the fast path
 
-Follow [`references/interviewing.md`](references/interviewing.md), its `quickfix` section, which uses the ADR tests. Ask only what you don't already know, in a short interview. To understand an existing issue, you may read its title and body (`gh issue view <N>`). Decide its kind and status only from the CLI's JSON.
+Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, you may read its title and body (`gh issue view <N>`). Decide its kind and status only from the CLI's JSON.
 
 - **Without `--adr`:** the work is one ticket's worth, with no decision that passes the ADR tests.
 - **With `--adr`:** the work is exactly one decision, with no code. Work that has code as well as a decision belongs in the full flow.
@@ -52,8 +52,7 @@ On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.
 
 With the quickfix ticket's number, `<N>`, the one that was created or adopted, or the one that already was:
 
-1. **Draft it.** Follow [`references/adr.md`](references/adr.md), steps 1 to 7, in this session. Once its step 4 names the ADR, and before its step 5, start a branch: follow [`references/branches.md`](references/branches.md), with the `commit` its step 1 gives and the kind `adr-<slug>`. The decision is the one the eligibility check settled, so the interview only fills the gaps. Where step 1 says to stop, stop: the ticket stays, for the developer to continue or abandon.
-2. **Open its PR.** Follow [`references/adr.md`](references/adr.md), step 8.
+Follow [`references/adr.md`](references/adr.md) in this session: it drafts the ADR in a branch of its own and opens its PR. The decision is the one the eligibility check settled, so the interview only fills the gaps. Where it says to stop, stop: the ticket stays, for the developer to continue or abandon.
 
 Then give the PR's number and URL, and say that once it merges, `adp-closeout` on the ticket closes it. Stop there: step 5 is for work with code.
 

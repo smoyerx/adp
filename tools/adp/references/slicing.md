@@ -47,4 +47,4 @@ Each slice is a subsection of the design's Slices section:
 
 ## 4. When `adp check` fails `design.md`
 
-The `adp check` CI check fails a PR whose `design.md` doesn't fit the slice format (section 3), with the code `design-invalid`. Each of its `problems` gives the line of `design.md` and what's wrong: fix the slices there. When to run the check, and what to do with its result, is in [`pull-requests.md`](pull-requests.md) section 5.
+The `adp check` CI check fails a PR whose `design.md` doesn't fit the slice format (section 3), with the code `design-invalid`. Each of its `problems` gives the line of `design.md` and what's wrong: fix the slices there. When to run the check, and what to do with its result, is in [Check the PR](pull-requests.md#5-check-the-pr).

@@ -1,6 +1,6 @@
 # Interviewing
 
-Every ADP skill that interviews follows this file: `adp-spec`, `adp-design` and `adp-adr`, and `adp-quickfix` for its eligibility check. The discipline is the same in each. Section 5 says what each one's interview covers.
+Every ADP skill that interviews follows this file: `adp-spec`, `adp-design` and `adp-adr`, and `adp-quickfix` for its eligibility check. The discipline is the same in each. Section 5 says what each one's interview covers, and which of sections 1 to 4 it follows.
 
 ## 1. The discipline
 
@@ -40,6 +40,8 @@ These tests guide `spec`'s and `design`'s interviews, `quickfix`'s eligibility c
 
 ### `spec`
 
+Follows sections 1 to 3.
+
 The problem and the behavior: who it's for, what they can do afterward, what's out of scope, and how anyone will know it's done.
 
 - **Check the fast path first.** If the work is one ticket's worth with no decision that passes the ADR tests, suggest `adp-quickfix` instead. The developer decides.
@@ -47,13 +49,19 @@ The problem and the behavior: who it's for, what they can do afterward, what's o
 
 ### `design`
 
+Follows sections 1 to 4.
+
 The approach: the alternatives, the seams to test at, what each slice delivers, and what blocks what. Each decision that passes the ADR tests is recorded through [`adr.md`](adr.md) as it's made (section 3).
 
 ### `adr`
 
+Follows sections 1 and 2.
+
 One decision: the forces behind it, the alternatives and why each lost, and what would justify revisiting it. Skip any of these the caller's interview already settled.
 
 ### `quickfix`
+
+Uses the ADR tests, section 4.
 
 The eligibility check, which is short:
 

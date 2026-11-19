@@ -28,7 +28,7 @@ Run `adp spec --json --skill-version {{adp-version}}` for new work, or `adp spec
 
 ## 2. Interview
 
-Follow [`references/interviewing.md`](references/interviewing.md), its sections 1–3 and its `spec` section.
+Follow [the `spec` interview](references/interviewing.md#spec) in `interviewing.md`.
 
 1. **Check the fast path first.** If the work is one ticket's worth with no decision that passes the ADR tests, suggest `adp-quickfix` instead, and say why. The developer decides. If they take it, stop: nothing has been written.
 2. **Interview on the problem and the behavior:** who it's for, what they can do afterward, what's out of scope, and how anyone will know it's done. For an existing issue, start from its `title` and `body` in the write plan. Ask only what they and the codebase don't answer.
@@ -66,7 +66,7 @@ With the change ticket's number, `<N>`:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. For an adopted issue or an existing change ticket, start from the issue's `body`, and refine it with the interview.
     - **Specification:** the externally visible behavior, as user stories or scenarios, in the glossary's terms. Follow `interviewing.md`'s note on scenarios that share a starting state.
     - **Acceptance criteria:** how anyone can tell the change as a whole is done. Give this section a level-2 heading named `Acceptance criteria`, optionally numbered, such as `## 4. Acceptance criteria`. `adp-closeout` reads that section and asks a human to confirm it before closing the change.
-5. **Add the glossary terms** the interview settled, following `interviewing.md` section 2, in the same branch.
+5. **Add the glossary terms** the interview settled, following [Terms and the glossaries](references/interviewing.md#2-terms-and-the-glossaries), in the same branch.
 
 Until the spec PR merges, moving the folder to another scope is an ordinary edit to the PR: run *Find the folder* again with the new scope. Once it merges, the folder never moves.
 

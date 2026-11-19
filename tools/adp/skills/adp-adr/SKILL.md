@@ -11,27 +11,11 @@ Records one decision as an ADR, named for the ticket it belongs to, in one PR. T
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 
-## 1. Check the ticket
+## 1. Record the ADR
 
-Follow [`references/adr.md`](references/adr.md), step 1, with the ticket you were given. If you weren't given one, and the conversation doesn't name one, run `adp adr --json --skill-version {{adp-version}}` with no ticket: its report says what to do. Where step 1 says to stop, stop. Nothing has changed.
+Follow [`references/adr.md`](references/adr.md), with the ticket you were given: it checks the ticket, interviews on the decision, proposes its scope and names it, starts a branch, finds the ADRs it supersedes, writes it, and opens one PR naming the ticket. If you weren't given a ticket, and the conversation doesn't name one, follow it with no ticket: the report says what to do. Where it says to stop, stop.
 
-## 2. Interview and name it
-
-Follow [`references/adr.md`](references/adr.md), steps 2 to 4: interview on the decision, propose its scope, and name it.
-
-## 3. Start a branch
-
-Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `adr-<slug>`, with the slug step 2 named.
-
-## 4. Write the ADR
-
-Follow [`references/adr.md`](references/adr.md), steps 5 to 7: find the ADRs it supersedes, and write it, following the drafting rules.
-
-## 5. Open the PR
-
-Follow [`references/adr.md`](references/adr.md), step 8: commit, and open one PR naming the ticket.
-
-## 6. Hand off
+## 2. Hand off
 
 Give the PR's number and URL. Then say:
 

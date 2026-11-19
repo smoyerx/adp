@@ -61,11 +61,11 @@ On exit 0, report each write made.
 
 Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
 
-If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. Its branch and the ticket's don't follow `branches.md` section 1:
+If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. Its branch and the ticket's don't follow [Use the current branch, or start one](references/branches.md#1-use-the-current-branch-or-start-one):
 
 - **Before the amendment,** note the current branch. If the working tree isn't clean, tell the developer what you found and ask what to do, and switch nothing until they answer.
-- **The amendment** always starts a new branch at `commit`, `git switch -c <name> <commit>`, named following `branches.md` section 2, with `<change.ticket>` and the kind `spec` or `design`.
-- **The ticket's branch,** once the amendment's PR is open, is the branch you noted, `git switch <branch>`, if it was a branch other than the default branch. Otherwise start one at `commit`, named following `branches.md` section 2.
+- **The amendment** always starts a new branch at `commit`, `git switch -c <name> <commit>`, named following [Name a new branch](references/branches.md#2-name-a-new-branch), with `<change.ticket>` and the kind `spec` or `design`.
+- **The ticket's branch,** once the amendment's PR is open, is the branch you noted, `git switch <branch>`, if it was a branch other than the default branch. Otherwise start one at `commit`, named following [Name a new branch](references/branches.md#2-name-a-new-branch).
 
 If the developer chose to wait for the amendment, stop once its PR is open: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
 

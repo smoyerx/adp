@@ -52,7 +52,7 @@ An `error` with `code` `pr-refused` means **no PR was opened**. `error.reasons` 
 - **`adp-ticket-line`:** remove the `ADP-Ticket:` line from the body.
 - **`pr-names-non-issue`, `pr-names-closed`, `pr-names-outside-adp`:** the ticket given is wrong. Check it against step 1. If the right ticket is unclear, ask the developer.
 - **`not-pushed`:** push the branch, then run `adp pr` again.
-- **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches. A new branch starts at `HEAD`, so it carries the commits, and is named following [`branches.md`](branches.md) section 2.
+- **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches. A new branch starts at `HEAD`, so it carries the commits, and is named following [Name a new branch](branches.md#2-name-a-new-branch).
 
 Never open the PR another way to get around a refusal, and never ask the developer to. Any other `error` has only a `message`: follow cli.md's [Errors](cli.md#errors).
 
@@ -70,7 +70,7 @@ adp check <PR> --json --skill-version {{adp-version}}
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.
 
 - **`passed` is true:** done.
-- **`passed` is false:** fix each entry in `failures`, by a commit and a push or by editing the title or description, and run it again. For `design-invalid`, follow [`slicing.md`](slicing.md) section 4. For any other code, follow its hint.
+- **`passed` is false:** fix each entry in `failures`, by a commit and a push or by editing the title or description, and run it again. For `design-invalid`, follow [When `adp check` fails `design.md`](slicing.md#4-when-adp-check-fails-designmd). For any other code, follow its hint.
 - **An `error`:** follow [Errors](cli.md#errors).
 
 Never open another PR, or change the PR's `ADP-Ticket:` field by hand, to get around a failure.

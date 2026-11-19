@@ -2,6 +2,7 @@ package cli
 
 import (
 	"adp"
+	"fmt"
 	"maps"
 	"slices"
 	"sort"
@@ -54,7 +55,7 @@ func key(command string, path []string) string {
 // It also checks J1: the reference section's keys are exactly the paths of
 // the fields present, each with a non-empty description, worked out here by
 // a walk of its own.
-func (d refDoc) check(t *testing.T, doc map[string]any, seen map[string]bool) {
+func (d refDoc) check(t testing.TB, doc map[string]any, seen map[string]bool) {
 	t.Helper()
 	// V6: the one field fixed across versions (ADR-103-version-field-fixed-across-versions).
 	if v, ok := doc["version"].(string); !ok || v != adp.Version() {
@@ -85,6 +86,9 @@ func (d refDoc) check(t *testing.T, doc map[string]any, seen map[string]bool) {
 			return
 		case string:
 			got = "string"
+			if path[len(path)-1] == "code" && !slices.Contains(Codes(), v) {
+				t.Errorf("%s is %q, which isn't in Codes()", key(command, path), v)
+			}
 		case bool:
 			got = "boolean"
 		case float64:
@@ -191,5 +195,42 @@ func TestShapeFieldsSeenOnce(t *testing.T) {
 	got := d.unseen(seen)
 	if !slices.Equal(got, []string{"list: result.own"}) {
 		t.Errorf("unseen %q, want only the command's own field", got)
+	}
+}
+
+// errorRecorder records the errors a check reports instead of failing.
+type errorRecorder struct {
+	testing.TB
+	errs []string
+}
+
+func (r *errorRecorder) Errorf(format string, args ...any) {
+	r.errs = append(r.errs, fmt.Sprintf(format, args...))
+}
+
+// check fails a code the CLI doesn't give in Codes(), so Codes() stays
+// complete (#123's design, adp-bundle and cited codes).
+func TestCheckFailsUnknownCode(t *testing.T) {
+	d := refDoc{&reference.Doc{
+		Envelope: map[string]reference.Field{
+			"version": {Type: "string", Always: "true", Description: "The version."},
+			"command": {Type: "string", Always: "true", Description: "The command."},
+			"error": {Type: "object", Always: "false", Description: "The error.", Fields: map[string]reference.Field{
+				"code": {Type: "string", Always: "false", Description: "The code."},
+			}},
+		},
+	}}
+	doc := func(code string) map[string]any {
+		return map[string]any{"version": adp.Version(), "command": "list", "error": map[string]any{"code": code},
+			"reference": map[string]any{"version": "v", "command": "c", "error": "e", "error.code": "c"}}
+	}
+	r := &errorRecorder{TB: t}
+	d.check(r, doc(CodeWriteFailed), map[string]bool{})
+	if len(r.errs) > 0 {
+		t.Errorf("a known code fails: %q", r.errs)
+	}
+	d.check(r, doc("write-faild"), map[string]bool{})
+	if len(r.errs) != 1 || !strings.Contains(r.errs[0], `"write-faild"`) || !strings.Contains(r.errs[0], "error.code") {
+		t.Errorf("errors %q, want one naming error.code and \"write-faild\"", r.errs)
 	}
 }

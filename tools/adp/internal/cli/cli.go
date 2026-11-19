@@ -108,17 +108,17 @@ func errorJSON(err error) *errorDoc {
 	var refused *prRefusedError
 	switch {
 	case errors.As(err, &refused):
-		doc.Code = "pr-refused"
+		doc.Code = CodePRRefused
 		for _, r := range refused.Reasons {
 			doc.Reasons = append(doc.Reasons, map[string]any{"code": r.Code, "message": r.Message, "hint": r.Hint()})
 		}
 	case errors.As(err, &changed):
-		doc.Code = "write-plan-changed"
+		doc.Code = CodeWritePlanChanged
 		for _, r := range changed.Refusals {
 			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(r.Write), "reason": r.Reason})
 		}
 	case errors.As(err, &failed):
-		doc.Code = "write-failed"
+		doc.Code = CodeWriteFailed
 		for i, w := range failed.Writes {
 			doc.Writes = append(doc.Writes, map[string]any{"write": writeJSONValue(w), "made": failed.Made[i], "by_hand": failed.ByHand(i)})
 		}

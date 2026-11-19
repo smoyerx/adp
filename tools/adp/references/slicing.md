@@ -45,18 +45,6 @@ Each slice is a subsection of the design's Slices section:
 
 **Once a design merges, its slices are permanent.** A slice keeps its id for the life of the change, even if later slices are added, reordered or dropped, and a dropped slice's id is never reused. A slice is dropped, never deleted. None of this is `adp-design`'s to do: changes to a merged design are amendments, normal PRs naming the change ticket.
 
-## 4. Check the PR
+## 4. When `adp check` fails `design.md`
 
-The design PR runs the `adp check` CI check, which fails a `design.md` that doesn't fit the slice format. Once the PR is open, run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
-
-```bash
-adp check <PR> --json --skill-version {{adp-version}}
-```
-
-It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.
-
-- **`passed` is true:** done.
-- **`passed` is false:** fix each entry in `failures`, commit, push, and run it again. For `design-invalid`, each of its `problems` gives the line of `design.md` and what's wrong. For any other code, follow its hint.
-- **An `error`:** follow [Errors](cli.md#errors).
-
-Never open another PR, or change the PR's `ADP-Ticket:` field by hand, to get around a failure.
+The `adp check` CI check fails a PR whose `design.md` doesn't fit the slice format (section 3), with the code `design-invalid`. Each of its `problems` gives the line of `design.md` and what's wrong: fix the slices there. When to run the check, and what to do with its result, is in [`pull-requests.md`](pull-requests.md) section 5.

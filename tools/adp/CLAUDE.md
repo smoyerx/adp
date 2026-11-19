@@ -24,7 +24,7 @@ go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 
 ## ADP is built with ADP
 
-- Work goes through the adp-* skills: spec, design, tickets, implement, closeout. Open PRs with `adp pr`. After any `gh pr edit` on an ADP PR, run `adp check <PR>`, since the edit skips `adp pr`'s closing-keyword guard.
+- Work goes through the adp-* skills: spec, design, tickets, implement, closeout. Open PRs with `adp pr`. After any `gh pr edit` on an ADP PR, check it again, following `references/pull-requests.md` section 5.
 
 ## Conventions for changing ADP
 

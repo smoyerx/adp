@@ -63,7 +63,7 @@ Commit everything. Follow [`references/pull-requests.md`](references/pull-reques
 
 ## 7. Check the PR
 
-Follow `slicing.md` section 4: run `adp check <PR> --json --skill-version {{adp-version}}`. On a failure, fix the slices or whatever else it names, commit, push, and run it again until it passes. Never open the PR another way.
+Follow `pull-requests.md` section 5: run `adp check <PR> --json --skill-version {{adp-version}}`, and on a failure, fix what it names and run it again until it passes. For `design-invalid`, fix the slices following `slicing.md` section 4. Never open the PR another way.
 
 ## 8. Hand off
 

@@ -594,6 +594,7 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
       __typename
       ... on PullRequest {
         number state baseRefName title body headRefOid
+        headRepository { owner { login } name }
         files(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { path changeType } }
       }
     }
@@ -607,9 +608,13 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 				IssueOrPullRequest *struct {
 					TypeName string `json:"__typename"`
 					prNode
-					Title      string
-					HeadRefOID string `json:"headRefOid"`
-					Files      struct {
+					Title          string
+					HeadRefOID     string `json:"headRefOid"`
+					HeadRepository *struct {
+						Owner struct{ Login string }
+						Name  string
+					}
+					Files struct {
 						PageInfo pageInfo
 						Nodes    []struct{ Path, ChangeType string }
 					}
@@ -636,6 +641,9 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 		if after == nil {
 			out = node.pr()
 			out.Title, out.HeadOID = node.Title, node.HeadRefOID
+			if h := node.HeadRepository; h != nil {
+				out.HeadRepo = h.Owner.Login + "/" + h.Name
+			}
 		}
 		for _, f := range node.Files.Nodes {
 			out.Files = append(out.Files, model.PRFile{Path: f.Path, ChangeType: f.ChangeType})

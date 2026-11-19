@@ -198,6 +198,53 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 	}
 }
 
+// The head tree adp check reads for ADR files (#123's design): a PR's
+// headRepository names the repository to read its head from, and the trees
+// API with recursive=1 lists every file at the head, nested docs/adr/
+// files included, and says whether it truncated the list.
+func TestReaderReadsPRHeadTree(t *testing.T) {
+	rec := newRecorder(t)
+	ctx := context.Background()
+	files := map[string]string{
+		"contract/docs/adr/1-x.md":             "---\nstatus: accepted\nsuperseded_by: null\n---\n# X\n",
+		"contract/libs/a b/docs/adr/2-y.md":    "# Y\n",
+		"contract/libs/a b/docs/adr/README.md": "# ADRs\n",
+	}
+	p, _ := newPRWithFiles(t, "tree", "ADP-Ticket: none", files)
+	pr, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).PR(ctx, p)
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	if want := scratch.repo.Owner + "/" + scratch.repo.Name; pr.HeadRepo != want {
+		t.Fatalf("HeadRepo = %q, want %q", pr.HeadRepo, want)
+	}
+	got, err := github.HeadTree(ctx, scratch.rest, p, pr.HeadRepo, pr.HeadOID)
+	if err != nil {
+		t.Fatalf("HeadTree: %v", err)
+	}
+	for path := range files {
+		if !slices.Contains(got, path) {
+			t.Errorf("head tree lacks %s", path)
+		}
+	}
+	// Directories aren't listed: only blobs.
+	for _, dir := range []string{"contract", "contract/docs/adr", "contract/libs/a b/docs/adr"} {
+		if slices.Contains(got, dir) {
+			t.Errorf("head tree lists the directory %s", dir)
+		}
+	}
+	// GitHub gives truncated on every response, so HeadTree can tell a
+	// partial list from a whole one.
+	var raw map[string]any
+	if err := scratch.rest.DoWithContext(ctx, "GET",
+		fmt.Sprintf("repos/%s/git/trees/%s?recursive=1", pr.HeadRepo, pr.HeadOID), nil, &raw); err != nil {
+		t.Fatalf("trees API: %v", err)
+	}
+	if truncated, ok := raw["truncated"].(bool); !ok || truncated {
+		t.Errorf("trees API truncated = %v, want false, present", raw["truncated"])
+	}
+}
+
 // The reader tells an issue from a PR, and both from a number that is
 // neither, which the fixtures for L9, P2, P7, C10 and X2 assume.
 func TestReaderTellsIssuesAndPRsApart(t *testing.T) {

@@ -353,7 +353,7 @@ func prPage(hasNext bool, cursor string, files ...string) string {
 	}
 	next, _ := json.Marshal(hasNext)
 	return `{"repository":{"issueOrPullRequest":{"__typename":"PullRequest","number":40,"state":"OPEN","baseRefName":"main",` +
-		`"title":"Fix #12","body":"ADP-Ticket: #11","headRefOid":"beef","files":{"pageInfo":{"hasNextPage":` + string(next) +
+		`"title":"Fix #12","body":"ADP-Ticket: #11","headRefOid":"beef","headRepository":{"owner":{"login":"fork"},"name":"shop"},"files":{"pageInfo":{"hasNextPage":` + string(next) +
 		`,"endCursor":"` + cursor + `"},"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
 }
 
@@ -366,7 +366,7 @@ func TestPRWithFilesPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Fix #12", Body: "ADP-Ticket: #11", HeadOID: "beef", Files: []model.PRFile{
+	want := model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Fix #12", Body: "ADP-Ticket: #11", HeadOID: "beef", HeadRepo: "fork/shop", Files: []model.PRFile{
 		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PR = %+v, want %+v", got, want)

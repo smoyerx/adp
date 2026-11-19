@@ -21,7 +21,8 @@ type Finding struct {
 	Changes    []int // change tickets
 	Quickfixes []int // quickfix tickets
 
-	Problems []grammar.Problem // design-invalid only
+	Problems []grammar.Problem // design-invalid and adr-invalid only
+	Path     string            // adr-invalid only: the ADR file's path at the PR's head
 
 	named int // for a PR finding, the issue the PR's field names
 }

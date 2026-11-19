@@ -28,12 +28,7 @@ Run `adp design <N> --json --skill-version {{adp-version}}` (`<N>` may have a le
 
 ## 2. Read
 
-Read only at `commit` (`git show <commit>:<path>`), never from the working tree, which may hold other work.
-
-- **The spec:** `git show <commit>:<spec>`. The design must deliver what it specifies, and its acceptance criteria.
-- **The glossaries:** the root `docs/glossary.md`, and `<docs>/glossary.md` for the change's scope, where `<docs>` is `folder` without its last two parts, `changes/<name>/`.
-- **The ADRs:** `adp list --adrs --json --skill-version {{adp-version}}` lists them. Read those that cover the code the change touches.
-- **`CLAUDE.md` and `AGENTS.md`** files that cover that code, and the code itself, enough to answer what the codebase can.
+Follow [`references/reading.md`](references/reading.md), with `commit`. Also read the spec, `git show <commit>:<spec>`: the design must deliver what it specifies, and its acceptance criteria.
 
 ## 3. Start a branch
 

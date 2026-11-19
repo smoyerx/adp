@@ -26,11 +26,10 @@ Keep the write plan's `writes` and `commit`, and its `change`, for the steps bel
 
 ## 2. Read
 
-Read only from the write plan's `commit`, never from the working tree, which may hold other work.
+Follow [`references/reading.md`](references/reading.md), with the write plan's `commit`. Also read:
 
-- **A slice ticket** (`change` isn't null): read `git show <commit>:<change.spec>` and `git show <commit>:<change.design>`. Focus on the slice `change.slice.id` and on what it points to: its Acceptance rows, the spec sections and design sections it names, and the slices it's blocked by. If `git show` can't find the commit, run `git fetch` and try again.
-- **A quickfix ticket, or an issue outside ADP:** read the issue's title and body with `gh issue view <N>`.
-- **Any ticket:** read the glossaries, the ADRs (in `docs/adr/` directories), and the `CLAUDE.md` or `AGENTS.md` files that cover the code the work touches, at the same commit.
+- **For a slice ticket** (`change` isn't null): `git show <commit>:<change.spec>` and `git show <commit>:<change.design>`. Focus on the slice `change.slice.id` and on what it points to: its Acceptance rows, the spec sections and design sections it names, and the slices it's blocked by.
+- **For a quickfix ticket, or an issue outside ADP:** the issue's title and body, with `gh issue view <N>`.
 
 ## 3. Plan the implementation
 
@@ -60,9 +59,15 @@ On exit 0, report each write made.
 
 ## 5. Build
 
-Start the ticket's branch: follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
+Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
 
-If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its branch follows `branches.md` too, with `<change.ticket>` and the kind `spec` or `design`. Its description names each change to a founding document, and why. If the developer chose to wait for it, stop here: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
+If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. Its branch and the ticket's don't follow `branches.md` section 1:
+
+- **Before the amendment,** note the current branch. If the working tree isn't clean, tell the developer what you found and ask what to do, and switch nothing until they answer.
+- **The amendment** always starts a new branch at `commit`, `git switch -c <name> <commit>`, named following `branches.md` section 2, with `<change.ticket>` and the kind `spec` or `design`.
+- **The ticket's branch,** once the amendment's PR is open, is the branch you noted, `git switch <branch>`, if it was a branch other than the default branch. Otherwise start one at `commit`, named following `branches.md` section 2.
+
+If the developer chose to wait for the amendment, stop once its PR is open: tell them to run `adp-implement` again once it merges, after `adp-tickets` if it adds a slice. Otherwise the slice's PR says to merge the amendment first.
 
 ## 6. Open the PR
 

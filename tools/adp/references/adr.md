@@ -21,7 +21,7 @@ Run `adp adr <N> --json --skill-version {{adp-version}}` (`<N>` may have a leadi
 - **`adrs` is null, with no reports:** the issue has no kind. Report each finding with its hint, and stop.
 - **Otherwise,** the ticket is taken. Report each finding with its hint, if there are any. They don't stop the procedure.
 
-Keep `commit`, `adrs` and `folder` for the steps below. Read every file at `commit` (`git show <commit>:<path>`), never from the working tree.
+Keep `commit`, `adrs` and `folder` for the steps below. Read following [`reading.md`](reading.md), with `commit`.
 
 ## 2. Interview on the one decision
 

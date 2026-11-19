@@ -31,6 +31,29 @@ func changeSummary(v any) string {
 
 const changeC = "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S1 Walking skeleton — one card payment end to end"
 
+// issueText is a write plan's issue text as "title|body", each "null" when
+// it's null and "missing" when it's absent.
+func issueText(result map[string]any) string {
+	var parts []string
+	for _, k := range []string{"title", "body"} {
+		v, ok := result[k]
+		switch {
+		case !ok:
+			parts = append(parts, "missing")
+		case v == nil:
+			parts = append(parts, "null")
+		default:
+			parts = append(parts, fmt.Sprint(v))
+		}
+	}
+	return strings.Join(parts, "|")
+}
+
+// withText gives issue n a title and body, for its text.
+func withText(n int, title, body string) func(*fake) {
+	return func(f *fake) { f.facts.Issues[n].Title, f.facts.Issues[n].Body = title, body }
+}
+
 func assignees(n int, logins ...string) func(*fake) {
 	return func(f *fake) { f.facts.Issues[n].Assignees = logins }
 }
@@ -64,6 +87,28 @@ var implementRows = []row{
 		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}, change: "null"}),
 	writeRow("I9", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"implement", "11"},
 		writeWant{target: "#11 none open none", findings: []string{"duplicate-slice-id"}, change: "null"}),
+	writeRow("I14", func(f *fake) { f.facts.Issues[11].Title = "Walking skeleton" }, []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", writes: []string{"assign the current user to #11"}, change: changeC,
+			issueText: "Walking skeleton|ADP-Slice: S1"}),
+	writeRow("I14/quickfix", withText(20, "Fix the typo", "In the README."), []string{"implement", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}, change: "null",
+			issueText: "Fix the typo|In the README."}),
+	writeRow("I14/outside", withText(30, "Refund flow", ""), []string{"implement", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30", "assign the current user to #30"}, change: "null",
+			issueText: "Refund flow|"}),
+	writeRow("I14/assigned", assignees(11, "me"), []string{"implement", "11"},
+		writeWant{target: "#11 slice open ready_to_start", change: changeC, issueText: "|ADP-Slice: S1"}),
+	writeRow("I15", func(f *fake) { withText(20, "Fix the typo", "In the README.")(f); f.closeIssue(20, "COMPLETED") }, []string{"implement", "20"},
+		writeWant{target: "#20 quickfix closed closed", reports: []string{"#20 closed-ticket"}, change: "null", issueText: "null|null"}),
+	writeRow("I15/blocked", nil, []string{"implement", "12"},
+		writeWant{target: "#12 slice open blocked", reports: []string{"#12 blocked"},
+			change: "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S2 Declined cards show an error", issueText: "null|null"}),
+	writeRow("I15/change", nil, []string{"implement", "10"},
+		writeWant{target: "#10 change open in_progress", reports: []string{"#10 change-ticket"}, change: "null", issueText: "null|null"}),
+	writeRow("I15/finding", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"implement", "11"},
+		writeWant{target: "#11 none open none", findings: []string{"duplicate-slice-id"}, change: "null", issueText: "null|null"}),
+	writeRow("I15/apply", nil, []string{"implement", "11", "--apply", "--assign"},
+		writeWant{plan: []string{"implement", "11"}, made: []string{"assign the current user to #11"}, wrote: []string{"assign #11"}, issueText: "missing|missing"}),
 	writeRow("I10", nil, []string{"implement", "11", "--apply", "--assign"},
 		writeWant{plan: []string{"implement", "11"}, made: []string{"assign the current user to #11"}, wrote: []string{"assign #11"},
 			assignees: map[int][]string{11: {"me"}}}),

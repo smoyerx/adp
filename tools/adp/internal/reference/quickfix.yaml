@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes and the hints are in common.yaml.
 
 command: "quickfix"
-description: "`adp quickfix [<N>] [--adr]` without --apply: the write plan for taking work on the fast path (#32's spec §2.4). Read-only. With no <N>, it creates a quickfix ticket. Given an open issue outside ADP, it adopts it by adding adp:quickfix. Given an open quickfix ticket with a status, it has no writes: that is already the ticket; with --adr, only if no PR names it, and otherwise a report says so. Any other issue gives no writes and a report: an ADP ticket (already-adp-ticket), or a closed issue (closed-stays-closed). An issue with no kind, or a quickfix ticket a finding concerns, gives no writes and the findings. --adr changes only which quickfix tickets it takes. A number that is a pull request, or no issue, is an error. `adp quickfix --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and adp:quickfix, in one request; it never refuses. `adp quickfix <N> --apply --adopt` works the write plan out again and adds adp:quickfix to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. A failed write gives the error write-failed. Exit status 0 only once every write is made."
+description: "`adp quickfix [<N>] [--adr]` without --apply: the write plan for taking work on the fast path (#32's spec §2.4). Read-only. With no <N>, it creates a quickfix ticket. Given an open issue outside ADP, it adopts it by adding adp:quickfix. Given an open quickfix ticket with a status, it has no writes: that is already the ticket; with --adr, only if no PR names it, and otherwise a report says so. Any other issue gives no writes and a report: an ADP ticket (already-adp-ticket), or a closed issue (closed-stays-closed). An issue with no kind, or a quickfix ticket a finding concerns, gives no writes and the findings. --adr changes only which quickfix tickets it takes. When <N> is given and taken, title and body give the issue's text; otherwise both are null. A number that is a pull request, or no issue, is an error. `adp quickfix --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and adp:quickfix, in one request; it never refuses. `adp quickfix <N> --apply --adopt` works the write plan out again and adds adp:quickfix to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. A failed write gives the error write-failed. Exit status 0 only once every write is made."
 result:
   target:
     type: "object"
@@ -41,6 +41,16 @@ result:
       always: "true"
       description: "One finding."
       shape: "finding"
+  title:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "When <N> is given and taken, the issue's current title, which a skill reads in place of reading the issue: an issue outside ADP that it adopts, or a quickfix ticket that is already the ticket. Null with no <N>, and when the input isn't taken: a report, or a finding. Absent in an apply run."
+  body:
+    type: "string"
+    nullable: "true"
+    always: "false"
+    description: "When <N> is given and taken, the issue's current body, which a skill reads in place of reading the issue; empty for none. Null with no <N>, and when the input isn't taken. Absent in an apply run."
   made:
     type: "array"
     always: "false"

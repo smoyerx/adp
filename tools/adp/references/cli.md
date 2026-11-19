@@ -15,7 +15,7 @@ Check each call's output before reading anything else from it:
 
 - **Always pass `--json --skill-version <v>`,** with `<v>` the version the skill's SKILL.md requires, as every call in the skills writes it. The text output is for people, and its layout isn't a contract.
 - **Check the output's `version` first,** following [Version check](#version-check), before reading anything else from it.
-- **Run it inside a clone of the repository.** `adp` reads the default branch's head commit from GitHub. It never reads the working tree or the checked-out branch.
+- **Run it inside a clone of the repository.** Every command reads the default branch's head commit from GitHub, and runs inside a clone, except `adp check`, which needs none. `adp` never reads the working tree or the checked-out branch.
 - **Read a field's description before acting on it.** Every document carries a `reference` object: each field present in that document, by its path, such as `result.writes[].op`, with its description. Read the description of each field you act on there, even when the JSON looks clear: only it says what the field means, such as which PRs `merged_prs` counts.
 - **Look up any term** a description uses that you can't interpret, such as slice, finding or status, in [`glossary.md`](glossary.md).
 - **Decide only from fields the `reference` describes.** Never decide from your own reading of GitHub, git or the working tree. If the JSON doesn't answer the question, say so rather than guess.

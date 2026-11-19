@@ -49,7 +49,7 @@ For `adp-design`, skip this step: the ADR goes in the design branch. Otherwise, 
 
 ## 6. Find the ADRs it supersedes
 
-Run `adp list --adrs --json --skill-version {{adp-version}}`. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or scope suggests it covers the same decision, at `commit`.
+Use the ADR listing that [`reading.md`](reading.md#2-what-every-skill-reads)'s step gave in step 1, at the same `commit`, rather than running `adp list --adrs` again. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or scope suggests it covers the same decision, at `commit`.
 
 For each ADR that this decision replaces, edit it in the same branch. In its frontmatter, set `status: superseded` and `superseded_by: ADR-<N>-<slug>`. Change nothing else in it: an accepted ADR is frozen. Name each superseded ADR in the PR description. If none is superseded, say so to the developer.
 

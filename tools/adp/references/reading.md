@@ -8,6 +8,8 @@ Read every file at `commit`, with `git show <commit>:<path>`, and list files wit
 
 If `git` can't find `commit`, run `git fetch` and try again.
 
+A file already read at `commit` in this session isn't read again, such as when a skill follows this file and then a reference that also follows it.
+
 ## 2. What every skill reads
 
 - **The glossaries:** the root `docs/glossary.md`, and `<docs>/glossary.md` for each scope that encloses the code the work touches. For a change, `<docs>` is its change folder without its last two parts, `changes/<name>/`. Skip a glossary that doesn't exist.

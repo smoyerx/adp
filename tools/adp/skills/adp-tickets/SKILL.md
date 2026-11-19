@@ -47,8 +47,7 @@ adp tickets <N> --apply --create S<n>[,S<n>…] --json --skill-version {{adp-ver
 The blocked-by dependencies aren't named: they follow from the slices.
 
 - **Exit 0:** report each write made: each new ticket's number with its slice, and each blocked-by dependency.
-- **`write-plan-changed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). Nothing was written. Start again from step 1.
-- **`write-failed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). For each entry with `by_hand` true, tell the developer to add that dependency by hand: `issue` is blocked by `blocker`, such as with `gh issue edit <issue> --add-blocked-by <blocker>`. Running the write plan again creates only the tickets still missing, with their dependencies, so offer to start again from step 1.
+- **`write-plan-changed`** or **`write-failed`:** follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). For each `write-failed` entry with `by_hand` true, tell the developer to add that dependency by hand: `issue` is blocked by `blocker`, such as with `gh issue edit <issue> --add-blocked-by <blocker>`.
 
 ## 4. Hand off
 

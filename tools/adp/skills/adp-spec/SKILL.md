@@ -53,7 +53,7 @@ Follow [`references/writes.md`](references/writes.md).
 - **Adopting #N (an issue outside ADP):** show the write, "add adp:change to #N", and the change folder's name, the last part of `folder`. Ask the developer to confirm it. Once they confirm, run `adp spec <N> --apply --adopt --json --skill-version {{adp-version}}`. The issue's title and body stay as they are.
 - **A change ticket that is Specifying:** there's no write. It's already the ticket, so skip to step 4.
 
-On exit 0, report the write made, with the ticket's number and the result's `folder_name`. On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). On a write plan that is run again, start over from step 1.
+On exit 0, report the write made, with the ticket's number and the result's `folder_name`. On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
 
 ## 4. Write `spec.md`
 

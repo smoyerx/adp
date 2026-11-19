@@ -52,7 +52,7 @@ An `error` with `code` `pr-refused` means **no PR was opened**. `error.reasons` 
 - **`adp-ticket-line`:** remove the `ADP-Ticket:` line from the body.
 - **`pr-names-non-issue`, `pr-names-closed`, `pr-names-outside-adp`:** the ticket given is wrong. Check it against step 1. If the right ticket is unclear, ask the developer.
 - **`not-pushed`:** push the branch, then run `adp pr` again.
-- **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches.
+- **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches. A new branch starts at `HEAD`, so it carries the commits, and is named following [`branches.md`](branches.md) section 2.
 
 Never open the PR another way to get around a refusal, and never ask the developer to. Any other `error` has only a `message`: follow cli.md's [Errors](cli.md#errors).
 

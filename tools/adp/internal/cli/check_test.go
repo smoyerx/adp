@@ -61,7 +61,7 @@ func (f *fake) HeadContents(_ context.Context, _ model.Repo, n int, oid string, 
 // checkPR makes #40 a PR with the given description, and with each file a
 // "TYPE path" pair, such as "MODIFIED docs/changes/10-pay/design.md".
 func (f *fake) checkPR(body string, files ...string) {
-	pr := &model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Add card payments", Body: body, HeadOID: "4040beef"}
+	pr := &model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Add card payments", Body: body, HeadOID: "4040beef", HeadRepo: "acme/shop"}
 	for _, file := range files {
 		typ, path, _ := strings.Cut(file, " ")
 		pr.Files = append(pr.Files, model.PRFile{Path: path, ChangeType: typ})
@@ -82,8 +82,8 @@ func (f *fake) headFile(path string, data []byte) { f.headFiles[path] = data }
 type checkWant struct {
 	passed   bool
 	failures []string
-	msgs     []string // substrings, each of some failure's message
-	probs    []prob   // the design-invalid failure's problems, when there is one
+	msgs     []string // substrings, each of some failure's message or one of its problems''' messages
+	probs    []prob   // the design-invalid or adr-invalid failure's problems, when there is one
 }
 
 // checkRow runs adp check 40 on #40 with body and files.
@@ -262,8 +262,11 @@ func runCheckRow(t *testing.T, ref refDoc, r row, f *fake, seen map[string]bool)
 		if x["hint"] != (rules.Finding{Code: x["code"].(string)}).Hint() {
 			t.Errorf("%s: hint %v", x["code"], x["hint"])
 		}
-		if x["code"] == "design-invalid" && want.probs != nil {
-			ps, _ := x["problems"].([]any)
+		ps, _ := x["problems"].([]any)
+		for _, p := range ps {
+			messages = append(messages, p.(map[string]any)["message"].(string))
+		}
+		if (x["code"] == "design-invalid" || x["code"] == "adr-invalid") && want.probs != nil {
 			if len(ps) != len(want.probs) {
 				t.Fatalf("problems = %v, want %d", ps, len(want.probs))
 			}

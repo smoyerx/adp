@@ -24,15 +24,19 @@ var errCheckFailed = errors.New("adp check failed")
 func newCheck(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [<PR>]",
-		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases and any design.md it changes, for CI",
+		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, and any design.md and ADR files it changes, for CI",
 		Long: `adp check checks pull request <PR>, or with no number, the PR of the GitHub Actions
 pull_request event it runs in. It fails when the PR's description has an ADP-Ticket: line that
 isn't valid, more than one ADP-Ticket: line, or a line that names a number that isn't an issue
 in the repository; when a PR with any ADP-Ticket: line has a closing-keyword phrase, such as
 "fixes" before an issue reference, anywhere in its title or description; or when the PR adds
 or changes a change folder's design.md and the version at the PR's head doesn't fit the slice
-format. It passes otherwise, including a PR with no ADP-Ticket: line. It exits 1 when the
-check fails.
+format; or when a PR with one valid ADP-Ticket: line adds, changes or renames an ADR file that
+isn't valid at its head. An added ADR is <N>-<slug>.md, with <N> the ticket the PR names (so a PR
+with ADP-Ticket: none adds none), with a slug no other ADR named for <N> has, and starts with
+status: accepted. An added or changed ADR's frontmatter parses, and its superseded_by names an
+ADR at the PR's head. It passes otherwise, including a PR with no ADP-Ticket: line. It exits 1
+when the check fails.
 
 It reads the PR's current title, description and files from GitHub, and needs no clone. In
 GitHub Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the
@@ -79,8 +83,19 @@ repository as gh does.`,
 					return err
 				}
 			}
-			if designs := rules.CheckedDesigns(pr); len(designs) > 0 {
-				if facts.Files, err = src.HeadContents(ctx, repo, pr.Number, pr.HeadOID, designs); err != nil {
+			// The design.md and ADR files to check, read at the PR's head,
+			// with its tree when there is an ADR file.
+			read := rules.CheckedDesigns(pr)
+			if adrs := rules.CheckedADRs(pr); len(adrs) > 0 {
+				if facts.HeadPaths, err = src.HeadTree(ctx, repo, pr); err != nil {
+					return err
+				}
+				for _, a := range adrs {
+					read = append(read, a.Path)
+				}
+			}
+			if len(read) > 0 {
+				if facts.Files, err = src.HeadContents(ctx, repo, pr.Number, pr.HeadOID, read); err != nil {
 					return err
 				}
 			}
@@ -144,9 +159,13 @@ func checkJSON(n int, failures []rules.Finding) map[string]any {
 	out := []map[string]any{}
 	for _, f := range failures {
 		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "path": nil}
-		if f.Code == "design-invalid" {
+		switch f.Code {
+		case "design-invalid":
 			doc["path"] = f.Folders[0] + "design.md"
-			doc["problems"] = findingsJSON([]rules.Finding{f})[0]["problems"]
+			doc["problems"] = problemsJSON(f.Problems)
+		case rules.CheckADRInvalid:
+			doc["path"] = f.Path
+			doc["problems"] = problemsJSON(f.Problems)
 		}
 		out = append(out, doc)
 	}

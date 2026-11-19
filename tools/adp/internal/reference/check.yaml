@@ -2,7 +2,7 @@
 # The format, the envelope and the shapes are in common.yaml.
 
 command: "check"
-description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current title and description and the files it changes, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
+description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current title and description and the files it changes, and, when it adds or changes an ADR file, the list of files at its head, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
 result:
   pr:
     type: "integer"
@@ -11,20 +11,20 @@ result:
   passed:
     type: "boolean"
     always: "true"
-    description: "True when the PR passes: it has no ADP-Ticket: line, or one valid line that is none or names an issue in the repository, in any state and of any kind; a PR with any ADP-Ticket: line, valid or not, has no closing-keyword phrase in its title or description; and every change folder's design.md it adds or changes fits the slice format at the PR's head. False exactly when failures isn't empty."
+    description: "True when the PR passes: it has no ADP-Ticket: line, or one valid line that is none or names an issue in the repository, in any state and of any kind; a PR with any ADP-Ticket: line, valid or not, has no closing-keyword phrase in its title or description; every change folder's design.md it adds or changes fits the slice format at the PR's head; and, for a PR with exactly one valid ADP-Ticket: line, every ADR file it adds, changes or renames is valid at its head. False exactly when failures isn't empty."
   failures:
     type: "array"
     always: "true"
-    description: "Every reason the PR fails, ordered: the ADP-Ticket: field first, then each closing-keyword phrase, the title's first and then the description's by line, then each design.md by path; empty when it passes."
+    description: "Every reason the PR fails, ordered: the ADP-Ticket: field first, then each closing-keyword phrase, the title's first and then the description's by line, then each design.md by path, then each ADR file by path; empty when it passes."
     items:
       type: "object"
       always: "true"
-      description: "One failure. Its code is that of the finding adp list reports for the same shape, with that finding's hint, or closing-keyword, which adp list doesn't report."
+      description: "One failure. Its code is that of the finding adp list reports for the same shape, with that finding's hint, or closing-keyword or adr-invalid, which adp list doesn't report."
       fields:
         code:
           type: "string"
           always: "true"
-          description: "\"pr-field-invalid\" (the ADP-Ticket: line isn't valid, or there is more than one), \"pr-names-non-issue\" (the line names a number that is a PR or no issue), \"closing-keyword\" (the PR has an ADP-Ticket: line, and its title or description has a closing-keyword phrase; one failure per phrase), or \"design-invalid\" (a design.md doesn't fit the slice format)."
+          description: "\"pr-field-invalid\" (the ADP-Ticket: line isn't valid, or there is more than one), \"pr-names-non-issue\" (the line names a number that is a PR or no issue), \"closing-keyword\" (the PR has an ADP-Ticket: line, and its title or description has a closing-keyword phrase; one failure per phrase), \"design-invalid\" (a design.md doesn't fit the slice format), or \"adr-invalid\" (an ADR file the PR adds, changes or renames isn't valid at its head, in a PR with one valid ADP-Ticket: line: an added ADR isn't named <N>-<slug>.md for the ticket <N> the PR names, or the PR's field is none, or its slug is also that of another ADR named for <N>, or it doesn't start with frontmatter with status: accepted; an added or changed ADR's frontmatter doesn't parse, or a changed one's status isn't accepted or superseded; or its superseded_by is set but names no ADR at the PR's head; one failure per file, with every problem found in it)."
         message:
           type: "string"
           always: "true"
@@ -32,16 +32,16 @@ result:
         hint:
           type: "string"
           always: "true"
-          description: "What to do about it: the hint for code in findings, or, for closing-keyword, in refusals."
+          description: "What to do about it: the hint for code in findings; for closing-keyword, in refusals; or, for adr-invalid, fixed for the code."
         path:
           type: "string"
           nullable: "true"
           always: "true"
-          description: "For design-invalid, the design.md's path at the PR's head; null otherwise."
+          description: "For design-invalid, the design.md's path at the PR's head; for adr-invalid, the ADR file's; null otherwise."
         problems:
           type: "array"
           always: "false"
-          description: "Present when code is \"design-invalid\": every way the design.md departs from the slice format, ordered by line."
+          description: "Present when code is \"design-invalid\": every way the design.md departs from the slice format, ordered by line. Present when code is \"adr-invalid\": every problem found in the ADR file, in the order of the rules: the field, the name, the slug, then the frontmatter's; each with the line of the frontmatter key it concerns, or 1 for the name, the slug and the frontmatter as a whole."
           items:
             type: "object"
             always: "true"

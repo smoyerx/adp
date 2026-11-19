@@ -37,7 +37,17 @@ var Refusals = []RefusalSpec{
 	{RefusalDetachedHead, "Check out the branch that holds the work, or create one at this commit, push it, and open the PR from it."},
 }
 
-// hint gives a finding's or a refusal's hint.
+// CheckADRInvalid is adp check's failure for an ADR file that isn't valid
+// (#123's spec §2.1). adp list doesn't report it, so it isn't a finding.
+const CheckADRInvalid = "adr-invalid"
+
+// CheckFailures is the catalogue of adp check's failure codes that are
+// neither findings nor refusals, with their hints.
+var CheckFailures = []RefusalSpec{
+	{CheckADRInvalid, "Fix each problem in this PR. An added ADR is `<N>-<slug>.md`, named for the ticket the PR names, with a slug no other ADR named for it has, and starts with `status: accepted` and `superseded_by: null`. A `superseded_by` names an ADR at the PR's head, such as `ADR-12-use-go` (Naming, Frontmatter)."},
+}
+
+// hint gives a finding's, a refusal's or a check failure's hint.
 func hint(code string) (string, bool) {
 	for _, s := range Catalogue {
 		if s.Code == code {
@@ -45,6 +55,11 @@ func hint(code string) (string, bool) {
 		}
 	}
 	for _, s := range Refusals {
+		if s.Code == code {
+			return s.Hint, true
+		}
+	}
+	for _, s := range CheckFailures {
 		if s.Code == code {
 			return s.Hint, true
 		}

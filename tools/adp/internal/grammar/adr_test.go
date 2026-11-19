@@ -2,6 +2,7 @@ package grammar
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -64,6 +65,62 @@ func TestADRFrontmatter(t *testing.T) {
 			status, superseded := ParseADRFrontmatter([]byte(tt.data))
 			if status != tt.status || superseded != tt.superseded {
 				t.Errorf("got (%q, %q), want (%q, %q)", status, superseded, tt.status, tt.superseded)
+			}
+		})
+	}
+}
+
+func TestADRFrontmatterOf(t *testing.T) {
+	type field struct {
+		line  int
+		value string
+		tag   string
+	}
+	tests := []struct {
+		name, data   string
+		present      bool
+		err          string // a substring of the error; "" for none
+		status, supd *field
+	}{
+		{name: "accepted", data: "---\nstatus: accepted\nsuperseded_by: null\n---\n# Title\n", present: true,
+			status: &field{2, "accepted", "!!str"}, supd: &field{3, "null", "!!null"}},
+		{name: "keys in another order", data: "---\nsuperseded_by: ADR-12-y\n\nstatus: superseded\n---\n", present: true,
+			status: &field{4, "superseded", "!!str"}, supd: &field{2, "ADR-12-y", "!!str"}},
+		{name: "CRLF", data: "---\r\nstatus: accepted\r\n---\r\n", present: true, status: &field{2, "accepted", "!!str"}},
+		{name: "at the end of the file", data: "---\nstatus: accepted\n---", present: true, status: &field{2, "accepted", "!!str"}},
+		{name: "no frontmatter", data: "# Title\n\nstatus: accepted\n"},
+		{name: "empty file", data: ""},
+		{name: "not on the first line", data: "\n---\nstatus: accepted\n---\n"},
+		{name: "empty frontmatter", data: "---\n---\n# Title\n", present: true},
+		{name: "unterminated", data: "---\nstatus: accepted\n# Title\n", present: true, err: "no closing `---`"},
+		{name: "unparseable", data: "---\nstatus: [accepted\n---\n", present: true, err: "yaml"},
+		{name: "not a mapping", data: "---\n- accepted\n---\n", present: true, err: "isn't a mapping"},
+		{name: "duplicate key", data: "---\nstatus: accepted\nstatus: superseded\n---\n", present: true, err: "already defined"},
+		{name: "a number", data: "---\nstatus: 1\nsuperseded_by: [a]\n---\n", present: true,
+			status: &field{2, "1", "!!int"}, supd: &field{3, "", "!!seq"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fm := ADRFrontmatterOf([]byte(tt.data))
+			if fm.Present != tt.present {
+				t.Fatalf("Present = %v, want %v", fm.Present, tt.present)
+			}
+			if tt.err == "" && fm.Err != nil || tt.err != "" && (fm.Err == nil || !strings.Contains(fm.Err.Error(), tt.err)) {
+				t.Fatalf("Err = %v, want %q", fm.Err, tt.err)
+			}
+			for _, c := range []struct {
+				key  string
+				got  *ADRField
+				want *field
+			}{{"status", fm.Status, tt.status}, {"superseded_by", fm.SupersededBy, tt.supd}} {
+				switch {
+				case c.want == nil && c.got != nil:
+					t.Errorf("%s = %+v, want none", c.key, c.got)
+				case c.want != nil && c.got == nil:
+					t.Errorf("%s missing, want %+v", c.key, c.want)
+				case c.want != nil && (c.got.Line != c.want.line || c.got.Value != c.want.value || c.got.Tag != c.want.tag):
+					t.Errorf("%s = %+v, want %+v", c.key, *c.got, *c.want)
+				}
 			}
 		})
 	}

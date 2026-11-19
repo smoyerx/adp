@@ -560,17 +560,22 @@ func findingsJSON(fs []rules.Finding) []map[string]any {
 		doc := map[string]any{"code": f.Code, "message": f.Message, "hint": f.Hint(), "issues": f.Issues, "prs": f.PRs,
 			"folders": f.Folders, "slices": f.Slices, "changes": f.Changes, "quickfixes": f.Quickfixes}
 		if f.Code == "design-invalid" {
-			problems := []map[string]any{}
-			for _, p := range f.Problems {
-				var line any
-				if p.Line != 0 {
-					line = p.Line
-				}
-				problems = append(problems, map[string]any{"line": line, "message": p.Message})
-			}
-			doc["problems"] = problems
+			doc["problems"] = problemsJSON(f.Problems)
 		}
 		out = append(out, doc)
+	}
+	return out
+}
+
+// problemsJSON is a design-invalid or adr-invalid failure's problems.
+func problemsJSON(ps []grammar.Problem) []map[string]any {
+	out := []map[string]any{}
+	for _, p := range ps {
+		var line any
+		if p.Line != 0 {
+			line = p.Line
+		}
+		out = append(out, map[string]any{"line": line, "message": p.Message})
 	}
 	return out
 }

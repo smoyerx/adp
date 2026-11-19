@@ -54,9 +54,10 @@ type PR struct {
 	Body   string
 
 	// Read only for adp check.
-	Title   string   // the current title
-	HeadOID string   // the head commit
-	Files   []PRFile // the files it changes
+	Title    string   // the current title
+	HeadOID  string   // the head commit
+	HeadRepo string   // the head repository, "owner/name", which may be a fork; "" when it's gone
+	Files    []PRFile // the files it changes
 }
 
 // PRFile is one file a PR changes, by its path at the PR's head.
@@ -85,6 +86,9 @@ type Facts struct {
 	// such as PRs' numbers: change-folder numbers and numbers open PRs
 	// name, read by the overview.
 	NotIssues []int
+	// HeadPaths is every file path in a PR's head commit; read only by adp
+	// check, and only when the PR adds or changes an ADR file.
+	HeadPaths []string
 	// Viewer is the current user's login; read only by adp implement.
 	Viewer string
 	// Render is GitHub's render of a change's design.md; read only by adp
@@ -133,6 +137,9 @@ type Source interface {
 	// head repository, which may be a fork. Every path must be a text file
 	// there.
 	HeadContents(ctx context.Context, repo Repo, pr int, oid string, paths []string) (map[string][]byte, error)
+	// HeadTree lists every file path in pr's head commit, pr.HeadOID, from
+	// its head repository, pr.HeadRepo, which may be a fork.
+	HeadTree(ctx context.Context, repo Repo, pr PR) ([]string, error)
 	// CurrentBranch gives the clone's current branch and its head commit;
 	// the branch is "" on a detached head. It reads only the local clone.
 	CurrentBranch(ctx context.Context) (branch, oid string, err error)

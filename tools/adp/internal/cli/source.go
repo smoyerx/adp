@@ -23,6 +23,7 @@ type source struct {
 	reader *github.Reader
 	writer *github.Writer
 	rest   github.RESTClient // for GitHub's render of a file
+	api    github.RESTClient // for the REST requests that answer in JSON
 }
 
 // NewSource returns the real Source for a process whose working directory
@@ -71,6 +72,9 @@ func (s *source) connect(ctx context.Context, r repository.Repository) (model.Re
 		Headers: map[string]string{"Accept": github.RenderAccept}}); err != nil {
 		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
 	}
+	if s.api, err = api.NewRESTClient(api.ClientOptions{Host: r.Host, AuthToken: token}); err != nil {
+		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
+	}
 	s.reader = github.NewReader(client, r.Owner, r.Name)
 	s.writer = github.NewWriter(client, r.Owner, r.Name)
 	branch, oid, err := s.reader.Repo(ctx)
@@ -110,6 +114,10 @@ func (s *source) PR(ctx context.Context, _ model.Repo, n int) (model.PR, error) 
 
 func (s *source) HeadContents(ctx context.Context, _ model.Repo, pr int, oid string, paths []string) (map[string][]byte, error) {
 	return s.reader.HeadContents(ctx, pr, oid, paths)
+}
+
+func (s *source) HeadTree(ctx context.Context, _ model.Repo, pr model.PR) ([]string, error) {
+	return github.HeadTree(ctx, s.api, pr.Number, pr.HeadRepo, pr.HeadOID)
 }
 
 func (s *source) CurrentBranch(ctx context.Context) (string, string, error) {

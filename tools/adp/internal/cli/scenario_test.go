@@ -28,6 +28,7 @@ type fake struct {
 
 	checkPRs  map[int]*model.PR // the PRs adp check reads by number
 	headFiles map[string][]byte // files at those PRs' heads, by path
+	headGone  []string          // paths at main that aren't at those PRs' heads, such as a renamed file's old path
 
 	// As a Writer (quickfix_test.go): each call, in order, and the call,
 	// from 1, that fails.

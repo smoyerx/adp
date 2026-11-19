@@ -2,15 +2,18 @@ package main
 
 import (
 	"bytes"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 
 	"adp"
+	"adp/internal/cli"
 )
 
 // buildReal builds the embedded source into a new temporary directory.
@@ -277,8 +280,18 @@ func fixture(skill string) fstest.MapFS {
 	return fstest.MapFS{
 		"skills/adp-x/SKILL.md": {Data: []byte(skill)},
 		"references/cli.md":     {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
-		"docs/glossary.md":      {Data: []byte("glossary\n")},
+		"docs/glossary.md":      {Data: fixtureGlossary()},
 	}
+}
+
+// fixtureGlossary cites each word in nonCodes, which a build fails on if no
+// file uses it.
+func fixtureGlossary() []byte {
+	var b strings.Builder
+	for _, w := range nonCodes {
+		b.WriteString("`" + w + "`\n")
+	}
+	return []byte(b.String())
 }
 
 func TestBuildFixture(t *testing.T) {
@@ -457,5 +470,117 @@ func TestValidate(t *testing.T) {
 				t.Errorf("want an error naming %q, got %v", c.want, errs)
 			}
 		})
+	}
+}
+
+// sourceCopy copies the embedded source into a MapFS, replacing old with
+// new once in the file at p.
+func sourceCopy(t *testing.T, p, old, new string) fstest.MapFS {
+	t.Helper()
+	files := fstest.MapFS{}
+	err := fs.WalkDir(adp.Source, ".", func(q string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		data, err := fs.ReadFile(adp.Source, q)
+		files[q] = &fstest.MapFile{Data: data, Mode: 0o644}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, ok := files[p]
+	if !ok || !bytes.Contains(f.Data, []byte(old)) {
+		t.Fatalf("%s doesn't hold %q", p, old)
+	}
+	f.Data = bytes.Replace(f.Data, []byte(old), []byte(new), 1)
+	return files
+}
+
+// lineOf is the 1-based line of the first occurrence of s in the file at p.
+func lineOf(t *testing.T, src fs.FS, p, s string) int {
+	t.Helper()
+	data, err := fs.ReadFile(src, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := bytes.Index(data, []byte(s))
+	if i < 0 {
+		t.Fatalf("%s doesn't hold %q", p, s)
+	}
+	return bytes.Count(data[:i], []byte("\n")) + 1
+}
+
+// B8: every code the source tree cites is one the CLI gives (#123's spec
+// §3.3).
+func TestB8CitedCodes(t *testing.T) {
+	if errs := checkCodes(adp.Source, cli.Codes(), nonCodes); len(errs) > 0 {
+		t.Fatalf("errors: %v", errs)
+	}
+	buildReal(t)
+}
+
+// B9, B10: a SKILL.md or a reference citing a code the CLI doesn't give
+// fails the build, naming the file, the line and the code, and writes
+// nothing (#123's spec §3.3).
+func TestB9B10UnknownCode(t *testing.T) {
+	cases := []struct {
+		name, file, old, new string
+	}{
+		{"B9 report code", "skills/adp-spec/SKILL.md", "`spec-merged`", "`spec-mergd`"},
+		{"B10 error code", "references/cli.md", "`write-failed`", "`write-faild`"},
+		{"B10 refusal reason", "references/pull-requests.md", "`not-pushed`", "`not-pushd`"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			src := sourceCopy(t, c.file, c.old, c.new)
+			out := t.TempDir()
+			_, err := build(src, "9.9.9", out)
+			want := fmt.Sprintf("%s:%d: %s isn't a code the CLI gives. Fix it, or if it isn't a code, add it to adp-bundle's non-code list",
+				c.file, lineOf(t, src, c.file, c.new), c.new)
+			if err == nil || !strings.Contains(err.Error(), want) {
+				t.Fatalf("error %v, want one with %q", err, want)
+			}
+			if n := strings.Count(err.Error(), c.new); n != 1 {
+				t.Errorf("the error names %s %d times, want once: a shared reference is checked once", c.new, n)
+			}
+			if entries, _ := os.ReadDir(out); len(entries) != 0 {
+				t.Errorf("wrote %d entries", len(entries))
+			}
+		})
+	}
+}
+
+// The non-code list holds only words the skills use that aren't codes.
+func TestNonCodeList(t *testing.T) {
+	cases := []struct {
+		name, word, want string
+	}{
+		{"unused", "never-cited-word", "adp-bundle's non-code list has `never-cited-word`, which no skill or reference uses. Remove it from the list"},
+		{"a code", "spec-merged", "adp-bundle's non-code list has `spec-merged`, which is a code the CLI gives. Remove it from the list"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			errs := checkCodes(adp.Source, cli.Codes(), append(slices.Clone(nonCodes), c.word))
+			if len(errs) != 1 || errs[0].Error() != c.want {
+				t.Errorf("errors %v, want only %q", errs, c.want)
+			}
+		})
+	}
+}
+
+// What isn't a cited code: a span in a fenced block, a span starting with a
+// digit, a skill's name, a span with other characters, and a word in the
+// non-code list. Lines count from the top of a SKILL.md, frontmatter included.
+func TestCitedCodeSpans(t *testing.T) {
+	src := fstest.MapFS{
+		"skills/adp-x/SKILL.md": {Data: []byte(goodSkill + "\nRun `adp-x`, see `103-spec` and `--skill-version`.\n\n```text\nnot-a-code\n```\n\nIt gives `pr-refused`, or `made-up-code`.\n")},
+		"references/cli.md":     {Data: []byte("Spans like `idempotency-via-request-hash`.\n")},
+		"docs/glossary.md":      {Data: []byte("glossary\n")},
+	}
+	errs := checkCodes(src, []string{"pr-refused"}, []string{"idempotency-via-request-hash"})
+	want := "skills/adp-x/SKILL.md:15: `made-up-code` isn't a code the CLI gives. Fix it, or if it isn't a code, add it to adp-bundle's non-code list"
+	if len(errs) != 1 || errs[0].Error() != want {
+		t.Errorf("errors %v, want only %q", errs, want)
 	}
 }

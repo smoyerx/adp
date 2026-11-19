@@ -11,6 +11,8 @@ import (
 	"sort"
 	"strings"
 	"testing/fstest"
+
+	"adp/internal/cli"
 )
 
 const versionPlaceholder = "{{adp-version}}"
@@ -21,6 +23,9 @@ var placeholder = regexp.MustCompile(`\{\{[^{}]*\}\}`)
 // names in order. Every skill is put together and checked before anything is
 // written, so an error writes nothing.
 func build(src fs.FS, version, out string) ([]string, error) {
+	if errs := checkCodes(src, cli.Codes(), nonCodes); len(errs) > 0 {
+		return nil, joinErrs(errs)
+	}
 	entries, err := fs.ReadDir(src, "skills")
 	if err != nil {
 		return nil, err

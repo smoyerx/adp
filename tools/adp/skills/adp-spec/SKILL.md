@@ -62,9 +62,16 @@ With the change ticket's number, `<N>`:
 1. **Settle the scope** once the interview shows where the bulk of the work lands. The scope is a directory path, such as `libs/payments`, or none for repository-wide work. The developer decides.
 2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version {{adp-version}}`, or with no `--scope` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
 3. **Start a branch.** Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `spec`.
-4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter, in three sections:
+4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter, in three sections, and a fourth, Scenarios, when it has one:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. For an adopted issue or an existing change ticket, start from the issue's `body`, and refine it with the interview.
-    - **Specification:** the externally visible behavior, as user stories or scenarios, in the glossary's terms. Follow `interviewing.md`'s note on scenarios that share a starting state.
+    - **Specification:** the externally visible behavior, as user stories or scenarios, in the glossary's terms.
+    - **Scenarios,** optional: the behavior as test cases, for a change whose behavior can be checked case by case. Leave it out when there's nothing to check that way.
+        - **Rows,** in tables, each with an id, a starting state, an action and the expected result, such as `| P3 | A cart with one item | Pay with the test card | 200, and the order is paid |`.
+        - **A base state,** stated once at the top of the section, that rows start from or change. Follow `interviewing.md`'s note on scenarios that share a starting state.
+        - **How each row is checked,** stated at the top of the section or for each table: an automated test named by the row's id, or by review.
+        - **Ids are permanent** once the spec merges. A later spec builds on an earlier spec's rows, or replaces one, by its id.
+
+        The acceptance criteria can point to the rows rather than restate them, such as "every automated row in Scenarios is a passing test, named by its id".
     - **Acceptance criteria:** how anyone can tell the change as a whole is done. Give this section a level-2 heading named `Acceptance criteria`, optionally numbered, such as `## 4. Acceptance criteria`. `adp-closeout` reads that section and asks a human to confirm it before closing the change.
 5. **Add the glossary terms** the interview settled, following [Terms and the glossaries](references/interviewing.md#2-terms-and-the-glossaries), in the same branch.
 

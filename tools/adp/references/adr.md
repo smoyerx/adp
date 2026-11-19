@@ -2,13 +2,13 @@
 
 The ADR procedure, written once. `adp-adr` follows it, `adp-design` follows it for each decision its interview settles, and `adp-quickfix --adr` follows it after creating or adopting its ticket. No skill loads another: each follows this file in its own session.
 
-This file ends with the ADR and any edits that supersede older ADRs, written in the working branch. It never opens a PR. The skill that follows it says what happens next:
+Steps 1 to 7 end with the ADR and any edits that supersede older ADRs, written in the working branch. Step 8 opens the ADR's PR, for a skill whose PR is the ADR's own:
 
-| Skill | Then |
-|---|---|
-| `adp-adr` | One PR naming the ticket |
-| `adp-quickfix --adr` | One PR naming the quickfix ticket |
-| `adp-design` | The ADR stays in the design branch, and goes in the design PR |
+| Skill | Follows | Then |
+|---|---|---|
+| `adp-adr` | Steps 1 to 8 | One PR naming the ticket |
+| `adp-quickfix --adr` | Steps 1 to 8 | One PR naming the quickfix ticket |
+| `adp-design` | Steps 1 to 7 | The ADR stays in the design branch, and goes in the design PR |
 
 Its input is `<N>`, the ticket the ADR is named for. That's a change ticket, or a quickfix ticket that no PR names yet.
 
@@ -93,3 +93,11 @@ Each section can be a sentence or two. The value is in recording that a decision
     - Cite historical evidence by commit, such as "measured at `a1b2c3d`".
     - Never cite a temporary file, such as a session's plan, scratch notes or a local path.
 - **Revisit if names conditions you could observe,** such as "p99 latency of the hash lookup exceeds 50 ms", not "if it stops working".
+
+## 8. Open the PR
+
+Only for a skill whose PR is the ADR's own, as the table at the top says. Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview settled ([`interviewing.md`](interviewing.md) section 2). Then follow [`pull-requests.md`](pull-requests.md), with `--ticket <N>`. The PR's description:
+
+- says what was decided, in a sentence or two;
+- names any ADR it supersedes;
+- explains the scope: for a change ticket, only a scope other than the change's own; for a quickfix ticket, whatever scope step 3 proposed.

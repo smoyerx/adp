@@ -49,7 +49,7 @@ adp closeout <N> --apply --close <N>[,<N>…] [--close-change] --json --skill-ve
 - Add `--close-change` only if the developer confirmed the acceptance criteria in step 3.
 - If nothing is left to write, skip the apply.
 
-On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand. On a write plan that is run again, start over from step 1.
+On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand.
 
 On exit 0, report each write made: each ticket closed as completed and, for a change, its closing comment.
 

@@ -38,7 +38,7 @@ Follow [`references/branches.md`](references/branches.md), with `commit` and the
 
 Follow [`references/interviewing.md`](references/interviewing.md), its sections 1–4 and its `design` section: the approach, the alternatives, the seams to test at, what each slice delivers, and what blocks what. Ask only what the spec, the codebase and the conversation don't answer.
 
-**Record each decision as it's made.** When a decision passes the ADR tests, follow [`references/adr.md`](references/adr.md) with `<N>` right away, then carry on with the interview. Its step 1 checks the ticket again. The ADR and any edits to the ADRs it supersedes stay in this branch, and go in the design PR. Keep a list of the ADRs you write, with any each one supersedes, for the PR description.
+**Record each decision as it's made.** When a decision passes the ADR tests, follow [`references/adr.md`](references/adr.md), steps 1 to 7, with `<N>` right away, then carry on with the interview. Its step 1 checks the ticket again. The ADR and any edits to the ADRs it supersedes stay in this branch, and go in the design PR. Keep a list of the ADRs you write, with any each one supersedes, for the PR description.
 
 ## 5. Write `design.md`
 
@@ -63,7 +63,7 @@ Commit everything. Follow [`references/pull-requests.md`](references/pull-reques
 
 ## 7. Check the PR
 
-Follow `pull-requests.md` section 5: run `adp check <PR> --json --skill-version {{adp-version}}`, and on a failure, fix what it names and run it again until it passes. For `design-invalid`, fix the slices following `slicing.md` section 4. Never open the PR another way.
+Follow [`references/pull-requests.md`](references/pull-requests.md) section 5 for the design PR.
 
 ## 8. Hand off
 

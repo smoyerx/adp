@@ -29,11 +29,7 @@ Follow [`references/adr.md`](references/adr.md), steps 5 to 7: find the ADRs it 
 
 ## 5. Open the PR
 
-Commit the ADR, any superseded ADRs' edits, and the glossary terms the interview settled (`references/interviewing.md` section 2). Then follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The PR's description:
-
-- says what was decided, in a sentence or two;
-- names any ADR it supersedes;
-- explains a scope other than the change's own, if you proposed one.
+Follow [`references/adr.md`](references/adr.md), step 8: commit, and open one PR naming the ticket.
 
 ## 6. Hand off
 

@@ -73,8 +73,6 @@ If the developer chose to wait for the amendment, stop once its PR is open: tell
 
 Follow [`references/pull-requests.md`](references/pull-requests.md): push the branch, then run `adp pr --ticket <N>`. If review splits the work, open more PRs the same way, each naming `#N`.
 
-On `pr-refused`, fix each reason and run `adp pr` again. Never open the PR another way.
-
 ## 7. Remind
 
 Remind the developer to run `adp-closeout` once they believe the work is complete. For a slice ticket, that's on the change ticket, `change.ticket`. For a quickfix ticket, it's on the ticket itself.

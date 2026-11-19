@@ -41,7 +41,7 @@ Run one apply, naming every issue the write plan closes, which is every `close` 
 adp abandon <N> --apply --close <N>[,<N>…] --json --skill-version {{adp-version}}
 ```
 
-On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand. When the write plan is run again, start over from step 1.
+On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write). If `write-failed` shows the change ticket closed but the `comment` write not made, give the comment's `body` so the developer can post it by hand.
 
 On exit 0, report each write made: each ticket closed as not planned and, for a change, its closing comment.
 

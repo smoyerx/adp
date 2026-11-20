@@ -1,6 +1,6 @@
 # GitHub contract suite
 
-The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer, opening PRs included, and read it back through the reader and `gh`, so they test the mutations too. #54's spec §2.11 adds three: a sub-issue created with its parent in one request, a blocked-by dependency that shows on both issues, and the heading anchors of GitHub's render of a `design.md`, which the render test commits to a branch of its own and reads through the CLI's own request, deleting the branch afterwards. #123's design adds one: a PR's head repository, and the list of files at its head from the trees API, which `adp check` reads for ADR files.
+The contract suite checks, against live GitHub, the GitHub and `gh` behaviors ADP relies on (spec §2.11 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`). It creates each state with `gh` and reads it back through the CLI's own GitHub reader, so it tests GitHub's behavior and the reader's queries together. It runs by hand, against a scratch repository, never in CI. The tests for the behaviors the CLI's writes rely on (#32's spec §2.11) make each write through the CLI's own GitHub writer, opening PRs included, and read it back through the reader and `gh`, so they test the mutations too. #54's spec §2.11 adds three: a sub-issue created with its parent in one request, a blocked-by dependency that shows on both issues, and the heading anchors of GitHub's render of a `design.md`, which the render test commits to a branch of its own and reads through the CLI's own request, deleting the branch afterwards. #123's design adds one: a PR's head repository, and the list of files at its head from the trees API, which `adp check` reads for ADR files. #86's spec §2.10 adds one: an issue created with a title, a body and no label, in a repository with issue templates, has exactly that body and no labels.
 
 ## Setup
 
@@ -78,6 +78,43 @@ Below, `R` is the scratch repository, such as `smoyerx/adp-scratch`. Use a repos
     ```
 
     The token needs no new permission: Issues (read and write) covers assignments, and reading the token's own login needs none.
+
+7. **Add issue templates** on the default branch, so the capture test can check that an issue created through the API ignores them. Merge, by a PR whose description is the one line `ADP-Ticket: none`, these three files in `.github/ISSUE_TEMPLATE/`:
+
+    `bug.yml`, an issue form whose `labels` names a label step 2 created:
+
+    ```yaml
+    name: Bug
+    description: Report a bug
+    labels: ["adp:quickfix"]
+    body:
+      - type: textarea
+        id: what
+        attributes:
+          label: What happened
+        validations:
+          required: true
+    ```
+
+    `feature.md`, a Markdown template:
+
+    ```markdown
+    ---
+    name: Feature
+    about: Suggest a feature
+    labels: adp:change
+    ---
+
+    Describe the feature.
+    ```
+
+    `config.yml`, which turns off blank issues in GitHub's web form:
+
+    ```yaml
+    blank_issues_enabled: false
+    ```
+
+    This step is done by hand, once, like the others: the ruleset from step 4 stops the suite from pushing to the default branch, and the suite never changes the repository's settings. Automating it is a gap, which #51 covers.
 
 ## Running
 

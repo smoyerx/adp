@@ -92,6 +92,7 @@ type writeWant struct {
 	findings []string
 
 	made []string // an apply result's writes made
+	url  string   // adp capture's apply result: the new issue's url, checked when not ""
 
 	errCode   string   // an error's code
 	errWrites []string // its writes, as errWriteSummary gives them
@@ -367,6 +368,9 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 					t.Errorf("stdout lacks the change folder %q:\n%s", folder, res.Stdout)
 				}
 			}
+			if w.url != "" && !strings.Contains(res.Stdout, "url: "+w.url) {
+				t.Errorf("stdout lacks the url %q:\n%s", w.url, res.Stdout)
+			}
 			for _, s := range append(append(append(clone(w.writes), w.made...), w.findings...), w.text...) {
 				if !strings.Contains(res.Stdout, s) {
 					t.Errorf("stdout lacks %q:\n%s", s, res.Stdout)
@@ -434,6 +438,9 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 			if got := listOf(result["made"], writeSummary); !slices.Equal(got, w.made) {
 				t.Errorf("made %q, want %q", got, w.made)
 			}
+			if got, _ := result["url"].(string); got != w.url {
+				t.Errorf("url %q, want %q", got, w.url)
+			}
 			if got, _ := result["folder_name"].(string); w.folderName != "" && got != w.folderName {
 				t.Errorf("folder_name %q, want %q", got, w.folderName)
 			}
@@ -462,7 +469,7 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" || r.args[0] == "tickets" {
+		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" || r.args[0] == "tickets" || r.args[0] == "capture" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}

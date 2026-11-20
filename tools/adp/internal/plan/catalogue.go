@@ -49,6 +49,8 @@ const (
 	WarningDocsMissing = "docs-missing"
 	// adp tickets: the design links have no anchor.
 	WarningPlainDesignLinks = "plain-design-links"
+	// adp capture: the default branch has an issue template.
+	WarningIssueTemplates = "issue-templates"
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
@@ -115,4 +117,5 @@ var Warnings = []HintSpec{
 	{WarningSpecMayOverpromise, "Amend the spec and the design by a normal PR naming the change ticket, so they promise only what will be delivered."},
 	{WarningDocsMissing, "The spec PR creates the directory. Check that the change's scope is right before continuing."},
 	{WarningPlainDesignLinks, "Each ticket still names its slice, and its link opens `design.md` at the top. Continue, or re-run later, once GitHub's render can be read."},
+	{WarningIssueTemplates, "Issues created this way don't use the project's issue templates: not their body, labels, assignees or type. To use a template, file the issue by hand with the text from `capture --text`."},
 }

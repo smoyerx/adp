@@ -1128,7 +1128,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := readReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...) {
+	for _, r := range append(append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...), captureRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			plain := recordRow(t, false, func(t *testing.T) { runRow(t, ref, r, seen) })
 			// V1: the same row, given --skill-version at the CLI's own

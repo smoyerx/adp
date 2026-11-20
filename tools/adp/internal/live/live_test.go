@@ -136,9 +136,11 @@ func TestLive(t *testing.T) {
 	adpRun(t, bin, clone, "check", pr)
 
 	// W1 and #54's W7: every skill command without --apply, on each ticket
-	// above, and adp quickfix, adp adr and adp spec with no issue; adp spec
-	// also with a title and the root scope, which reads the tree.
+	// above, and adp quickfix, adp capture, adp adr and adp spec with no
+	// issue; adp spec also with a title and the root scope, which reads the
+	// tree, as adp capture does.
 	adpRun(t, bin, clone, "quickfix")
+	adpRun(t, bin, clone, "capture")
 	adpRun(t, bin, clone, "adr")
 	adpRun(t, bin, clone, "spec")
 	adpRun(t, bin, clone, "spec", "--title", "Live test", "--scope", ".")

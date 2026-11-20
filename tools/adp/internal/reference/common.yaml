@@ -122,7 +122,7 @@ shapes:
       op:
         type: "string"
         always: "true"
-        description: "What the write does: \"create\" (create an issue: with label, its title and body given to the apply run; or, for adp tickets, a slice ticket of slice, a sub-issue of parent from the start, with the title and body the write plan gives), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason), \"comment\" (post body as a comment on issue) or \"block\" (write a native blocked-by dependency: issue, slice's ticket, is blocked by blocker, blocker_slice's ticket; written only for GitHub's own views, since ADP reads Blocked by: from design.md)."
+        description: "What the write does: \"create\" (create an issue: with label, its title and body given to the apply run, or, for adp capture, with no label; or, for adp tickets, a slice ticket of slice, a sub-issue of parent from the start, with the title and body the write plan gives), \"label\" (add label to issue, keeping its other labels), \"assign\" (add the current user as an assignee of issue, keeping its other assignees), \"close\" (close issue with reason), \"comment\" (post body as a comment on issue) or \"block\" (write a native blocked-by dependency: issue, slice's ticket, is blocked by blocker, blocker_slice's ticket; written only for GitHub's own views, since ADP reads Blocked by: from design.md)."
       issue:
         type: "integer"
         nullable: "true"
@@ -131,7 +131,7 @@ shapes:
       label:
         type: "string"
         always: "false"
-        description: "Present when op is \"label\", and when op is \"create\" and the issue gets a label: the label the write adds, such as \"adp:quickfix\". A slice ticket gets no label."
+        description: "Present when op is \"label\", and when op is \"create\" and the issue gets a label: the label the write adds, such as \"adp:quickfix\". A slice ticket, and an issue adp capture creates, get no label."
       reason:
         type: "string"
         always: "false"

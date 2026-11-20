@@ -442,7 +442,7 @@ func TestBlockWriteString(t *testing.T) {
 // non-empty hint, fixed for its code.
 func TestWarningHints(t *testing.T) {
 	codes := []string{WarningAssignedToOther, WarningOpenPR, WarningUnblocksDependents,
-		WarningSpecMayOverpromise, WarningDocsMissing, WarningPlainDesignLinks}
+		WarningSpecMayOverpromise, WarningDocsMissing, WarningPlainDesignLinks, WarningIssueTemplates}
 	if len(Warnings) != len(codes) {
 		t.Errorf("%d warnings in the catalogue, want %d", len(Warnings), len(codes))
 	}

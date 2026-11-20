@@ -36,7 +36,7 @@ If the work doesn't fit, say why, and suggest the full flow, a change with a spe
 
 Follow [`references/writes.md`](references/writes.md).
 
-- **Creating a ticket:** draft a short title that stands on its own, and a body that describes the work. Show both, with the write, and ask the developer to confirm them or edit them. Once they confirm, run:
+- **Creating a ticket:** draft a short title that stands on its own, and a body following [`issue-bodies.md`](references/issue-bodies.md). Show both, with the write, and ask the developer to confirm them or edit them. Once they confirm, run:
 
     ```bash
     adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'

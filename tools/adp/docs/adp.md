@@ -119,7 +119,7 @@ An ADR's filename carries no date, because the one date that matters — accepta
 
 **`spec.md`** — the *what*, reviewed by whoever owns the problem (product, program management, engineering leads):
 
-- **Intent** — problem, proposed outcome, affected users and systems, constraints, open questions. Copied from the change ticket's body (§5) and refined during the `spec` interview, so the *why* lives in git, not only on the tracker.
+- **Intent** — problem, proposed outcome, affected users and systems, constraints, open questions. Started from the change ticket's body (§5) and refined during the `spec` interview, so the *why* lives in git, not only on the tracker.
 - **Specification** — externally visible behavior, as user stories or scenarios, using the glossary's terms.
 - **Scenarios** (optional) — the behavior as test cases, each with a permanent id, that the acceptance criteria can point to.
 - **Acceptance criteria** — how anyone can tell the change as a whole is done. `closeout` asks the human to confirm them before closing the change (§5, Closing), so they are checked once for the whole change, not just slice by slice.
@@ -254,17 +254,7 @@ A kind changes only when someone edits a label or a sub-issue link by hand; swit
 - **Hierarchy is a native GitHub feature, not a custom convention:** sub-issue links for change ticket → slice ticket. Native `blocked-by`/`blocking` dependencies are written only for GitHub's own views. `gh issue create` sets them with `--parent`, `--blocked-by` and `--blocking`. Between the slice tickets of one change, the native dependencies mirror `design.md`'s `Blocked by:` so GitHub's own views show them. `tickets` writes them only for the tickets it creates, and never refreshes or removes them, so they may go stale. ADP never reads native dependencies, since `design.md` is the source (Status, below). A change ticket may itself be a sub-issue of a larger initiative, such as an epic or a roadmap item, and so may a quickfix ticket, as long as that initiative isn't a change ticket. ADP doesn't read or manage anything above them.
 - **One ticket per slice** (Principle 6), created by `tickets` from the merged `design.md` (Keeping the tracker in sync, below). It designs nothing itself: the slice breakdown was already reviewed and merged as part of the design (Principle 5). A change still gets a slice ticket even when the design has a single slice, so that `closeout`, `abandon` and `list` handle every change the same way. Work that fits the fast path (§7, `quickfix`) belongs there, and `spec`'s interview checks for that up front.
 - **Existing issues are always a valid starting point** (Principle 9). A skill that would create a ticket adopts an existing one where §7 says it can.
-- **Recommended change ticket template** — the change's intent, especially useful when a change ticket is filed by a non-engineer rather than through `spec`:
-
-    ```markdown
-    ## Problem
-    ## Proposed outcome
-    ## Affected users and systems
-    ## Constraints
-    ## Open questions
-    ```
-
-    Not required — `spec`'s interview covers this ground when an issue starts bare — but a good shape to reach for when capturing intent ahead of a full spec. `spec` copies it into the Intent section of `spec.md` (§4).
+- **Issue bodies.** The issues ADP's skills draft, quickfix tickets, change tickets and captured issues, take one shape, written once in the bundle's `references/issue-bodies.md`. It suits an issue filed by hand too, such as a change ticket filed by a non-engineer. Slice tickets take the body below.
 - **Slice ticket body**, as `tickets` writes it:
 
     ```markdown
@@ -273,7 +263,7 @@ A kind changes only when someone edits a label or a sub-issue link by hand; swit
     [Spec](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/spec.md) · [Design, S2](https://github.com/<owner>/<repo>/blob/main/products/checkout/docs/changes/104-checkout-flow/design.md#s2-declined-cards-show-an-error)
     ```
 
-    The links point at the change's files on the default branch. The `ADP-Slice:` line is the only part ADP reads; skills find the change through the sub-issue link. The ticket's title — the slice's title when created — and the links are for people, written once and never checked. No skill edits an existing ticket's title or body. People often edit ticket titles, and that's fine: a ticket keeps whatever title it's given, even if a later amendment renames its slice. A quickfix ticket's body is free-form — whatever describes the change or the decision.
+    The links point at the change's files on the default branch. The `ADP-Slice:` line is the only part ADP reads; skills find the change through the sub-issue link. The ticket's title — the slice's title when created — and the links are for people, written once and never checked. No skill edits an existing ticket's title or body. People often edit ticket titles, and that's fine: a ticket keeps whatever title it's given, even if a later amendment renames its slice.
 - **A quickfix ticket is preferably created before the work starts,** but that order isn't enforced. Running `quickfix` afterward to backfill tracking for something already implemented is equally valid.
 - **Who's working on a ticket is shown by its GitHub assignee, and ADP doesn't enforce it.** `implement` warns before starting on a ticket that is assigned to someone else or already has an open PR, and adds the current user as an assignee once the plan is approved (§7). These are warnings, not findings: it names them and asks whether to continue, since taking over or pairing on a ticket is sometimes intended. Claiming isn't atomic — two sessions starting within seconds of each other could both pass the check. That risk is accepted: the worst case is two open PRs for one ticket, which `closeout` reports.
 
@@ -653,6 +643,6 @@ ADP synthesizes specific mechanics from several existing SDD/SDLC efforts examin
 - **GitHub Spec Kit** — independently testable, prioritized user stories as slices of a spec; `taskstoissues` as a precedent for pushing a task breakdown into GitHub issues; the `spec → plan → tasks` naming lineage.
 - **OpenSpec** — the capability-scoped directory pattern that informed ADP's scope-based `docs/` layout; the propose/apply/archive lifecycle framing.
 - **AWS's AI-DLC** — the walking skeleton as the first unit of delivery; its workflow-profile spectrum (Classic, Express, Feature, Bugfix, Refactor, and others) also helped shape ADP's split between the full lifecycle and its lighter paths.
-- **Anthropic's AI-Native SDLC Playbook** — the intent template used for the change ticket and the Intent section of `spec.md` (§4–§5), adapted from `intent.md`; the "linkage as the minimum bar" framing for artifacts with an external counterpart (Principle 9); and `CLAUDE.md` as durable, versioned context for agent sessions (§8).
+- **Anthropic's AI-Native SDLC Playbook** — the intent template behind the Intent section of `spec.md` (§4), adapted from `intent.md`; the "linkage as the minimum bar" framing for artifacts with an external counterpart (Principle 9); and `CLAUDE.md` as durable, versioned context for agent sessions (§8).
 - **"Decision records were written for people who remember"** ([StartupStash blog](https://blog.startupstash.com/decision-records-were-written-for-people-who-remember-e740e7192288)) — the ADR template's "Revisit if" section: a decision record should say what would justify reopening it.
 - **Earlier practice** — the ideas behind vertical slicing long predate these tools: tracer bullets (Hunt and Thomas, *The Pragmatic Programmer*), the walking skeleton and "elephant carpaccio" (Alistair Cockburn), and agile story splitting; Michael Nygard's original ADR format.

@@ -40,7 +40,7 @@ The scope can wait until step 4. The ticket doesn't need one.
 
 Follow [`references/writes.md`](references/writes.md).
 
-- **Creating the ticket (no issue):** run `adp spec --title "<title>" --json --skill-version {{adp-version}}`. The change folder's name is `<new number>-<slug>`, with `slug` from the result. Draft the ticket's body: a short summary of the problem and the outcome. The Intent itself goes in `spec.md`. Show the write, the title, the body and the folder's name. Say that the slug is permanent even if the title is edited later, so the title is confirmed with the ticket. Once the developer confirms, run:
+- **Creating the ticket (no issue):** run `adp spec --title "<title>" --json --skill-version {{adp-version}}`. The change folder's name is `<new number>-<slug>`, with `slug` from the result. Draft the ticket's body following [`issue-bodies.md`](references/issue-bodies.md). The Intent itself goes in `spec.md`. Show the write, the title, the body and the folder's name. Say that the slug is permanent even if the title is edited later, so the title is confirmed with the ticket. Once the developer confirms, run:
 
     ```bash
     adp spec --apply --create --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'

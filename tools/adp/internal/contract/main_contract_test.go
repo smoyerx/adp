@@ -121,6 +121,20 @@ func readSetup(ctx context.Context) (Setup, error) {
 		}
 	}
 
+	var dir []struct{ Name, Type string }
+	path = base + "/contents/.github/ISSUE_TEMPLATE?ref=" + url.QueryEscape(s.DefaultBranch)
+	switch err := scratch.rest.DoWithContext(ctx, http.MethodGet, path, nil, &dir); {
+	case errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:
+	case err != nil:
+		return s, err
+	default:
+		for _, e := range dir {
+			if e.Type == "file" {
+				s.IssueTemplates = append(s.IssueTemplates, e.Name)
+			}
+		}
+	}
+
 	var user struct{ Login string }
 	if err := scratch.rest.DoWithContext(ctx, http.MethodGet, "user", nil, &user); err != nil {
 		return s, err

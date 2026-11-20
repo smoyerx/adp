@@ -44,14 +44,15 @@ func ruleset(t *testing.T, edit func(m map[string]any)) Ruleset {
 
 func goodSetup(t *testing.T) Setup {
 	return Setup{
-		DefaultBranch: "main",
-		Visibility:    "PUBLIC",
-		Rulesets:      []Ruleset{ruleset(t, nil)},
-		Workflow:      []byte(goodWorkflow),
-		Labels:        []string{"bug", "adp:change", "adp:quickfix"},
-		GhVersion:     "gh version 2.103.3 (2026-10-26)\nhttps://github.com/cli/cli/releases/tag/v2.103.3\n",
-		Viewer:        "scratch-owner",
-		Assignees:     []string{"scratch-owner", "scratch-helper"},
+		DefaultBranch:  "main",
+		Visibility:     "PUBLIC",
+		Rulesets:       []Ruleset{ruleset(t, nil)},
+		Workflow:       []byte(goodWorkflow),
+		Labels:         []string{"bug", "adp:change", "adp:quickfix"},
+		GhVersion:      "gh version 2.103.3 (2026-10-26)\nhttps://github.com/cli/cli/releases/tag/v2.103.3\n",
+		Viewer:         "scratch-owner",
+		Assignees:      []string{"scratch-owner", "scratch-helper"},
+		IssueTemplates: []string{"bug.yml", "config.yml", "feature.md"},
 	}
 }
 
@@ -121,6 +122,11 @@ func TestProblems(t *testing.T) {
 		{"unreadable gh version", func(s *Setup) { s.GhVersion = "" }, "2.103.3"},
 		{"no other assignable user", func(s *Setup) { s.Assignees = []string{"scratch-owner"} }, "step 6"},
 		{"other assignable user differs only in case", func(s *Setup) { s.Assignees = []string{"scratch-owner", "Scratch-Owner"} }, "step 6"},
+		{"issue form as .yaml", func(s *Setup) { s.IssueTemplates = []string{"bug.yaml", "config.yml", "feature.md"} }, ""},
+		{"no issue templates", func(s *Setup) { s.IssueTemplates = nil }, "step 7"},
+		{"no issue form", func(s *Setup) { s.IssueTemplates = []string{"config.yml", "feature.md"} }, "step 7"},
+		{"no Markdown template", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "config.yml"} }, "step 7"},
+		{"no config.yml", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "feature.md"} }, "step 7"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

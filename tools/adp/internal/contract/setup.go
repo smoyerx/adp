@@ -32,6 +32,9 @@ type Setup struct {
 	GhVersion     string   // the output of `gh --version`
 	Viewer        string   // the token's login
 	Assignees     []string // the logins that can be assigned to the repository's issues
+	// IssueTemplates is the file names in .github/ISSUE_TEMPLATE/ on the
+	// default branch; nil if the directory is missing.
+	IssueTemplates []string
 }
 
 // OtherAssignee is the first assignable login that isn't the token's, or
@@ -90,6 +93,9 @@ func (s Setup) Problems() []string {
 	}
 	if s.OtherAssignee() == "" {
 		p = append(p, "the scratch repository has no assignable user other than the token's: see README, step 6")
+	}
+	if msg := s.issueTemplatesProblem(); msg != "" {
+		p = append(p, msg)
 	}
 	if !atLeast(s.GhVersion, MinGhVersion) {
 		p = append(p, fmt.Sprintf("gh %s or later is needed, and `gh --version` says %q: see README, Running", MinGhVersion, firstLine(s.GhVersion)))
@@ -176,6 +182,37 @@ func (s Setup) workflowProblem() string {
 		}
 	}
 	return ""
+}
+
+// issueTemplatesProblem checks .github/ISSUE_TEMPLATE/ for what adp
+// capture's contract test needs (#86's design, Test seams): an issue form, a
+// Markdown template and config.yml.
+func (s Setup) issueTemplatesProblem() string {
+	var form, markdown, config bool
+	for _, name := range s.IssueTemplates {
+		switch n := strings.ToLower(name); {
+		case n == "config.yml":
+			config = true
+		case strings.HasSuffix(n, ".yml") || strings.HasSuffix(n, ".yaml"):
+			form = true
+		case strings.HasSuffix(n, ".md"):
+			markdown = true
+		}
+	}
+	var missing []string
+	if !form {
+		missing = append(missing, "an issue form")
+	}
+	if !markdown {
+		missing = append(missing, "a Markdown template")
+	}
+	if !config {
+		missing = append(missing, "config.yml")
+	}
+	if len(missing) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("the default branch's .github/ISSUE_TEMPLATE/ has no %s: see README, step 7", strings.Join(missing, ", "))
 }
 
 var versionRE = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)

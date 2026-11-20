@@ -1,0 +1,65 @@
+# The JSON reference document for the `adp` CLI: `adp capture`.
+# The format, the envelope, the shapes and the hints are in common.yaml.
+
+command: "capture"
+description: "`adp capture` without --apply: the write plan for filing an issue outside ADP (#86's spec §2.3). Read-only. It takes no <N> and reads no issue: it reads the default branch's head commit. Its one write creates an issue with no label, which stays outside ADP until adp quickfix <N> or adp spec <N> adopts it. When the default branch's head commit has an issue template, the warning issue-templates says so. Given an <N>, it is a usage error. `adp capture --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and no label, in one request, and gives its number and url; it never refuses. A failed write gives the error write-failed. Exit status 0 only once the write is made."
+result:
+  target:
+    type: "object"
+    nullable: "true"
+    always: "false"
+    description: "Always null: adp capture takes no issue. Absent in an apply run."
+    shape: "target"
+  commit:
+    type: "string"
+    always: "false"
+    description: "The default branch's head commit the write plan was read from. Absent in an apply run."
+  writes:
+    type: "array"
+    always: "false"
+    description: "The writes an apply run would make once a human confirms them: always one, a create with no label. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write."
+      shape: "write"
+  warnings:
+    type: "array"
+    always: "false"
+    description: "What the developer weighs before the write is made; empty for none. issue-templates: the default branch's head commit has an issue template, in a place GitHub offers one from, and an issue created this way doesn't use it; its message names the templates, and its assignees and prs are empty. A warning isn't a write: the apply run makes the create whatever the warnings. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One warning."
+      shape: "warning"
+  reports:
+    type: "array"
+    always: "false"
+    description: "Always empty: adp capture takes no issue, so nothing is ever not taken. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One report."
+      shape: "report"
+  findings:
+    type: "array"
+    always: "false"
+    description: "Always empty: adp capture reads no issue. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One finding."
+      shape: "finding"
+  made:
+    type: "array"
+    always: "false"
+    description: "Each write made, in the order made: one, the create, with its new issue's number. Present only in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One write made; the create has its new issue's number."
+      shape: "write"
+  url:
+    type: "string"
+    always: "false"
+    description: "The new issue's URL on GitHub, https://<host>/<owner>/<name>/issues/<number>. Present only in an apply run."

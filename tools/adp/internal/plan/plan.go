@@ -15,7 +15,7 @@ import (
 type Op string
 
 const (
-	OpCreate  Op = "create"  // create an issue with a label, or a slice ticket with its parent
+	OpCreate  Op = "create"  // create an issue with a label or none, or a slice ticket with its parent
 	OpLabel   Op = "label"   // add a label to an issue
 	OpAssign  Op = "assign"  // add the current user to an issue's assignees
 	OpClose   Op = "close"   // close an issue with a close reason
@@ -65,6 +65,12 @@ func (w Write) String() string {
 				return fmt.Sprintf("create #%d, %s's ticket, a sub-issue of #%d", w.Issue, w.Slice, w.Parent)
 			}
 			return fmt.Sprintf("create %s's ticket, a sub-issue of #%d", w.Slice, w.Parent)
+		}
+		if w.Label == "" {
+			if w.Issue != 0 {
+				return fmt.Sprintf("create #%d, with no label", w.Issue)
+			}
+			return "create an issue with no label"
 		}
 		if w.Issue != 0 {
 			return fmt.Sprintf("create #%d, labeled %s", w.Issue, w.Label)
@@ -148,8 +154,8 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
-	// Only adp implement's, adp abandon's, adp spec's, adp design's and adp
-	// tickets' write plans give warnings.
+	// Only adp implement's, adp abandon's, adp spec's, adp design's, adp
+	// tickets' and adp capture's write plans give warnings.
 	Warnings []Warning
 	// Only adp implement's: a slice ticket's change.
 	Change *ChangeEvidence // a slice ticket with a status; nil otherwise

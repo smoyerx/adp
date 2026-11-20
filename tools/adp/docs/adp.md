@@ -227,7 +227,7 @@ ADP reads exactly two kinds of metadata on GitHub: its two labels, which give an
 
 `<num>` and `<n>` are positive integers with no leading zeros.
 
-ADP reads each key only where the table puts it, line by line, and strictly: a line is valid only if its whole value has the key's form, so `ADP-Ticket: #12 34`, `ADP-Ticket: none for now` and the PR template's unfilled `#<num>` are all invalid. A line that starts with a key but isn't valid needs attention, since whoever wrote it meant something ADP can't read, and so does more than one line with the same key in one body, since ADP can't tell which was meant. Values are compared whole, so `#10` never matches `#107`, and `S2` never matches `S20`. The exact grammar — what counts as starting with a key, case and whitespace — is defined in the `adp` CLI's spec and tested there, not here.
+ADP reads each key only where the table puts it, line by line, and strictly: a line is valid only if its whole value has the key's form, so `ADP-Ticket: #12 34`, `ADP-Ticket: none for now` and an unfilled `ADP-Ticket: #<num>` are all invalid. A line that starts with a key but isn't valid needs attention, since whoever wrote it meant something ADP can't read, and so does more than one line with the same key in one body, since ADP can't tell which was meant. Values are compared whole, so `#10` never matches `#107`, and `S2` never matches `S20`. The exact grammar — what counts as starting with a key, case and whitespace — is defined in the `adp` CLI's spec and tested there, not here.
 
 Everything else ADP writes on GitHub — a slice ticket's title and links, a closing comment — is for people. ADP writes it once and never reads or checks it, so people may edit it freely.
 
@@ -269,15 +269,18 @@ A kind changes only when someone edits a label or a sub-issue link by hand; swit
 
 ### PRs and the `ADP-Ticket:` field
 
-- **PR template**, installed once via the setup checklist (§8), at `.github/pull_request_template.md`:
+- **PR description**, as `adp pr` writes it for every PR an agent opens (§7, `pr`):
 
     ```markdown
     ## Metadata
-    <!-- ADP-Ticket: an issue number, or none -->
     ADP-Ticket: #<num>
 
     ## Description
+
+    <the PR's description>
     ```
+
+    A PR opened by hand names its ticket the same way, with one `ADP-Ticket:` line in its description. ADP installs no PR template: a repository's own template is the project's, and an ADP PR doesn't use it.
 
     A PR names exactly one ticket, chosen by what the PR does:
 
@@ -290,7 +293,7 @@ A kind changes only when someone edits a label or a sub-issue link by hand; swit
 
     Work that spans two slices is split into one PR per slice. If it can't be split, the slices were drawn wrong, and a design amendment merges them. `none` is for work nobody needs to track. Anything that does need tracking gets a quickfix ticket.
 
-- **The field's format is exact.** It's the PR description's one `ADP-Ticket:` line (Metadata lines, above); the template's comment line doesn't start with the key, so it's never read. A PR *names* the issue its field gives; a field whose number isn't an issue in this repository — a PR's number, say — needs attention. A PR with no `ADP-Ticket:` line at all, such as a bot PR from Dependabot, which doesn't use the template, is outside ADP, and every skill ignores it. One whose line isn't valid, including a template left unfilled, needs attention (Metadata lines, above). These field findings apply only to open PRs: a merged PR whose field isn't valid, or whose number isn't an issue, names no ticket and is otherwise ignored. `adp check` checks its format on every PR (§7, Packaging), and the review guide (§8) checks it names the right ticket.
+- **The field's format is exact.** It's the PR description's one `ADP-Ticket:` line (Metadata lines, above). A PR *names* the issue its field gives; a field whose number isn't an issue in this repository — a PR's number, say — needs attention. A PR with no `ADP-Ticket:` line at all, such as a bot PR from Dependabot, is outside ADP, and every skill ignores it. One whose line isn't valid, including an unfilled `#<num>`, needs attention (Metadata lines, above). These field findings apply only to open PRs: a merged PR whose field isn't valid, or whose number isn't an issue, names no ticket and is otherwise ignored. `adp check` checks its format on every PR (§7, Packaging), and the review guide (§8) checks it names the right ticket.
 
     GitHub data may find candidate PRs, but only the strictly parsed `ADP-Ticket:` field decides whether a PR names a ticket. How the CLI finds candidates is in its spec. The current value is what counts: editing a PR's field is how a mistake in it is corrected.
 - **PRs target the default branch.** Only open PRs, and PRs merged into the repository's default branch, count anywhere in ADP — for a ticket's status and what `closeout` and `abandon` list, except that `abandon` stops on an open PR whatever its base (Abandoning, below) — and "merged" always means merged into the default branch. A PR closed without merging is ignored. A PR whose field names an issue but whose base is another branch doesn't count either; while it's open, it needs attention, whatever the issue's kind.
@@ -459,7 +462,7 @@ flowchart TD
     Quickfix --> Implementation["`Implementation — ad hoc or via **implement**<br/><i>however many PRs it actually takes —<br/>an outcome, not chosen up front</i>`"]
     Quickfix -->|--adr| Adr["`**quickfix** follows the ADR procedure:<br/>interview, then one PR with the ADR<br/>and any supersession updates`"]
     Adr --> Review
-    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's template records 'ADP-Ticket: #num'.<br/>Also confirms: one ticket's worth, and either<br/>no ADR-worthy decision or only that decision —<br/>otherwise, bounce to the full flow`"/]
+    Implementation --> Review[/"`Human reviews &amp; merges each PR<br/>— none carry a closing keyword; every<br/>PR's description records 'ADP-Ticket: #num'.<br/>Also confirms: one ticket's worth, and either<br/>no ADR-worthy decision or only that decision —<br/>otherwise, bounce to the full flow`"/]
     Review --> Closeout["`**closeout**<br/>a PR merged,<br/>none open, not Blocked?`"]
     Closeout -->|not ready| Report["Reports why, stops —<br/>safe to run again later"]
     Closeout -->|ready to close| Confirm[/"Human confirms the work<br/>is complete"/]
@@ -586,7 +589,6 @@ Provisioning a repository or organization for this protocol needs admin-level ac
 - Give agents least-privilege GitHub access. An agent runs with the developer's own `gh` credentials or a dedicated token. Either way, that identity needs write access to issues, PRs and branches, and nothing more. It has no admin rights, and it isn't on any branch-protection bypass list — otherwise branch protection doesn't stop an agent merging its own PR.
 - Install the workflow that runs `adp check` on every PR, and make it a required status check (§7, Packaging).
 - Create the labels `adp:change` and `adp:quickfix` (§5, Issue kinds), and never rename or delete them.
-- Install the PR template (`.github/pull_request_template.md`) with its `ADP-Ticket:` metadata field — how every skill finds a ticket's PRs (§5).
 - When adopting ADP in a repository that already has history:
     - Existing ADRs stay where they are, under their existing names, and are referred to by those names. New ADRs follow ADP's naming (§4). An existing ADR whose name starts with a bare number, such as `104-use-x.md`, isn't covered by ADP's naming guarantees, and `abandon` may list it among the ADRs of change or quickfix 104; that list is only a warning. When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
     - An existing folder under a `<docs>/changes/` whose name starts with a number with no leading zero, such as `2024-q1-release/`, gets one (`02024-q1-release/`), or moves out of `changes/`, since ADP would otherwise read it as a change folder and report its issue (§5, Issue kinds); links to it are updated in the same PR.

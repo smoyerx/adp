@@ -17,7 +17,7 @@ Run `adp design <N> --json --skill-version {{adp-version}}` (`<N>` may have a le
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
-    - a change whose design has merged (`design-merged`), which is how a merged design is amended: by a normal PR opened with `adp pr --ticket <N>`, not by this skill;
+    - a change whose design has merged (`design-merged`), which is how a merged design is amended: by a normal PR naming the change ticket, opened with `adp-pr`, not by this skill;
     - a change that is still Specifying (`design-not-specified`);
     - a slice ticket (`slice-ticket`);
     - a quickfix ticket or an issue outside ADP (`design-takes-change`);
@@ -71,4 +71,4 @@ Give the PR's number and URL. Then say:
 
 - The design, its slices and its ADRs are approved when the PR merges.
 - Once it merges, the change is Needs tickets, and its next step is `adp-tickets` on the change ticket.
-- To change the design after it merges, open a normal PR naming the change ticket, with `adp pr --ticket <N>`. Once it merges, run `adp-tickets` again for any slice it adds.
+- To change the design after it merges, open a normal PR naming the change ticket, with `adp-pr`. Once it merges, run `adp-tickets` again for any slice it adds.

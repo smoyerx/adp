@@ -51,12 +51,12 @@ func sharedFiles(t *testing.T) map[string][]byte {
 }
 
 // B1: one directory per skill, each with SKILL.md and a references/ holding
-// every shared file and glossary.md, byte for byte once stamped. Until #54's last slice,
-// the bundle has all nine skills (#54's spec §3.6, B6).
+// every shared file and glossary.md, byte for byte once stamped. The bundle has
+// all ten skills (#54's spec §3.6, B6, and #85's adp-pr).
 func TestB1SkillDirectories(t *testing.T) {
 	out := buildReal(t)
 	shared := sharedFiles(t)
-	for _, name := range []string{"adp-abandon", "adp-adr", "adp-closeout", "adp-design", "adp-implement", "adp-list", "adp-quickfix", "adp-spec", "adp-tickets"} {
+	for _, name := range []string{"adp-abandon", "adp-adr", "adp-closeout", "adp-design", "adp-implement", "adp-list", "adp-pr", "adp-quickfix", "adp-spec", "adp-tickets"} {
 		dir := filepath.Join(out, name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -81,8 +81,8 @@ func TestB1SkillDirectories(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-closeout,adp-design,adp-implement,adp-list,adp-quickfix,adp-spec,adp-tickets" {
-		t.Errorf("built %v, want [adp-abandon adp-adr adp-closeout adp-design adp-implement adp-list adp-quickfix adp-spec adp-tickets]", names)
+	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-closeout,adp-design,adp-implement,adp-list,adp-pr,adp-quickfix,adp-spec,adp-tickets" {
+		t.Errorf("built %v, want [adp-abandon adp-adr adp-closeout adp-design adp-implement adp-list adp-pr adp-quickfix adp-spec adp-tickets]", names)
 	}
 }
 

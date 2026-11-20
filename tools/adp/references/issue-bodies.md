@@ -1,6 +1,6 @@
 # Issue bodies
 
-Every ADP skill that drafts an issue's body follows this file: `adp-quickfix` when it creates a quickfix ticket, and `adp-spec` when it creates a change ticket. They all use one shape, so an issue written down now and adopted later already reads like a ticket ADP created. A slice ticket's body isn't drafted: `adp tickets` writes it.
+Every ADP skill that drafts an issue's body follows this file: `adp-capture` for every issue it drafts, `adp-quickfix` when it creates a quickfix ticket, and `adp-spec` when it creates a change ticket. They all use one shape, so an issue written down now and adopted later already reads like a ticket ADP created. A slice ticket's body isn't drafted: `adp tickets` writes it.
 
 ## 1. The shape
 

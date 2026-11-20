@@ -1,6 +1,6 @@
 ---
 name: adp-quickfix
-description: Starts small, single-ticket work on ADP's fast path. It checks that the work is one ticket's worth with no decision that deserves an ADR, then, after the developer confirms, creates a quickfix ticket or adopts an existing issue by labeling it adp:quickfix, through the adp CLI. With --adr, the work is one decision with no code, which it then records as an ADR in one PR naming the ticket. Use it when someone wants to file or track a small fix, chore or improvement as a quickfix, to turn an existing issue into one, or to record a decision that has no ticket yet as an ADR.
+description: Starts small, single-ticket work on ADP's fast path. It checks that the work is one ticket's worth with no decision that deserves an ADR, then, after the developer confirms, creates a quickfix ticket or adopts an existing issue by labeling it adp:quickfix, through the adp CLI. With --adr, the work is one decision with no code, which it then records as an ADR in one PR naming the ticket. Use it when someone wants to file or track a small fix, chore or improvement as a quickfix, to turn an existing issue into one, or to record a decision that has no ticket yet as an ADR. To write an issue down for later without ADP tracking it, use adp-capture; when a request could be either, it asks.
 metadata:
   adp-version: "{{adp-version}}"
 ---
@@ -24,6 +24,8 @@ Run `adp quickfix --json --skill-version {{adp-version}}` for new work, or `adp 
 - **One write:** continue. If the write plan also has findings about the issue, such as an open PR that names it, report them too. Adopting the issue is still the write.
 
 ## 2. Check that the work fits the fast path
+
+If a request to file something could be either, tracking it as ADP work now or writing it down for later, such as "file a bug for this", ask the developer which they mean first. If it's for later, change nothing and stop: `adp-capture` writes it down.
 
 Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, read its title and body from the write plan's `title` and `body`. Decide its kind and status only from the CLI's JSON.
 

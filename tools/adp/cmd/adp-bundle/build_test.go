@@ -52,11 +52,11 @@ func sharedFiles(t *testing.T) map[string][]byte {
 
 // B1: one directory per skill, each with SKILL.md and a references/ holding
 // every shared file and glossary.md, byte for byte once stamped. The bundle has
-// all ten skills (#54's spec §3.6, B6, and #85's adp-pr).
+// all eleven skills (#54's spec §3.6, B6, #85's adp-pr and #86's adp-capture).
 func TestB1SkillDirectories(t *testing.T) {
 	out := buildReal(t)
 	shared := sharedFiles(t)
-	for _, name := range []string{"adp-abandon", "adp-adr", "adp-closeout", "adp-design", "adp-implement", "adp-list", "adp-pr", "adp-quickfix", "adp-spec", "adp-tickets"} {
+	for _, name := range []string{"adp-abandon", "adp-adr", "adp-capture", "adp-closeout", "adp-design", "adp-implement", "adp-list", "adp-pr", "adp-quickfix", "adp-spec", "adp-tickets"} {
 		dir := filepath.Join(out, name)
 		if _, err := os.Stat(filepath.Join(dir, "SKILL.md")); err != nil {
 			t.Errorf("%s: %v", name, err)
@@ -81,8 +81,8 @@ func TestB1SkillDirectories(t *testing.T) {
 	for _, e := range entries {
 		names = append(names, e.Name())
 	}
-	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-closeout,adp-design,adp-implement,adp-list,adp-pr,adp-quickfix,adp-spec,adp-tickets" {
-		t.Errorf("built %v, want [adp-abandon adp-adr adp-closeout adp-design adp-implement adp-list adp-pr adp-quickfix adp-spec adp-tickets]", names)
+	if strings.Join(names, ",") != "adp-abandon,adp-adr,adp-capture,adp-closeout,adp-design,adp-implement,adp-list,adp-pr,adp-quickfix,adp-spec,adp-tickets" {
+		t.Errorf("built %v, want [adp-abandon adp-adr adp-capture adp-closeout adp-design adp-implement adp-list adp-pr adp-quickfix adp-spec adp-tickets]", names)
 	}
 }
 
@@ -518,6 +518,35 @@ func TestB8CitedCodes(t *testing.T) {
 		t.Fatalf("errors: %v", errs)
 	}
 	buildReal(t)
+}
+
+// B8 (#86's spec §3.2): as #94's B7 (TestB7NoJSONReference), with
+// adp-capture among the built skills, and the shared body-shape reference,
+// issue-bodies.md, in each skill's references/, byte for byte once stamped.
+func TestB8CaptureBuilt(t *testing.T) {
+	out := buildReal(t)
+	if _, err := os.Stat(filepath.Join(out, "adp-capture", "SKILL.md")); err != nil {
+		t.Errorf("adp-capture: %v", err)
+	}
+	want, ok := sharedFiles(t)["references/issue-bodies.md"]
+	if !ok {
+		t.Fatal("no references/issue-bodies.md in the source")
+	}
+	want = bytes.ReplaceAll(want, []byte(versionPlaceholder), []byte(adp.Version()))
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		got, err := os.ReadFile(filepath.Join(out, e.Name(), "references", "issue-bodies.md"))
+		if err != nil {
+			t.Errorf("%s: %v", e.Name(), err)
+			continue
+		}
+		if !bytes.Equal(got, want) {
+			t.Errorf("%s/references/issue-bodies.md differs from the stamped source", e.Name())
+		}
+	}
 }
 
 // B9, B10: a SKILL.md or a reference citing a code the CLI doesn't give

@@ -60,5 +60,5 @@ Then give the PR's number and URL, and say that once it merges, `adp-closeout` o
 
 Give the quickfix ticket's number. Then say:
 
-- Implementation is ad hoc, or through `adp-implement` on the ticket, in whatever PRs it takes. Each PR names the ticket in its `ADP-Ticket:` line, and has no closing-keyword phrase.
+- Implementation is ad hoc, with each PR opened through `adp-pr`, or through `adp-implement` on the ticket, in whatever PRs it takes. Each PR names the ticket in its `ADP-Ticket:` line, and has no closing-keyword phrase.
 - `adp-closeout` on the ticket closes it once its work is merged.

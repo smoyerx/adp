@@ -19,7 +19,7 @@ Run `adp spec --json --skill-version {{adp-version}}` for new work, or `adp spec
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
-    - a change whose spec has merged (`spec-merged`), which is how a merged spec is amended: by a normal PR opened with `adp pr --ticket <N>`, not by this skill;
+    - a change whose spec has merged (`spec-merged`), which is how a merged spec is amended: by a normal PR naming the change ticket, opened with `adp-pr`, not by this skill;
     - a quickfix or slice ticket (`spec-adp-ticket`);
     - a closed issue (`spec-closed`).
 - **With `<N>`, a null `folder` and no report:** the input isn't taken. Report each finding with its hint, and stop.
@@ -87,4 +87,4 @@ Give the change ticket's number and the PR's number and URL. Then say:
 
 - The spec is approved when the PR merges. A reviewer can ask for the folder to move to another scope before then.
 - Once it merges, the change is Designing, and its next step is `adp-design` on the change ticket.
-- To change the spec after it merges, open a normal PR naming the change ticket, with `adp pr --ticket <N>`.
+- To change the spec after it merges, open a normal PR naming the change ticket, with `adp-pr`.

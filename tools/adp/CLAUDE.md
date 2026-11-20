@@ -1,6 +1,6 @@
 # Working on ADP
 
-Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/` and the two root files listed under Location independence in `docs/changes/1-adp-cli-read-only-status-queries/design.md`. Run every command below from `tools/adp`.
+Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which Location independence in `docs/changes/1-adp-cli-read-only-status-queries/design.md` lists, and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
 
 ## Where things are
 

@@ -42,11 +42,15 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes. (Needs attention)
 
+**Home repository** — The repository ADP lives in, whose PRs run ADP's tests and receive the remote tier's results. It is configuration, never named in ADP's code. Contrast *throwaway repository*. (#51's spec §2.10)
+
 **Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (Implementation; #32's spec §2.2)
 
 **JSON reference document** — The YAML files in the `adp` CLI's source that describe each field of its `--json` output: the single, tested source of the reference section's descriptions, read by whoever writes or changes a skill. Not in the bundle; no skill reads it at run time. (Packaging; #94's spec §2.3)
 
 **Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name. (Issue kinds)
+
+**Local tier** — The tests that use only fixtures they create and ADP's own source tree, never GitHub or the repository around them, and write nothing. They run on a laptop and in the home repository's PR checks. *Avoid:* offline tests, which says how they're run, not what they may touch. Contrast *remote tier*. (#51's spec §2.1)
 
 **Metadata line** — A line on GitHub that ADP reads: `ADP-Ticket:` in a PR's description, or `ADP-Slice:` in a slice ticket's body. One line per fact, read strictly. Everything else ADP writes on GitHub is for people and is never read. (Metadata lines)
 
@@ -59,6 +63,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (Issue kinds, the principle *A genuinely lighter path*)
 
 **Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there. *Avoid:* JSON reference document, its source. (Packaging; #94's spec §2.1)
+
+**Remote tier** — The tests that reach GitHub. Each run creates a throwaway repository in the test organization, sets it up, runs its suites there and deletes it. Contrast *local tier*. (#51's spec §2.2)
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (Needs attention; #32's spec §2.3)
 
@@ -77,6 +83,10 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (Status)
 
 **Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (Status)
+
+**Test organization** — The GitHub organization the remote tier creates its throwaway repositories in. A dedicated one is recommended. It is configuration, never named in ADP's code. (#51's spec §2.4)
+
+**Throwaway repository** — A repository the remote tier creates for one run, marks as its own and deletes when the run ends. Only a repository with that mark is ever deleted. *Avoid:* scratch repository, which persists. (#51's spec §2.4)
 
 **Warning** — Something a skill names, with its hint, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing. (Tickets)
 

@@ -68,6 +68,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (Needs attention; #32's spec §2.3)
 
+**Runner repository** — The repository in the test organization where every remote-tier run executes, holding the tier's write credentials. It is never marked, and never deleted by the tier. It is configuration, never named in ADP's code. Contrast *home repository* and *throwaway repository*. (#51's design)
+
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*. (CLI spec §3)
 
 **Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely. (Scope)

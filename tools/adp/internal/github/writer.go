@@ -229,12 +229,53 @@ func (w *Writer) Assign(ctx context.Context, _ model.Repo, n int) error {
 	if err := w.lookupAssign(ctx, n); err != nil {
 		return err
 	}
+	return w.addAssignee(ctx, n, w.viewerID, "the current user")
+}
+
+// AssignUser adds the user with login to issue n's assignees, through the
+// same mutation as Assign; GitHub keeps the issue's other assignees. The
+// contract suite uses it, since an App's token has no user of its own to
+// assign (ADR 51-short-lived-app-tokens-for-remote-tests).
+func (w *Writer) AssignUser(ctx context.Context, n int, login string) error {
+	const q = `query($owner: String!, $name: String!, $number: Int!, $login: String!) {
+  user(login: $login) { id }
+  repository(owner: $owner, name: $name) { id issue(number: $number) { id } }
+}`
+	var resp struct {
+		User       *struct{ ID string }
+		Repository *struct {
+			ID    string
+			Issue *struct{ ID string }
+		}
+	}
+	err := w.client.DoWithContext(ctx, q, map[string]any{"owner": w.owner, "name": w.name, "number": n, "login": login}, &resp)
+	var gqlErr *api.GraphQLError
+	switch {
+	case errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "repository.issue"):
+		return &model.NotIssueError{Number: n}
+	case errors.As(err, &gqlErr) && gqlErr.Match("NOT_FOUND", "user"):
+		return fmt.Errorf("no GitHub user %q", login)
+	case err != nil:
+		return readError("ids for the write", err)
+	case resp.Repository == nil:
+		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
+	case resp.Repository.Issue == nil:
+		return &model.NotIssueError{Number: n}
+	case resp.User == nil:
+		return fmt.Errorf("no GitHub user %q", login)
+	}
+	w.repoID, w.issues[n] = resp.Repository.ID, resp.Repository.Issue.ID
+	return w.addAssignee(ctx, n, resp.User.ID, login)
+}
+
+// addAssignee sends the one addAssigneesToAssignable both assign writes use.
+func (w *Writer) addAssignee(ctx context.Context, n int, userID, who string) error {
 	const q = `mutation($input: AddAssigneesToAssignableInput!) { addAssigneesToAssignable(input: $input) { clientMutationId } }`
-	input := map[string]any{"assignableId": w.issues[n], "assigneeIds": []string{w.viewerID}}
+	input := map[string]any{"assignableId": w.issues[n], "assigneeIds": []string{userID}}
 	var resp struct {
 		AddAssigneesToAssignable struct{ ClientMutationID *string }
 	}
-	return w.mutate(ctx, fmt.Sprintf("assigning the current user to #%d", n), q, map[string]any{"input": input}, &resp)
+	return w.mutate(ctx, fmt.Sprintf("assigning %s to #%d", who, n), q, map[string]any{"input": input}, &resp)
 }
 
 // lookupIssue reads issue n's id, unless it is already known.

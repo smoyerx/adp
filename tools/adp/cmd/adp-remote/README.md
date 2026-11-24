@@ -46,7 +46,7 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Actions | Read | list the stub `adp-check`'s runs |
     | Metadata | Read | required by GitHub |
 
-    Install it on the organization, on **all repositories**. Generate a private key.
+    Generate a private key, which GitHub asks for before the App can be installed, and set it as the runner repository's `ADP_RUNNER_APP_KEY` (Configuration, below). Then install it on the organization, on **all repositories**.
 4. **Create the dispatch App,** installable on any account, since it's installed on the home repository's account and on the organization. Its page is public, so give the runner repository's URL as its homepage URL too, never a private home repository's. Uncheck Webhook's Active. Its repository permissions:
 
     | Permission | Access | Why |
@@ -56,7 +56,7 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Contents | Read | check out the commit under test, when the home repository is private |
     | Metadata | Read | required by GitHub |
 
-    Install it on **only the home repository** and on **only the runner repository**. Generate a private key.
+    Generate a private key, which GitHub asks for before the App can be installed, and set it as `ADP_DISPATCH_APP_KEY` in both the home repository and the runner repository (Configuration, below). Then install it on **only the home repository** and on **only the runner repository**.
 5. **Add the two assignable users** as members of the organization:
     - **a machine user:** a GitHub account with no credentials stored anywhere. It never signs in after accepting the invitation, and no token or password of it is kept (ADR `51-short-lived-app-tokens-for-remote-tests`);
     - **a human member,** such as the organization's owner.

@@ -39,7 +39,7 @@ Change #3, ADP release and installation, publishes a release only after a remote
 - **A GitHub App's installation token can create repositories in an organization, but not in a personal account.** So the test organization is an organization.
 - **Rulesets need a public repository on GitHub Free.** The throwaway repositories are public there. They may be private where the plan supports rulesets on private repositories.
 - **The remote tier must stay within GitHub's rate limits.** Primary limits are per token per hour. Secondary limits cover bursts, and are strictest on creating repositories, issues, comments, labels and PRs. Parallel runs in one organization share them.
-- **Before #3, there is no release to install.** The remote tier builds `adp` from the commit under test. #3 replaces that step with `adp install` from the candidate's release artifacts.
+- **Before #3, there are no release artifacts.** The remote tier builds `adp` directly from the commit under test. #3 changes that step, so that the run builds release artifacts from the commit under test, as a release does, and runs `adp install` from them. Every run then tests what a release ships, including installation.
 
 ### Open questions
 
@@ -84,7 +84,7 @@ A run is started for one commit of ADP, the *commit under test*, and for the sui
 
 1. **Create the throwaway repository** in the test organization: public on GitHub Free, private where the plan supports rulesets on private repositories. Mark it as the tier's own (§2.4).
 2. **Set it up** as the suites need, including everything the contract suite's by-hand setup does today: ADP's labels, the stub `adp-check` workflow, a ruleset requiring `adp-check` on the default branch with no bypass actors, the issue templates, and a second assignable user.
-3. **Build `adp`** from the commit under test. Installing from release artifacts, with `adp install`, is #3's, and replaces this step when #3 delivers it.
+3. **Build `adp`** directly from the commit under test. #3 changes this step, so that the run builds release artifacts from the commit under test, as a release does, and runs `adp install` from them (§1 Constraints).
 4. **Create the fixtures** the suites need, once per run, shared across the suites that can use them, and kept small.
 
 Then it runs the suites and deletes the repository, whether the run passed or failed.
@@ -154,7 +154,7 @@ The remote tier's tests stay within GitHub's rate limits:
 
 ### 2.12 Out of scope
 
-- **Installing from release artifacts** in the run's setup, and the release gate itself, which are #3's.
+- **Building release artifacts from the commit under test and installing from them** in the run's setup, and the release gate itself, which are #3's.
 - **Suites for areas no suite covers yet:** ADP's write tests, skill tests and routing tests, and the inventory of every suite's coverage and gaps. These are #152's.
 - **Archiving smoyerx/adp-scratch** (§2.7).
 - **Choosing which checks the home repository's ruleset requires** (§2.8).

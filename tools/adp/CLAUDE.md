@@ -20,7 +20,7 @@ go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 ```
 
 - `.claude/skills/adp-*` is generated and gitignored. Edit `skills/` and `references/` here, never the installed copy, then rebuild it.
-- `-tags contract` (`internal/contract`) is the GitHub contract suite, run by hand against a scratch repository. `-tags live` (`internal/live`) runs read-only against this repository, by hand or in `adp-live.yml`. Each has a README with setup and commands.
+- `-tags contract` (`internal/contract`) is the GitHub contract suite, in the remote tier: it runs only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`. `-tags live` (`internal/live`) runs read-only against this repository, by hand or in `adp-live.yml`. Each has a README with setup and commands.
 
 ## ADP is built with ADP
 

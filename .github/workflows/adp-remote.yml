@@ -1,0 +1,92 @@
+# Starts ADP's remote tier (#51's design, The home repository's workflow).
+# It creates each suite's check on the commit under test as queued, then
+# dispatches the runner repository's adp-runner.yml, which runs the suites in
+# a throwaway repository and completes the checks. This repository holds
+# only the dispatch App's key, which can't write to the test organization.
+# tools/adp/cmd/adp-remote/README.md has the one-time setup.
+name: adp-remote
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: The commit to test
+        required: true
+      suites:
+        description: The suites to run, comma separated
+        required: true
+        default: contract
+  # TEMPORARY, for #158's PR only, and removed before it merges:
+  # workflow_dispatch runs only a workflow on the default branch, so S1's PR
+  # shows its first run through this trigger (#51's design, S1).
+  pull_request:
+    paths:
+      - "tools/adp/**"
+      - ".github/workflows/adp-remote.yml"
+
+permissions: {}
+
+jobs:
+  dispatch:
+    # A PR from a fork gets no remote run (#51's spec §2.12).
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    env:
+      RUNNER: ${{ vars.ADP_REMOTE_RUNNER }}
+      INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha }}
+      INPUT_SUITES: ${{ inputs.suites || 'contract' }}
+    steps:
+      - name: Check the inputs
+        id: in
+        run: |
+          case "$RUNNER" in
+            */*) ;;
+            *) echo "ADP_REMOTE_RUNNER is \"$RUNNER\", not owner/name"; exit 1 ;;
+          esac
+          if ! printf '%s' "$INPUT_COMMIT" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "commit \"$INPUT_COMMIT\" isn't a full commit SHA"; exit 1
+          fi
+          suites=""
+          for s in $(printf '%s' "$INPUT_SUITES" | tr ',' ' '); do
+            case "$s" in
+              contract) suites="$suites $s" ;;
+              *) echo "no suite \"$s\": a run runs contract"; exit 1 ;;
+            esac
+          done
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+          echo "runner_owner=${RUNNER%%/*}" >> "$GITHUB_OUTPUT"
+          echo "runner_name=${RUNNER#*/}" >> "$GITHUB_OUTPUT"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: checks
+        with:
+          app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
+          private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
+          permission-checks: write
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: runner
+        with:
+          app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
+          private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
+          owner: ${{ steps.in.outputs.runner_owner }}
+          repositories: ${{ steps.in.outputs.runner_name }}
+          permission-actions: write
+      - name: Create the checks, queued
+        id: create
+        env:
+          GH_TOKEN: ${{ steps.checks.outputs.token }}
+          SUITES: ${{ steps.in.outputs.suites }}
+        run: |
+          runs=""
+          for s in $SUITES; do
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+              -f name="adp-$s" -f head_sha="$INPUT_COMMIT" -f status=queued --jq .id)
+            runs="${runs:+$runs,}$s=$id"
+          done
+          echo "check_runs=$runs" >> "$GITHUB_OUTPUT"
+      - name: Dispatch the runner
+        env:
+          GH_TOKEN: ${{ steps.runner.outputs.token }}
+          CHECK_RUNS: ${{ steps.create.outputs.check_runs }}
+        run: |
+          gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS"
+          echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS)"

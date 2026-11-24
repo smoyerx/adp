@@ -158,6 +158,7 @@ The remote tier's tests stay within GitHub's rate limits:
 - **Suites for areas no suite covers yet:** ADP's write tests, skill tests and routing tests, and the inventory of every suite's coverage and gaps. These are #152's.
 - **Archiving smoyerx/adp-scratch** (§2.7).
 - **Choosing which checks the home repository's ruleset requires** (§2.8).
+- **Remote runs on PRs from forks.** A remote run executes the PR's code with write credentials to the test organization, so a fork's PR is untrusted code. Remote runs start only for PRs whose branch is in the home repository. Supporting PRs from forks is a later change, if ADP takes outside contributions.
 
 ### 2.13 Left to `design.md`
 

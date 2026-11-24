@@ -50,8 +50,8 @@ func goodSetup(t *testing.T) Setup {
 		Workflow:       []byte(goodWorkflow),
 		Labels:         []string{"bug", "adp:change", "adp:quickfix"},
 		GhVersion:      "gh version 2.103.3 (2026-10-26)\nhttps://github.com/cli/cli/releases/tag/v2.103.3\n",
-		Viewer:         "scratch-owner",
-		Assignees:      []string{"scratch-owner", "scratch-helper"},
+		Assignees:      []string{"org-owner", "machine-user", "someone"},
+		WantAssignees:  []string{"machine-user", "org-owner"},
 		IssueTemplates: []string{"bug.yml", "config.yml", "feature.md"},
 	}
 }
@@ -75,6 +75,8 @@ func TestProblems(t *testing.T) {
 		}, ""},
 		{"newer gh", func(s *Setup) { s.GhVersion = "gh version 2.110.0 (2027-01-01)" }, ""},
 		{"private", func(s *Setup) { s.Visibility = "PRIVATE" }, "isn't public"},
+		{"private, as configured", func(s *Setup) { s.Visibility, s.WantVisibility = "PRIVATE", "PRIVATE" }, ""},
+		{"public, configured private", func(s *Setup) { s.WantVisibility = "PRIVATE" }, "isn't private"},
 		{"no ruleset", func(s *Setup) { s.Rulesets = nil }, "no active ruleset"},
 		{"ruleset disabled", func(s *Setup) {
 			s.Rulesets = []Ruleset{ruleset(t, func(m map[string]any) { m["enforcement"] = "disabled" })}
@@ -120,13 +122,15 @@ func TestProblems(t *testing.T) {
 		{"label missing", func(s *Setup) { s.Labels = []string{"adp:change"} }, "adp:quickfix"},
 		{"old gh", func(s *Setup) { s.GhVersion = "gh version 2.99.0 (2026-06-01)" }, "2.103.3"},
 		{"unreadable gh version", func(s *Setup) { s.GhVersion = "" }, "2.103.3"},
-		{"no other assignable user", func(s *Setup) { s.Assignees = []string{"scratch-owner"} }, "step 6"},
-		{"other assignable user differs only in case", func(s *Setup) { s.Assignees = []string{"scratch-owner", "Scratch-Owner"} }, "step 6"},
+		{"assignee differs only in case", func(s *Setup) { s.Assignees = []string{"Org-Owner", "Machine-User"} }, ""},
+		{"machine user not assignable", func(s *Setup) { s.Assignees = []string{"org-owner"} }, `"machine-user"`},
+		{"two assignees not configured", func(s *Setup) { s.WantAssignees = []string{"machine-user"} }, "ADP_ASSIGNEES"},
+		{"same assignee twice", func(s *Setup) { s.WantAssignees = []string{"machine-user", "Machine-User"} }, "ADP_ASSIGNEES"},
 		{"issue form as .yaml", func(s *Setup) { s.IssueTemplates = []string{"bug.yaml", "config.yml", "feature.md"} }, ""},
-		{"no issue templates", func(s *Setup) { s.IssueTemplates = nil }, "step 7"},
-		{"no issue form", func(s *Setup) { s.IssueTemplates = []string{"config.yml", "feature.md"} }, "step 7"},
-		{"no Markdown template", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "config.yml"} }, "step 7"},
-		{"no config.yml", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "feature.md"} }, "step 7"},
+		{"no issue templates", func(s *Setup) { s.IssueTemplates = nil }, "ISSUE_TEMPLATE"},
+		{"no issue form", func(s *Setup) { s.IssueTemplates = []string{"config.yml", "feature.md"} }, "ISSUE_TEMPLATE"},
+		{"no Markdown template", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "config.yml"} }, "ISSUE_TEMPLATE"},
+		{"no config.yml", func(s *Setup) { s.IssueTemplates = []string{"bug.yml", "feature.md"} }, "ISSUE_TEMPLATE"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -142,8 +146,8 @@ func TestProblems(t *testing.T) {
 			if len(got) != 1 || !strings.Contains(got[0], tt.want) {
 				t.Fatalf("want one problem containing %q, got %q", tt.want, got)
 			}
-			if !strings.Contains(got[0], "README") {
-				t.Errorf("problem %q doesn't point to the README", got[0])
+			if !strings.Contains(got[0], "cmd/adp-remote/README.md") {
+				t.Errorf("problem %q doesn't point to adp-remote's README", got[0])
 			}
 		})
 	}
@@ -154,12 +158,5 @@ func TestProblemsListsEveryProblem(t *testing.T) {
 	s.Visibility, s.Rulesets, s.Workflow = "PRIVATE", nil, nil
 	if got := s.Problems(); len(got) != 3 {
 		t.Fatalf("want 3 problems, got %q", got)
-	}
-}
-
-func TestOtherAssignee(t *testing.T) {
-	s := goodSetup(t)
-	if got := s.OtherAssignee(); got != "scratch-helper" {
-		t.Errorf("OtherAssignee = %q, want scratch-helper", got)
 	}
 }

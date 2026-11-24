@@ -4,32 +4,30 @@ package contract
 
 import (
 	"context"
-	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
 	"adp/internal/github"
+	"adp/internal/model"
 )
 
 // The reader's batch of issues by number stays under GitHub's limit of
 // 500,000 possible nodes in one query (design.md, The GitHub reader,
-// Paging). GitHub works the count out from the query's page sizes, so any
-// existing issues will do.
+// Paging). GitHub works the count out from the query's page sizes before it
+// runs the query, so the numbers needn't be issues: a batch GitHub accepts
+// gives issues or a NotIssueError, and one it refuses gives neither.
 func TestReaderIssueBatchFitsNodeLimit(t *testing.T) {
 	rec := newRecorder(t)
-	out := gh(t, "issue", "list", "--state", "all", "--limit", num(github.IssuesPerQuery), "--json", "number")
-	var list []struct{ Number int }
-	if err := json.Unmarshal([]byte(out), &list); err != nil {
-		t.Fatalf("gh issue list: %v\n%s", err, out)
-	}
-	if len(list) < github.IssuesPerQuery {
-		t.Fatalf("the scratch repository has %d issues; this test needs %d", len(list), github.IssuesPerQuery)
-	}
 	var ns []int
-	for _, i := range list {
-		ns = append(ns, i.Number)
+	for n := 1; n <= github.IssuesPerQuery; n++ {
+		ns = append(ns, n)
 	}
-	readIssues(t, rec, ns...)
+	_, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).Issues(context.Background(), ns)
+	var nie *model.NotIssueError
+	if err != nil && !errors.As(err, &nie) {
+		t.Fatalf("reader: %v", err)
+	}
 	if len(rec.log) != 1 {
 		t.Errorf("the reader sent %d queries for %d issues, want 1", len(rec.log), len(ns))
 	}
@@ -37,10 +35,10 @@ func TestReaderIssueBatchFitsNodeLimit(t *testing.T) {
 
 // A page of the reader's list of open issues by label stays under the same
 // limit. GitHub works the count out from the page sizes, so the page is
-// refused, if at all, whatever issues the scratch repository has open.
+// refused, if at all, whatever issues the repository has open.
 func TestReaderLabelPageFitsNodeLimit(t *testing.T) {
 	rec := newRecorder(t)
-	if _, _, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Overview(context.Background(), nil); err != nil {
+	if _, _, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).Overview(context.Background(), nil); err != nil {
 		t.Fatalf("reader: %v", err)
 	}
 	pages := 0

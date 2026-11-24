@@ -21,7 +21,7 @@ import (
 // together (#32's design, GitHub seam).
 
 func newWriter(rec *recorder) *github.Writer {
-	return github.NewWriter(rec, scratch.repo.Owner, scratch.repo.Name)
+	return github.NewWriter(rec, testRepo.repo.Owner, testRepo.repo.Name)
 }
 
 func mutations(rec *recorder) int {
@@ -34,25 +34,15 @@ func mutations(rec *recorder) int {
 	return n
 }
 
-// closeLater closes issue n as not planned when the test ends.
-func closeLater(t *testing.T, n int) {
-	t.Cleanup(func() {
-		if out, err := ghRun("issue", "close", num(n), "--reason", "not planned"); err != nil {
-			t.Logf("couldn't close #%d: %v\n%s", n, err, out)
-		}
-	})
-}
-
 // #32's spec §2.11: creating an issue with a title, body and label in one
 // request returns its number, and the issue has exactly that label.
 func TestWriterCreatesIssueWithLabelInOneRequest(t *testing.T) {
 	rec := newRecorder(t)
-	title, body := scratch.tag+": writer creates a quickfix ticket", "Body line one.\n\nBody line two."
+	title, body := "writer creates a quickfix ticket", "Body line one.\n\nBody line two."
 	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body, Label: model.LabelQuickfix})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}
-	closeLater(t, n)
 	if got := mutations(rec); got != 1 {
 		t.Errorf("sent %d mutations, want one request", got)
 	}
@@ -86,39 +76,35 @@ func TestWriterAddLabelKeepsOthers(t *testing.T) {
 }
 
 // #32's spec §2.11, the assign half of the second behavior: assigning adds
-// the token's user, the viewer the reader reads, in one mutation.
-func TestWriterAssignAddsViewer(t *testing.T) {
-	n := newIssue(t, "writer assigns the viewer", "")
+// the user named, in one mutation. A run's token is an App's, which has no
+// user to assign, so the writer assigns the machine user by login through
+// the mutation adp implement sends (ADR 51-short-lived-app-tokens-for-remote-tests).
+func TestWriterAssignAddsUser(t *testing.T) {
+	n := newIssue(t, "writer assigns a user", "")
 	rec := newRecorder(t)
-	viewer, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Viewer(context.Background())
-	if err != nil {
-		t.Fatalf("Viewer: %v", err)
-	}
-	if err := newWriter(rec).Assign(context.Background(), model.Repo{}, n); err != nil {
-		t.Fatalf("Assign: %v", err)
+	if err := newWriter(rec).AssignUser(context.Background(), n, machineUser()); err != nil {
+		t.Fatalf("AssignUser: %v", err)
 	}
 	if got := mutations(rec); got != 1 {
 		t.Errorf("sent %d mutations, want one", got)
 	}
-	if got := readIssues(t, rec, n)[n].Assignees; !slices.Equal(got, []string{viewer}) {
-		t.Errorf("assignees %q, want [%s]", got, viewer)
+	if got := readIssues(t, rec, n)[n].Assignees; len(got) != 1 || !strings.EqualFold(got[0], machineUser()) {
+		t.Errorf("assignees %q, want [%s]", got, machineUser())
 	}
 }
 
 // #32's spec §2.11: assigning keeps the issue's other assignees.
 func TestWriterAssignKeepsOthers(t *testing.T) {
-	other := otherAssignee()
-	n := newIssue(t, "writer assigns, keeping others", "", "--assignee", other)
+	n := newIssue(t, "writer assigns, keeping others", "", "--assignee", humanMember())
 	rec := newRecorder(t)
-	viewer, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Viewer(context.Background())
-	if err != nil {
-		t.Fatalf("Viewer: %v", err)
+	if err := newWriter(rec).AssignUser(context.Background(), n, machineUser()); err != nil {
+		t.Fatalf("AssignUser: %v", err)
 	}
-	if err := newWriter(rec).Assign(context.Background(), model.Repo{}, n); err != nil {
-		t.Fatalf("Assign: %v", err)
+	var got []string
+	for _, a := range readIssues(t, rec, n)[n].Assignees {
+		got = append(got, strings.ToLower(a))
 	}
-	got := slices.Clone(readIssues(t, rec, n)[n].Assignees)
-	want := []string{other, viewer}
+	want := []string{strings.ToLower(humanMember()), strings.ToLower(machineUser())}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {
@@ -133,11 +119,11 @@ func TestWriterAssignKeepsOthers(t *testing.T) {
 func TestWriterCreatesPR(t *testing.T) {
 	ctx := context.Background()
 	ticket := newIssue(t, "ticket", "Ticket.")
-	branch := newBranch(t, fmt.Sprintf("adp-contract-create-pr-%d", time.Now().UnixNano()), scratch.branch)
-	putFile(t, branch, "contract/"+branch+".txt", scratch.tag+"\n")
+	branch := newBranch(t, fmt.Sprintf("adp-contract-create-pr-%d", time.Now().UnixNano()), testRepo.branch)
+	putFile(t, branch, "contract/"+branch+".txt", branch+"\n")
 
 	rec := newRecorder(t)
-	reader := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+	reader := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name)
 	want := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
 	if got, err := reader.BranchHead(ctx, branch); err != nil || got != want {
 		t.Errorf("BranchHead(%s) = %q, %v; want %q", branch, got, err, want)
@@ -146,18 +132,13 @@ func TestWriterCreatesPR(t *testing.T) {
 		t.Errorf("BranchHead of a missing branch = %q, %v; want none", got, err)
 	}
 
-	title := scratch.tag + ": writer opens a PR"
+	title := "writer opens a PR"
 	body := "## Metadata\nADP-Ticket: #" + num(ticket) + "\n\n## Description\n\nOpened by the contract suite.\n"
 	before := mutations(rec)
-	ref, err := newWriter(rec).CreatePR(ctx, model.Repo{}, model.NewPR{Base: scratch.branch, Head: branch, Title: title, Body: body})
+	ref, err := newWriter(rec).CreatePR(ctx, model.Repo{}, model.NewPR{Base: testRepo.branch, Head: branch, Title: title, Body: body})
 	if err != nil {
 		t.Fatalf("CreatePR: %v", err)
 	}
-	t.Cleanup(func() {
-		if out, err := ghRun("pr", "close", num(ref.Number)); err != nil {
-			t.Logf("couldn't close PR #%d: %v\n%s", ref.Number, err, out)
-		}
-	})
 	if got := mutations(rec) - before; got != 1 {
 		t.Errorf("sent %d mutations, want one", got)
 	}
@@ -169,9 +150,9 @@ func TestWriterCreatesPR(t *testing.T) {
 	if err != nil {
 		t.Fatalf("reading PR #%d back: %v", ref.Number, err)
 	}
-	if pr.State != "OPEN" || pr.Base != scratch.branch || pr.Title != title || pr.Body != body {
+	if pr.State != "OPEN" || pr.Base != testRepo.branch || pr.Title != title || pr.Body != body {
 		t.Errorf("PR #%d reads back as %s, base %s, title %q, body %q; want OPEN, %s, %q, %q",
-			ref.Number, pr.State, pr.Base, pr.Title, pr.Body, scratch.branch, title, body)
+			ref.Number, pr.State, pr.Base, pr.Title, pr.Body, testRepo.branch, title, body)
 	}
 	if line := grammar.ParseTicketLine(pr.Body); !line.Names(ticket) {
 		t.Errorf("the description's ADP-Ticket: line reads as %+v, want #%d", line, ticket)

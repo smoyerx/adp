@@ -28,7 +28,7 @@ func TestClosingPhrasesCloseIssues(t *testing.T) {
 	body := "ADP-Ticket: #" + num(ticket) + "\n\nCloses #" + num(byLine) +
 		"\n\nOnce this merges, `closeout` can close #" + num(byProse) + " too.\n"
 	p, branch := newPRWithFiles(t, "closing", body, map[string]string{fmt.Sprintf("contract/closing-%d.txt", time.Now().UnixNano()): "A second commit.\n"})
-	gh(t, "pr", "edit", num(p), "--title", scratch.tag+": Fix #"+num(byTitle))
+	gh(t, "pr", "edit", num(p), "--title", "Fix #"+num(byTitle))
 	mergePR(t, p)
 
 	oid := strings.TrimSpace(gh(t, "pr", "view", num(p), "--json", "mergeCommit", "--jq", ".mergeCommit.oid"))

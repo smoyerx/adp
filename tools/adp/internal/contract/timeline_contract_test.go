@@ -18,8 +18,8 @@ import (
 
 // newPR opens a PR against the default branch, from a new branch with one
 // new file, made through the API so no clone is needed. Its number is read
-// from gh's output. When the test ends, the PR is closed if still open, and
-// its branch is deleted.
+// from gh's output. The PR and its branch stay when the test ends: the run
+// deletes the repository.
 func newPR(t *testing.T, name, body string) int {
 	t.Helper()
 	n, _ := newPRWithFiles(t, name, body, nil)
@@ -31,14 +31,9 @@ func newPR(t *testing.T, name, body string) int {
 func newPRWithFiles(t *testing.T, name, body string, files map[string]string) (int, string) {
 	t.Helper()
 	branch := fmt.Sprintf("adp-contract-%s-%d", name, time.Now().UnixNano())
-	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+scratch.branch, "--jq", ".object.sha"))
+	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+testRepo.branch, "--jq", ".object.sha"))
 	gh(t, "api", "-X", "POST", "repos/{owner}/{repo}/git/refs", "-f", "ref=refs/heads/"+branch, "-f", "sha="+sha)
-	t.Cleanup(func() {
-		if out, err := ghRun("api", "-X", "DELETE", "repos/{owner}/{repo}/git/refs/heads/"+branch); err != nil {
-			t.Logf("couldn't delete branch %s: %v\n%s", branch, err, out)
-		}
-	})
-	content := base64.StdEncoding.EncodeToString([]byte(scratch.tag + "\n"))
+	content := base64.StdEncoding.EncodeToString([]byte(branch + "\n"))
 	gh(t, "api", "-X", "PUT", "repos/{owner}/{repo}/contents/contract/"+branch+".txt",
 		"-f", "message=Add "+branch, "-f", "content="+content, "-f", "branch="+branch)
 	for path, text := range files {
@@ -46,19 +41,12 @@ func newPRWithFiles(t *testing.T, name, body string, files map[string]string) (i
 			"-f", "message=Add "+path, "-f", "content="+base64.StdEncoding.EncodeToString([]byte(text)), "-f", "branch="+branch)
 	}
 
-	out := strings.TrimSpace(gh(t, "pr", "create", "--base", scratch.branch, "--head", branch,
-		"--title", scratch.tag+": "+name, "--body", body))
+	out := strings.TrimSpace(gh(t, "pr", "create", "--base", testRepo.branch, "--head", branch,
+		"--title", name, "--body", body))
 	n, err := strconv.Atoi(out[strings.LastIndex(out, "/")+1:])
 	if err != nil {
 		t.Fatalf("no PR number in gh's output %q", out)
 	}
-	t.Cleanup(func() {
-		if state, _ := ghRun("pr", "view", num(n), "--json", "state", "--jq", ".state"); strings.TrimSpace(state) == "OPEN" {
-			if out, err := ghRun("pr", "close", num(n)); err != nil {
-				t.Logf("couldn't close PR #%d: %v\n%s", n, err, out)
-			}
-		}
-	})
 	return n, branch
 }
 
@@ -99,7 +87,7 @@ func mergePR(t *testing.T, n int) {
 // few seconds after the edit. It returns the last read.
 func timeline(t *testing.T, rec *recorder, ok func(map[int][]model.PR) bool, tickets ...int) map[int][]model.PR {
 	t.Helper()
-	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+	r := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name)
 	deadline := time.Now().Add(90 * time.Second)
 	for {
 		got, err := r.Timeline(context.Background(), tickets)
@@ -126,7 +114,7 @@ func find(prs []model.PR, n int) (model.PR, bool) {
 // has reports whether prs has PR n in the given state with the given body.
 func has(prs []model.PR, n int, state, body string) bool {
 	p, ok := find(prs, n)
-	return ok && p.State == state && p.Body == body && p.Base == scratch.branch
+	return ok && p.State == state && p.Body == body && p.Base == testRepo.branch
 }
 
 // Spec §2.11: editing a PR's description to add ADP-Ticket: #N, or to
@@ -160,13 +148,13 @@ func TestEditingFieldRecordsCrossReference(t *testing.T) {
 
 	// The reader's list of open PRs gives the same current state, base and
 	// description.
-	open, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).OpenPRs(context.Background())
+	open, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).OpenPRs(context.Background())
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}
 	for _, p := range []int{added, corrected} {
 		if !has(open, p, "OPEN", body) {
-			t.Errorf("reader: the open PRs lack #%d, open on %s with its current description: %+v", p, scratch.branch, open)
+			t.Errorf("reader: the open PRs lack #%d, open on %s with its current description: %+v", p, testRepo.branch, open)
 		}
 	}
 }
@@ -184,7 +172,7 @@ func TestMergedPRReportsMergedAndClosesNothing(t *testing.T) {
 
 	got := timeline(t, rec, func(m map[int][]model.PR) bool { return has(m[ticket], p, "MERGED", body) }, ticket)
 	if !has(got[ticket], p, "MERGED", body) {
-		t.Errorf("#%d's timeline lacks PR #%d as MERGED into %s: %+v", ticket, p, scratch.branch, got[ticket])
+		t.Errorf("#%d's timeline lacks PR #%d as MERGED into %s: %+v", ticket, p, testRepo.branch, got[ticket])
 	}
 	if i := readIssues(t, rec, ticket)[ticket]; i.State != "OPEN" {
 		t.Errorf("merging PR #%d left #%d %s, want OPEN: a plain ADP-Ticket: line closed it", p, ticket, i.State)

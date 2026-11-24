@@ -95,7 +95,7 @@ func TestCheckRerunsOnEdited(t *testing.T) {
 	want = append(want, "success")
 	check("editing the description to a valid field")
 
-	gh(t, "pr", "edit", num(p), "--title", scratch.tag+": reruns, retitled")
+	gh(t, "pr", "edit", num(p), "--title", "reruns, retitled")
 	want = append(want, "success")
 	check("a title-only edit")
 
@@ -169,14 +169,14 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 		`contract/docs/changes/2-a "b"/notes.md`: "notes: ü\n",
 	}
 	p, branch := newPRWithFiles(t, "files", "ADP-Ticket: none", files)
-	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+	r := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name)
 	pr, err := r.PR(context.Background(), p)
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}
 	head := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
-	if pr.Number != p || pr.State != "OPEN" || pr.Base != scratch.branch || pr.Body != "ADP-Ticket: none" || pr.HeadOID != head {
-		t.Errorf("PR = %+v, want #%d, OPEN, base %s, its description, head %s", pr, p, scratch.branch, head)
+	if pr.Number != p || pr.State != "OPEN" || pr.Base != testRepo.branch || pr.Body != "ADP-Ticket: none" || pr.HeadOID != head {
+		t.Errorf("PR = %+v, want #%d, OPEN, base %s, its description, head %s", pr, p, testRepo.branch, head)
 	}
 	var paths []string
 	for path := range files {
@@ -211,14 +211,14 @@ func TestReaderReadsPRHeadTree(t *testing.T) {
 		"contract/libs/a b/docs/adr/README.md": "# ADRs\n",
 	}
 	p, _ := newPRWithFiles(t, "tree", "ADP-Ticket: none", files)
-	pr, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).PR(ctx, p)
+	pr, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).PR(ctx, p)
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}
-	if want := scratch.repo.Owner + "/" + scratch.repo.Name; pr.HeadRepo != want {
+	if want := testRepo.repo.Owner + "/" + testRepo.repo.Name; pr.HeadRepo != want {
 		t.Fatalf("HeadRepo = %q, want %q", pr.HeadRepo, want)
 	}
-	got, err := github.HeadTree(ctx, scratch.rest, p, pr.HeadRepo, pr.HeadOID)
+	got, err := github.HeadTree(ctx, testRepo.rest, p, pr.HeadRepo, pr.HeadOID)
 	if err != nil {
 		t.Fatalf("HeadTree: %v", err)
 	}
@@ -236,7 +236,7 @@ func TestReaderReadsPRHeadTree(t *testing.T) {
 	// GitHub gives truncated on every response, so HeadTree can tell a
 	// partial list from a whole one.
 	var raw map[string]any
-	if err := scratch.rest.DoWithContext(ctx, "GET",
+	if err := testRepo.rest.DoWithContext(ctx, "GET",
 		fmt.Sprintf("repos/%s/git/trees/%s?recursive=1", pr.HeadRepo, pr.HeadOID), nil, &raw); err != nil {
 		t.Fatalf("trees API: %v", err)
 	}
@@ -253,7 +253,7 @@ func TestReaderTellsIssuesAndPRsApart(t *testing.T) {
 	i := newIssue(t, "issue", "An issue.")
 	p := newPR(t, "pr", "ADP-Ticket: none")
 	missing := max(i, p) + 100000
-	r := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name)
+	r := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name)
 
 	for _, c := range []struct {
 		n    int
@@ -294,7 +294,7 @@ func TestReaderReadsPRChangeTypes(t *testing.T) {
 	stamp := time.Now().UnixNano()
 	dir := fmt.Sprintf("contract/types-%d", stamp)
 	text := strings.Repeat("A line that stays the same, so GitHub sees a rename.\n", 20)
-	base := newBranch(t, fmt.Sprintf("adp-contract-types-base-%d", stamp), scratch.branch)
+	base := newBranch(t, fmt.Sprintf("adp-contract-types-base-%d", stamp), testRepo.branch)
 	putFile(t, base, dir+"/modified.md", "before\n")
 	putFile(t, base, dir+"/deleted.md", "deleted\n")
 	putFile(t, base, dir+"/old-name.md", text)
@@ -305,18 +305,12 @@ func TestReaderReadsPRChangeTypes(t *testing.T) {
 	deleteFile(t, head, dir+"/old-name.md")
 
 	out := strings.TrimSpace(gh(t, "pr", "create", "--base", base, "--head", head,
-		"--title", scratch.tag+": change types", "--body", "ADP-Ticket: none"))
+		"--title", "change types", "--body", "ADP-Ticket: none"))
 	p, err := strconv.Atoi(out[strings.LastIndex(out, "/")+1:])
 	if err != nil {
 		t.Fatalf("no PR number in gh's output %q", out)
 	}
-	t.Cleanup(func() {
-		if out, err := ghRun("pr", "close", num(p)); err != nil {
-			t.Logf("couldn't close PR #%d: %v\n%s", p, err, out)
-		}
-	})
-
-	pr, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).PR(context.Background(), p)
+	pr, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).PR(context.Background(), p)
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}
@@ -332,16 +326,12 @@ func TestReaderReadsPRChangeTypes(t *testing.T) {
 	}
 }
 
-// newBranch creates a branch at from's head, deleted when the test ends.
+// newBranch creates a branch at from's head. It stays when the test ends:
+// the run deletes the repository.
 func newBranch(t *testing.T, name, from string) string {
 	t.Helper()
 	sha := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+from, "--jq", ".object.sha"))
 	gh(t, "api", "-X", "POST", "repos/{owner}/{repo}/git/refs", "-f", "ref=refs/heads/"+name, "-f", "sha="+sha)
-	t.Cleanup(func() {
-		if out, err := ghRun("api", "-X", "DELETE", "repos/{owner}/{repo}/git/refs/heads/"+name); err != nil {
-			t.Logf("couldn't delete branch %s: %v\n%s", name, err, out)
-		}
-	})
 	return name
 }
 

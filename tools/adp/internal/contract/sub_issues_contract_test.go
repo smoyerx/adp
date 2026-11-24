@@ -167,7 +167,7 @@ func TestOneQueryReturnsChangeTicketsWithSubIssues(t *testing.T) {
 		}
 	}
 
-	issues, _, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Overview(context.Background(), nil)
+	issues, _, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).Overview(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}

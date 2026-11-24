@@ -17,14 +17,14 @@ import (
 	"adp/internal/model"
 )
 
-// ghRun runs gh against the scratch repository with the suite's token,
+// ghRun runs gh against the throwaway repository with the suite's token,
 // returning its combined output.
 func ghRun(args ...string) (string, error) {
 	cmd := exec.Command("gh", args...)
 	cmd.Env = append(os.Environ(),
-		"GH_TOKEN="+scratch.token,
-		"GH_HOST="+scratch.repo.Host,
-		"GH_REPO="+scratch.repo.Host+"/"+scratch.repo.Owner+"/"+scratch.repo.Name,
+		"GH_TOKEN="+testRepo.token,
+		"GH_HOST="+testRepo.repo.Host,
+		"GH_REPO="+testRepo.repo.Host+"/"+testRepo.repo.Owner+"/"+testRepo.repo.Name,
 		"GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1",
 	)
 	out, err := cmd.CombinedOutput()
@@ -42,10 +42,11 @@ func gh(t *testing.T, args ...string) string {
 }
 
 // newIssue creates an issue with gh and returns its number, read from gh's
-// output, never assumed. The issue is closed when the test ends.
+// output, never assumed. It stays when the test ends: the run deletes the
+// repository.
 func newIssue(t *testing.T, title, body string, flags ...string) int {
 	t.Helper()
-	args := append([]string{"issue", "create", "--title", scratch.tag + ": " + title, "--body", body}, flags...)
+	args := append([]string{"issue", "create", "--title", title, "--body", body}, flags...)
 	out := strings.TrimSpace(gh(t, args...))
 	lines := strings.Split(out, "\n")
 	url := lines[len(lines)-1]
@@ -53,11 +54,6 @@ func newIssue(t *testing.T, title, body string, flags ...string) int {
 	if err != nil {
 		t.Fatalf("no issue number in gh's output %q", out)
 	}
-	t.Cleanup(func() {
-		if out, err := ghRun("issue", "close", strconv.Itoa(n), "--reason", "not planned"); err != nil {
-			t.Logf("couldn't close #%d: %v\n%s", n, err, out)
-		}
-	})
 	return n
 }
 
@@ -142,7 +138,7 @@ func (r *recorder) DoWithContext(ctx context.Context, query string, vars map[str
 // newRecorder returns a recorder whose raw responses are logged if the test
 // fails.
 func newRecorder(t *testing.T) *recorder {
-	r := &recorder{inner: scratch.gql}
+	r := &recorder{inner: testRepo.gql}
 	t.Cleanup(func() {
 		if t.Failed() {
 			t.Logf("raw GraphQL responses:\n\n%s", strings.Join(r.log, "\n\n"))
@@ -154,7 +150,7 @@ func newRecorder(t *testing.T) *recorder {
 // readIssues reads issues back through the CLI's own GitHub reader.
 func readIssues(t *testing.T, rec *recorder, ns ...int) map[int]*model.Issue {
 	t.Helper()
-	issues, err := github.NewReader(rec, scratch.repo.Owner, scratch.repo.Name).Issues(context.Background(), ns)
+	issues, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).Issues(context.Background(), ns)
 	if err != nil {
 		t.Fatalf("reader: %v", err)
 	}
@@ -172,7 +168,7 @@ func query(t *testing.T, rec *recorder, q string, vars map[string]any, resp any)
 	if vars == nil {
 		vars = map[string]any{}
 	}
-	vars["owner"], vars["name"] = scratch.repo.Owner, scratch.repo.Name
+	vars["owner"], vars["name"] = testRepo.repo.Owner, testRepo.repo.Name
 	if err := rec.DoWithContext(context.Background(), q, vars, resp); err != nil {
 		t.Fatalf("query: %v", err)
 	}

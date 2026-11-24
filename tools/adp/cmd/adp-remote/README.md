@@ -34,7 +34,7 @@ Done once per home repository, by a person who owns the test organization. It's 
 
 1. **Create the test organization.** A free organization is enough. A dedicated one is recommended: it holds only throwaway repositories and the runner repository, so a leaked key or a bug can reach nothing of value (ADR `51-remote-runs-in-a-runner-repository`). Set its **base permission** to **Read** (Settings, Member privileges), so every member can be assigned in every repository.
 2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here.
-3. **Create the runner App,** owned by the organization, with no webhook, installable only on this account. Its repository permissions:
+3. **Create the runner App,** owned by the organization, installable only on this account. GitHub requires a homepage URL, which is only a link on the App's page: give the runner repository's, `https://github.com/<organization>/<runner repository>`. Under Webhook, uncheck Active, so no webhook URL is needed. Its repository permissions:
 
     | Permission | Access | Why |
     |---|---|---|
@@ -47,7 +47,7 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Metadata | Read | required by GitHub |
 
     Install it on the organization, on **all repositories**. Generate a private key.
-4. **Create the dispatch App,** with no webhook, installable on any account, since it's installed on the home repository's account and on the organization. Its repository permissions:
+4. **Create the dispatch App,** installable on any account, since it's installed on the home repository's account and on the organization. Its page is public, so give the runner repository's URL as its homepage URL too, never a private home repository's. Uncheck Webhook's Active. Its repository permissions:
 
     | Permission | Access | Why |
     |---|---|---|

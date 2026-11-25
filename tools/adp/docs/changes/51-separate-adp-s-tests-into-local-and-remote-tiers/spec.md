@@ -68,7 +68,7 @@ It never reaches GitHub, to read or to write. It doesn't use the repository arou
 - `go vet` under every build tag;
 - the bundle and validator tests in `cmd/adp-bundle`, which read only `tools/adp/`'s own source.
 
-**Where it runs:** on a laptop, with no setup beyond Go, and in the home repository's PR checks, as `adp-test.yml` runs it today, on Linux and macOS.
+**Where it runs:** on a laptop, with no setup beyond Go, and in the home repository's PR checks, as `adp-test.yml` runs it today, on Linux. Running it on macOS too is out of scope (§2.12).
 
 **Enforcement.** On at least one OS, the local tier's CI job runs with no GitHub token and no network access, so a test that reaches GitHub, to read or to write, fails there. A test that reads the surrounding repository's git history, outside `tools/adp/`, isn't caught this way. That stays a review question.
 
@@ -158,6 +158,7 @@ The remote tier's tests stay within GitHub's rate limits:
 - **Suites for areas no suite covers yet:** ADP's write tests, skill tests and routing tests, and the inventory of every suite's coverage and gaps. These are #152's.
 - **Archiving smoyerx/adp-scratch** (§2.7).
 - **Choosing which checks the home repository's ruleset requires** (§2.8).
+- **Running the local tier on macOS,** which `adp-test.yml` stopped doing because macOS minutes cost ten times Linux's in a private home repository: #170, Run ADP's local tests on macOS again.
 - **Remote runs on PRs from forks.** A remote run executes the PR's code with write credentials to the test organization, so a fork's PR is untrusted code. Remote runs start only for PRs whose branch is in the home repository. Supporting PRs from forks is a later change, if ADP takes outside contributions.
 
 ### 2.13 Left to `design.md`
@@ -178,7 +179,7 @@ The questions in §1 Open questions; the mark and the age limit; the sweep's sch
 
 | Id | Given | Action | Expect | Checked by |
 |---|---|---|---|---|
-| L1 | A home-repository PR that changes `tools/adp/` | The local tier's CI job | `go vet` under every build tag, `go test ./...` and the bundle tests run, on Linux and macOS; on at least one OS, with no GitHub token and no network | Run |
+| L1 | A home-repository PR that changes `tools/adp/` | The local tier's CI job | `go vet` under every build tag, `go test ./...` and the bundle tests run, on Linux, with no GitHub token and no network | Run |
 | L2 | A local-tier test that calls GitHub, read-only | The local tier's CI job | That test fails in the job with no network | Review: shown once, in the PR that adds the enforcement |
 | L3 | A laptop with Go and no `gh` login | `go vet ./... && go test ./...` from `tools/adp` | Passes | Review |
 

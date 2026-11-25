@@ -139,13 +139,13 @@ The suite's tests don't change what they check (spec §2.6). What changes:
 
 ### The local tier
 
-`adp-test.yml` keeps its matrix. On `ubuntu-latest`, after `go mod download`, `go vet` under every build tag and `go test ./...` run with no network:
+`adp-test.yml` runs on `ubuntu-latest` only (spec §2.12). After `go mod download`, `go vet` under every build tag and `go test ./...` run with no network:
 
 ```bash
 sudo unshare --net -- sh -c 'ip link set lo up && exec sudo -u "$USER" env PATH="$PATH" HOME="$HOME" GOPROXY=off GOFLAGS=-mod=readonly go test ./...'
 ```
 
-Only loopback is up, for `httptest`. No token is in the job's environment, and the job's `permissions` stay `contents: read`. On `macos-latest` the steps run as today. A test that reaches GitHub fails on Linux (L1, L2). L2 is shown once, in S5's PR, by a temporary test that calls `gh api`, removed before merging.
+Only loopback is up, for `httptest`. No token is in the job's environment, and the job's `permissions` stay `contents: read`. A test that reaches GitHub fails (L1, L2). L2 is shown once, in S5's PR, by a temporary test that calls `gh api`, removed before merging.
 
 ### Docs
 

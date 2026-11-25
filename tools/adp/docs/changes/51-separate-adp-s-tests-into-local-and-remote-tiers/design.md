@@ -21,8 +21,8 @@ adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
 
 **Two Apps** (`ADR-51-short-lived-app-tokens-for-remote-tests`):
 
-- **The dispatch App.** Repository permissions: Actions read and write, Checks read and write, Metadata read. It is installed on the home repository only, and on the runner repository only. The home repository holds its key, to dispatch the runner and create checks. The runner repository holds it too, to complete them.
-- **The runner App.** Repository permissions: Administration, Contents, Issues, Pull requests and Workflows, all read and write; Actions read; Metadata read. It is installed on all of the test organization's repositories, and its key is held only by the runner repository. `adp-remote` mints every token the tier uses from it, narrowed when it's minted (below).
+- **The dispatch App.** Repository permissions: Actions read and write, Checks read and write, Contents read, Metadata read. It is installed on the home repository only, and on the runner repository only. The home repository holds its key, to dispatch the runner and create checks. The runner repository holds it too, to check out the commit under test, which a private home repository needs, and to complete the checks, which only the App that created a check can do.
+- **The runner App.** Repository permissions: Administration, Contents, Issues, Pull requests and Workflows, all read and write; Actions read; Metadata read. It is installed on all of the test organization's repositories, and its key is held only by the runner repository. `adp-remote` mints every token for the test organization from it, narrowed when it's minted (below).
 
 **A machine user,** a member of the test organization with no credentials, and **a second human member,** such as the organization's owner, are the two assignable users. The organization's base permission is Read, so both can be assigned in every throwaway repository. The human member filters the assignment emails, through GitHub's custom routing for the organization or a mail filter on its name, as the setup document says.
 
@@ -50,7 +50,7 @@ The changed paths come from the PR's files, through `gh pr diff --name-only`, ra
 
 The runner's workflow is source in ADP, `tools/adp/cmd/adp-remote/adp-runner.yml`, copied once into the runner repository as `.github/workflows/adp-runner.yml` by the one-time setup. It's fixed: its only trigger is `workflow_dispatch`, and its one job, with a 60-minute timeout:
 
-1. checks out the home repository, from the configuration, at the input `commit`, with `persist-credentials: false`;
+1. mints a dispatch App token for the home repository with `actions/create-github-app-token`, and checks out the home repository, from the configuration, at the input `commit`, with it and `persist-credentials: false`;
 2. sets up Go from that commit's `go.mod`;
 3. runs `go run ./cmd/adp-remote run` or `sweep` in the subtree, with the inputs as flags, and the configuration and keys in its environment;
 4. as a last step that always runs, runs `adp-remote finish`, which completes any of the run's checks still not completed as an infrastructure failure, and deletes the run's repository if it remains. That covers a timeout and a cancelled job.
@@ -74,7 +74,7 @@ The setup document covers: creating the organization, with base permission Read;
 
 `cmd/adp-remote` is a Go program in the `adp` module, with three subcommands: `run`, `sweep` and `finish`. Its decisions are pure functions in `internal/remote`, tested in the local tier (Test seams). Its GitHub calls go through `internal/remote`'s client, which mints tokens and retries.
 
-**Tokens.** `internal/remote` signs the App's JWT with RS256, using only the standard library, and mints installation tokens with `POST /app/installations/{id}/access_tokens`, narrowed by `repositories` and `permissions`:
+**Tokens.** `internal/remote` signs the App's JWT with RS256, using only the standard library, and mints installation tokens with `POST /app/installations/{id}/access_tokens`, narrowed by `repositories` and `permissions`. Every token is the runner App's, except the Checks token, which is the dispatch App's:
 
 | Token | Repositories | Permissions | Used by |
 |---|---|---|---|
@@ -155,7 +155,7 @@ Only loopback is up, for `httptest`. No token is in the job's environment, and t
 ## Test seams
 
 - **`internal/remote`'s pure functions,** with table tests in the local tier, named by row: `SweepSelect` (R3, R4), `CheckConfig` against a fake GitHub on `httptest` (R5), `Backoff` and the round tripper against `httptest` responses with `retry-after` and the reset headers (R6), `CapReached` (R7), and the mapping from a suite's exit and error to an outcome. This is the main seam: everything the run decides is decided here.
-- **The remote run itself,** for every Run row. The first run of each kind is seen in the PR that delivers it, through an on-demand run of the PR's head commit, and every later run checks it again through its setup checks (`Setup.Problems`, and the live tests failing on a missing fixture).
+- **The remote run itself,** for every Run row. The first run of each kind is seen in the PR that delivers it, through an on-demand run of the PR's head commit (S1's, through a temporary trigger, as S1's Acceptance says), and every later run checks it again through its setup checks (`Setup.Problems`, and the live tests failing on a missing fixture).
 - **The contract suite's `Setup` tests** (`setup_test.go`) stay in the local tier, updated for the assignees.
 - **Review,** for the Review rows: L2 once, L3, H1 and H2.
 
@@ -164,7 +164,7 @@ Only loopback is up, for `httptest`. No token is in the job's environment, and t
 ### S1: Contract suite runs on demand in a throwaway repository
 
 - **Delivers:** the walking skeleton. `adp-runner.yml`, and the home `adp-remote.yml` with only `workflow_dispatch` and its dispatch job. `adp-remote run` and `finish`: the configuration check, creating the marked repository and setting it up, building `adp`, running the contract suite, completing the `adp-contract` check and deleting the repository. The contract suite on its new environment, with `AssignUser` and the assign tests on named users, its hygiene trimmed, and its README rewritten. `adp-remote`'s README with the one-time setup. The glossary's *GitHub contract suite* amended, and the `tree.json` recording made neutral. The `run` steps S3 needs, the fixtures and the read-only token, are left as clear extension points: S3 fills them.
-- **Acceptance:** R5 passes as a Test row. An on-demand contract run for the PR's head commit creates a marked repository set up as R1 says, with no by-hand step (R1 without the fixtures, which are S3's), completes `adp-contract` on the commit as passed, and deletes the repository. A run whose suite fails, shown once with a temporary failing test, is posted as a test failure and its repository is deleted (R2). C5 holds.
+- **Acceptance:** R5 passes as a Test row. GitHub dispatches `workflow_dispatch` only for a workflow on the default branch, so in this slice's PR the contract run for the PR's head commit comes from a temporary `pull_request` trigger in `adp-remote.yml`, removed before merging. That run creates a marked repository set up as R1 says, with no by-hand step (R1 without the fixtures, which are S3's), completes `adp-contract` on the commit as passed, and deletes the repository. A run whose suite fails, shown once with a temporary failing test, is posted as a test failure and its repository is deleted (R2). C5 holds, shown once this slice merges by an on-demand run for the default branch's head.
 - **Blocked by:** none
 
 ### S2: Contract runs weekly and on PRs that change the suite, with an alert

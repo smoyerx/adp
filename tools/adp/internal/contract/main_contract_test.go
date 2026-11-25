@@ -61,8 +61,9 @@ func setUp(ctx context.Context) error {
 		return err
 	}
 	testRepo.repo, testRepo.token, testRepo.gql, testRepo.rest = repo, token, gql, rest
-	s, err := readSetup(ctx)
-	s.WantAssignees = strings.Fields(strings.ReplaceAll(os.Getenv("ADP_ASSIGNEES"), ",", " "))
+	want := strings.Fields(strings.ReplaceAll(os.Getenv("ADP_ASSIGNEES"), ",", " "))
+	s, err := readSetup(ctx, want)
+	s.WantAssignees = want
 	s.WantVisibility = strings.ToUpper(os.Getenv("ADP_THROWAWAY_VISIBILITY"))
 	if err != nil {
 		return fmt.Errorf("reading %s's setup: %w", name, err)
@@ -75,7 +76,7 @@ func setUp(ctx context.Context) error {
 }
 
 // readSetup reads what Setup.Problems checks. It only reads.
-func readSetup(ctx context.Context) (Setup, error) {
+func readSetup(ctx context.Context, wantAssignees []string) (Setup, error) {
 	var s Setup
 	r := testRepo.repo
 	var q struct {
@@ -136,13 +137,17 @@ func readSetup(ctx context.Context) (Setup, error) {
 		}
 	}
 
-	var assignees []struct{ Login string }
-	if err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees?per_page=100", nil, &assignees); err != nil {
-		return s, err
+	// Each configured login GitHub says can be assigned, asked one by one.
+	for _, login := range wantAssignees {
+		switch err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees/"+url.PathEscape(login), nil, nil); {
+		case err == nil:
+			s.Assignees = append(s.Assignees, login)
+		case errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:
+		default:
+			return s, err
+		}
 	}
-	for _, a := range assignees {
-		s.Assignees = append(s.Assignees, a.Login)
-	}
+	diagnoseAssignees(ctx, base, wantAssignees)
 
 	out, err := exec.CommandContext(ctx, "gh", "--version").Output()
 	if err != nil {
@@ -150,4 +155,41 @@ func readSetup(ctx context.Context) (Setup, error) {
 	}
 	s.GhVersion = string(out)
 	return s, nil
+}
+
+// diagnoseAssignees prints what the run's token sees of each configured
+// login's assignability and membership. TEMPORARY, for #158's PR: it shows
+// why a fresh throwaway repository lists no assignees, and goes before the
+// PR merges.
+func diagnoseAssignees(ctx context.Context, base string, logins []string) {
+	status := func(path string) string {
+		err := testRepo.rest.DoWithContext(ctx, http.MethodGet, path, nil, nil)
+		var he *api.HTTPError
+		switch {
+		case err == nil:
+			return "2xx"
+		case errors.As(err, &he):
+			return fmt.Sprint(he.StatusCode)
+		}
+		return err.Error()
+	}
+	var list []struct{ Login string }
+	listErr := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees?per_page=100", nil, &list)
+	fmt.Fprintf(os.Stderr, "diagnostic: GET %s/assignees lists %v (err %v)\n", base, list, listErr)
+	var q struct {
+		Repository struct {
+			AssignableUsers struct{ Nodes []struct{ Login string } }
+		}
+	}
+	gqlErr := testRepo.gql.DoWithContext(ctx, `query($owner: String!, $name: String!) {
+  repository(owner: $owner, name: $name) { assignableUsers(first: 100) { nodes { login } } }
+}`, map[string]any{"owner": testRepo.repo.Owner, "name": testRepo.repo.Name}, &q)
+	fmt.Fprintf(os.Stderr, "diagnostic: GraphQL assignableUsers %v (err %v)\n", q.Repository.AssignableUsers.Nodes, gqlErr)
+	for _, login := range logins {
+		fmt.Fprintf(os.Stderr, "diagnostic: %s: assignees/%s %s, orgs/%s/members/%s %s, orgs/%s/public_members/%s %s, collaborators/%s/permission %s\n",
+			login, login, status(base+"/assignees/"+url.PathEscape(login)),
+			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/members/"+url.PathEscape(login)),
+			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/public_members/"+url.PathEscape(login)),
+			login, status(base+"/collaborators/"+url.PathEscape(login)+"/permission"))
+	}
 }

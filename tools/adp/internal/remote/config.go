@@ -92,9 +92,12 @@ func LoadConfig(getenv func(string) string) (Config, []string) {
 	return c, p
 }
 
-// RunnerPermissions are the runner App's repository permissions, which
-// the Setup token is narrowed to (cmd/adp-remote/README.md).
+// RunnerPermissions are the runner App's permissions, which the Setup
+// token is narrowed to (cmd/adp-remote/README.md): its repository
+// permissions, and the organization permission members, without which
+// GitHub counts no member with a private membership as assignable.
 var RunnerPermissions = map[string]string{
+	"members":        "read",
 	"administration": "write",
 	"contents":       "write",
 	"issues":         "write",

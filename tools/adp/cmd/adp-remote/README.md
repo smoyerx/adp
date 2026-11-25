@@ -46,6 +46,12 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Actions | Read | list the stub `adp-check`'s runs |
     | Metadata | Read | required by GitHub |
 
+    And one organization permission:
+
+    | Permission | Access | Why |
+    |---|---|---|
+    | Members | Read | see the members' memberships, which are private by default; without it, GitHub counts neither assignable user as assignable to the App |
+
     Generate a private key, which GitHub asks for before the App can be installed, and set it as the runner repository's `ADP_RUNNER_APP_KEY` (Configuration, below). Then install it on the organization, on **all repositories**.
 4. **Create the dispatch App,** owned by the organization too, so both Apps and their keys are managed in one place, and installable on any account, since it's installed on the home repository's account and on the organization. Its page is public, so give the runner repository's URL as its homepage URL too, never a private home repository's. Uncheck Webhook's Active. Its repository permissions:
 

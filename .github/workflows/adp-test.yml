@@ -1,4 +1,6 @@
-# ADP's own CI: the adp CLI's tests, offline, on Linux and macOS.
+# ADP's own CI: the adp CLI's tests, offline, on Linux. macOS is off for
+# now, since its minutes cost ten times Linux's in a private repository;
+# restore macos-latest to the matrix once the remote tier's tests settle.
 name: adp-test
 
 on:
@@ -15,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     defaults:
       run:

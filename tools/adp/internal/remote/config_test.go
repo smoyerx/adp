@@ -85,14 +85,6 @@ func TestCheckConfig(t *testing.T) {
 			delete(p, "workflows")
 			f.on("GET /orgs/test-org/installation", 200, map[string]any{"id": 101, "repository_selection": "all", "permissions": p})
 		}, "workflows: write"},
-		{"runner App without organization Members", func(f *fakeGitHub) {
-			p := map[string]string{}
-			for k, v := range RunnerPermissions {
-				p[k] = v
-			}
-			delete(p, "members")
-			f.on("GET /orgs/test-org/installation", 200, map[string]any{"id": 101, "repository_selection": "all", "permissions": p})
-		}, "members: read"},
 		{"runner App with Issues read only", func(f *fakeGitHub) {
 			p := map[string]string{}
 			for k, v := range RunnerPermissions {

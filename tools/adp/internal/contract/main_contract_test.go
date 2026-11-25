@@ -5,7 +5,6 @@ package contract
 import (
 	"context"
 	"encoding/base64"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -14,7 +13,6 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/repository"
@@ -139,17 +137,20 @@ func readSetup(ctx context.Context, wantAssignees []string) (Setup, error) {
 		}
 	}
 
-	// Each configured login GitHub says can be assigned, asked one by one.
+	// Each configured login with access to the repository. An App's token
+	// can't ask GitHub who is assignable: its assignee endpoints list no
+	// one, though assigning works, so the access is what's checked.
 	for _, login := range wantAssignees {
-		switch err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees/"+url.PathEscape(login), nil, nil); {
-		case err == nil:
+		var perm struct{ Permission string }
+		err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/collaborators/"+url.PathEscape(login)+"/permission", nil, &perm)
+		switch {
+		case err == nil && perm.Permission != "" && perm.Permission != "none":
 			s.Assignees = append(s.Assignees, login)
-		case errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:
+		case err == nil, errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound:
 		default:
 			return s, err
 		}
 	}
-	diagnoseAssignees(ctx, base, wantAssignees)
 
 	out, err := exec.CommandContext(ctx, "gh", "--version").Output()
 	if err != nil {
@@ -157,68 +158,4 @@ func readSetup(ctx context.Context, wantAssignees []string) (Setup, error) {
 	}
 	s.GhVersion = string(out)
 	return s, nil
-}
-
-// diagnoseAssignees prints what the run's token sees of each configured
-// login's assignability and membership. TEMPORARY, for #158's PR: it shows
-// why a fresh throwaway repository lists no assignees, and goes before the
-// PR merges.
-func diagnoseAssignees(ctx context.Context, base string, logins []string) {
-	status := func(path string) string {
-		err := testRepo.rest.DoWithContext(ctx, http.MethodGet, path, nil, nil)
-		var he *api.HTTPError
-		switch {
-		case err == nil:
-			return "2xx"
-		case errors.As(err, &he):
-			return fmt.Sprint(he.StatusCode)
-		}
-		return err.Error()
-	}
-	var list []struct{ Login string }
-	listErr := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/assignees?per_page=100", nil, &list)
-	fmt.Fprintf(os.Stderr, "diagnostic: GET %s/assignees lists %v (err %v)\n", base, list, listErr)
-	var q struct {
-		Repository struct {
-			AssignableUsers struct{ Nodes []struct{ Login string } }
-		}
-	}
-	gqlErr := testRepo.gql.DoWithContext(ctx, `query($owner: String!, $name: String!) {
-  repository(owner: $owner, name: $name) { assignableUsers(first: 100) { nodes { login } } }
-}`, map[string]any{"owner": testRepo.repo.Owner, "name": testRepo.repo.Name}, &q)
-	fmt.Fprintf(os.Stderr, "diagnostic: GraphQL assignableUsers %v (err %v)\n", q.Repository.AssignableUsers.Nodes, gqlErr)
-	for _, login := range logins {
-		fmt.Fprintf(os.Stderr, "diagnostic: %s: assignees/%s %s, orgs/%s/members/%s %s, orgs/%s/public_members/%s %s\n",
-			login, login, status(base+"/assignees/"+url.PathEscape(login)),
-			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/members/"+url.PathEscape(login)),
-			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/public_members/"+url.PathEscape(login)))
-		var perm struct {
-			Permission string
-			RoleName   string `json:"role_name"`
-		}
-		err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/collaborators/"+url.PathEscape(login)+"/permission", nil, &perm)
-		fmt.Fprintf(os.Stderr, "diagnostic: %s: permission %q, role %q (err %v)\n", login, perm.Permission, perm.RoleName, err)
-	}
-	// Timing: does assignability appear a while after the repository is
-	// created?
-	start := time.Now()
-	for _, wait := range []time.Duration{15, 30, 60, 120} {
-		time.Sleep(time.Until(start.Add(wait * time.Second)))
-		var got []string
-		for _, login := range logins {
-			got = append(got, login+" "+status(base+"/assignees/"+url.PathEscape(login)))
-		}
-		fmt.Fprintf(os.Stderr, "diagnostic: after %ds: %s\n", wait, strings.Join(got, ", "))
-	}
-	// A real assignment: REST drops any login it can't assign, so the
-	// issue's assignees say who could be.
-	var issue struct{ Number int }
-	if err := testRepo.rest.DoWithContext(ctx, http.MethodPost, base+"/issues", strings.NewReader(`{"title":"diagnostic: assign"}`), &issue); err != nil {
-		fmt.Fprintf(os.Stderr, "diagnostic: creating an issue: %v\n", err)
-		return
-	}
-	body, _ := json.Marshal(map[string]any{"assignees": logins})
-	var assigned struct{ Assignees []struct{ Login string } }
-	err := testRepo.rest.DoWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/assignees", base, issue.Number), strings.NewReader(string(body)), &assigned)
-	fmt.Fprintf(os.Stderr, "diagnostic: assigning %v to #%d gave %v (err %v)\n", logins, issue.Number, assigned.Assignees, err)
 }

@@ -31,8 +31,10 @@ type Setup struct {
 	Rulesets      []Ruleset // each ruleset's REST detail
 	Workflow      []byte    // .github/workflows/adp-check.yml on the default branch; nil if missing
 	Labels        []string
-	GhVersion     string   // the output of `gh --version`
-	Assignees     []string // the logins that can be assigned to the repository's issues
+	GhVersion     string // the output of `gh --version`
+	// Assignees is the configured logins that have access to the
+	// repository, which lets a member of its organization be assigned.
+	Assignees []string
 	// WantAssignees is ADP_ASSIGNEES: the machine user's and the human
 	// member's logins, which the assign tests assign.
 	WantAssignees []string
@@ -108,7 +110,7 @@ func (s Setup) Problems() []string {
 }
 
 // assigneeProblems checks that ADP_ASSIGNEES names two different logins, and
-// that both can be assigned in the repository.
+// that both have access to the repository, so both can be assigned.
 func (s Setup) assigneeProblems() []string {
 	w := s.WantAssignees
 	if len(w) != 2 || strings.EqualFold(w[0], w[1]) {
@@ -117,7 +119,7 @@ func (s Setup) assigneeProblems() []string {
 	var p []string
 	for _, login := range w {
 		if !slices.ContainsFunc(s.Assignees, func(a string) bool { return strings.EqualFold(a, login) }) {
-			p = append(p, fmt.Sprintf("%q can't be assigned in the throwaway repository; it must be a member of the test organization, whose base permission is Read: %s", login, oneTimeSetup))
+			p = append(p, fmt.Sprintf("%q has no access to the throwaway repository, so it can't be assigned; it must be a member of the test organization, whose base permission is Read: %s", login, oneTimeSetup))
 		}
 	}
 	return p

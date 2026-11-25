@@ -16,13 +16,6 @@ on:
         description: The suites to run, comma separated
         required: true
         default: contract
-  # TEMPORARY, for #158's PR only, and removed before it merges:
-  # workflow_dispatch runs only a workflow on the default branch, so S1's PR
-  # shows its first run through this trigger (#51's design, S1).
-  pull_request:
-    paths:
-      - "tools/adp/**"
-      - ".github/workflows/adp-remote.yml"
 
 permissions: {}
 

@@ -38,7 +38,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Founding document** — A document a project starts from, written outside of ADP, such as a PRD or `ARCHITECTURE.md`, and named in the project's `CLAUDE.md`/`AGENTS.md`. ADP's work reads it as guidance, and a spec or design PR may amend it where its work requires, but ADP doesn't produce or track it. *Avoid:* outside ADP, which describes issues and PRs. Contrast *ADR*, which ADP produces. (Founding documents)
 
-**GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They write only to a scratch repository. Contrast *scenario table*. (CLI spec §2.11)
+**GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They run in the remote tier, and write only to a throwaway repository. Contrast *scenario table*. (CLI spec §2.11; #51's spec §2.6)
 
 **Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes. (Needs attention)
 

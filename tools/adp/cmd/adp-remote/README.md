@@ -1,0 +1,108 @@
+# adp-remote: the remote tier
+
+`adp-remote` runs ADP's remote tier: the tests that reach GitHub (#51's spec and design, `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/`). Each run creates a throwaway repository of its own in a test organization, sets it up, builds `adp` from the commit under test, runs the suites, completes each suite's check on that commit in the home repository, and deletes the repository, pass or fail.
+
+```text
+home repository                         test organization
+---------------                         -----------------
+adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
+  creates the checks, queued              checks out the commit under test
+                                          go run ./cmd/adp-remote run ...
+       <--------- completes the checks --   creates adp-run-<id>, sets it up,
+                                            runs the suites, deletes it
+```
+
+Nothing in ADP names a test organization, App, user or home repository. They're all configuration, set once per home in the one-time setup below.
+
+## Running on demand
+
+From the home repository, for any of its commits:
+
+```bash
+gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract
+```
+
+The check `adp-contract` appears on the commit as queued, and the run completes it with one of three outcomes:
+
+- **Passed.**
+- **Test failure:** a test failed. The run's log, in the runner repository's Actions, has its output.
+- **Infrastructure failure: \<what failed\>:** something stopped the run before the tests decided, such as missing configuration or a setup step GitHub refused. Fix what it names, then run it again with the command in the check's summary.
+
+## One-time setup
+
+Done once per home repository, by a person who owns the test organization. It's the tier's only setup by hand: no run needs a step by hand.
+
+1. **Create the test organization.** A free organization is enough. A dedicated one is recommended: it holds only throwaway repositories and the runner repository, so a leaked key or a bug can reach nothing of value (ADR `51-remote-runs-in-a-runner-repository`). Set its **base permission** to **Read** (Settings, Member privileges), so every member can be assigned in every repository.
+2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here.
+3. **Create the runner App,** owned by the organization, installable only on this account. GitHub requires a homepage URL, which is only a link on the App's page: give the runner repository's, `https://github.com/<organization>/<runner repository>`. Under Webhook, uncheck Active, so no webhook URL is needed. Its repository permissions:
+
+    | Permission | Access | Why |
+    |---|---|---|
+    | Administration | Read and write | create, set up and delete throwaway repositories; read rulesets' bypass actors |
+    | Contents | Read and write | push the first commit; the contract suite's branches, files and merges |
+    | Issues | Read and write | the suites' issues, labels and assignments |
+    | Pull requests | Read and write | the contract suite's PRs |
+    | Workflows | Read and write | push the stub `adp-check` workflow |
+    | Actions | Read | list the stub `adp-check`'s runs |
+    | Metadata | Read | required by GitHub |
+
+    Generate a private key, which GitHub asks for before the App can be installed, and set it as the runner repository's `ADP_RUNNER_APP_KEY` (Configuration, below). Then install it on the organization, on **all repositories**.
+4. **Create the dispatch App,** owned by the organization too, so both Apps and their keys are managed in one place, and installable on any account, since it's installed on the home repository's account and on the organization. Its page is public, so give the runner repository's URL as its homepage URL too, never a private home repository's. Uncheck Webhook's Active. Its repository permissions:
+
+    | Permission | Access | Why |
+    |---|---|---|
+    | Actions | Read and write | dispatch `adp-runner.yml` in the runner repository |
+    | Checks | Read and write | create the checks on the home repository, and complete them |
+    | Contents | Read | check out the commit under test, when the home repository is private |
+    | Metadata | Read | required by GitHub |
+
+    Generate a private key, which GitHub asks for before the App can be installed, and set it as `ADP_DISPATCH_APP_KEY` in both the home repository and the runner repository (Configuration, below). Then install it on **only the home repository** and on **only the runner repository**.
+5. **Add the two assignable users** as members of the organization:
+    - **a machine user:** a GitHub account with no credentials stored anywhere. It never signs in after accepting the invitation, and no token or password of it is kept (ADR `51-short-lived-app-tokens-for-remote-tests`);
+    - **a human member,** such as the organization's owner.
+
+    The contract suite assigns both, about weekly, so the human member gets an email each run. Filter it: route the organization's notifications to an address of its own, through custom routing in the member's notification settings, or filter mail on the machine user's login.
+6. **Set the configuration,** below, in both repositories.
+
+### If a key may have leaked
+
+Generate a new private key for that App, set it in the secrets below, and delete the old key in the App's settings. Until then, suspend the App's installations. Anyone who can push a branch to the home repository can run code that reads the runner repository's keys, which is why PRs from forks get no remote run.
+
+## Configuration
+
+Actions variables and secrets, all of them here:
+
+| Where | Variable or secret | Value |
+|---|---|---|
+| Home repository | `ADP_REMOTE_RUNNER` (variable) | the runner repository, `owner/name` |
+| | `ADP_DISPATCH_APP_ID` (variable) | the dispatch App's id |
+| | `ADP_DISPATCH_APP_KEY` (secret) | the dispatch App's private key |
+| Runner repository | `ADP_HOME_REPO` (variable) | the home repository, `owner/name` |
+| | `ADP_HOME_PATH` (variable) | ADP's subtree in it, such as `tools/adp` |
+| | `ADP_RUNNER_APP_ID` (variable) | the runner App's id |
+| | `ADP_DISPATCH_APP_ID` (variable) | the dispatch App's id |
+| | `ADP_ASSIGNEES` (variable) | the machine user's login, then the human member's, comma separated |
+| | `ADP_THROWAWAY_VISIBILITY` (variable) | `public`, the default, or `private` where the plan supports rulesets on private repositories |
+| | `ADP_RUNNER_APP_KEY` (secret) | the runner App's private key |
+| | `ADP_DISPATCH_APP_KEY` (secret) | the dispatch App's private key |
+
+The test organization is the runner repository's owner, so it isn't configured separately. The home repository comes from the runner's configuration, never from a dispatch input, so a dispatch can't point a run at another repository.
+
+Before it creates anything, a run checks this configuration: every variable and secret present and well formed, and each App installed where it must be, with the permissions above. A problem is an infrastructure failure naming what's missing.
+
+## What a run sets up
+
+`adp-remote run`, in this order:
+
+1. **Creates the repository** `adp-run-<run id>-<attempt>` in the organization, with the configured visibility, and gives it the topic `adp-throwaway`. That name and topic are its mark: nothing in `adp-remote` deletes a repository without both.
+2. **Creates ADP's labels,** `adp:change` and `adp:quickfix`.
+3. **Pushes a first commit on `main`,** with the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
+4. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
+5. **Builds `adp`** from the commit under test.
+6. **Runs each suite** with `go test -tags <suite>`, giving it `ADP_TEST_REPO`, a token for that repository only, `ADP_ASSIGNEES` and `ADP_THROWAWAY_VISIBILITY`. No App key reaches a suite.
+
+It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check still open as an infrastructure failure, which covers a timeout and a cancelled run.
+
+The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
+
+Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for the run's repository or for creating it, and the dispatch App's, for the home repository's checks.

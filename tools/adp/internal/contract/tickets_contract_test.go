@@ -5,11 +5,13 @@ package contract
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
@@ -23,12 +25,11 @@ import (
 func TestWriterCreatesSubIssueInOneRequest(t *testing.T) {
 	p := newIssue(t, "change for a sub-issue", "Change ticket.")
 	rec := newRecorder(t)
-	title, body := scratch.tag+": writer creates a slice ticket `S1` --x", "ADP-Slice: S1\n\n[Spec](https://example.com/spec.md) · [Design, S1](https://example.com/design.md#s1-x)"
+	title, body := "writer creates a slice ticket `S1` --x", "ADP-Slice: S1\n\n[Spec](https://example.com/spec.md) · [Design, S1](https://example.com/design.md#s1-x)"
 	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body, Parent: p})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}
-	closeLater(t, n)
 	if got := mutations(rec); got != 1 {
 		t.Errorf("sent %d mutations, want one request", got)
 	}
@@ -103,22 +104,22 @@ func TestRenderGivesHeadingAnchors(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	branch := newBranch(t, strings.ReplaceAll(scratch.tag, " ", "-")+"-render", scratch.branch)
+	branch := newBranch(t, fmt.Sprintf("render-%d", time.Now().UnixNano()), testRepo.branch)
 	path := "contract/render/design.md"
 	putFile(t, branch, path, string(src))
 	commit := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
 
-	client, err := api.NewRESTClient(api.ClientOptions{Host: scratch.repo.Host, AuthToken: scratch.token,
+	client, err := api.NewRESTClient(api.ClientOptions{Host: testRepo.repo.Host, AuthToken: testRepo.token,
 		Headers: map[string]string{"Accept": github.RenderAccept}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	anchors, err := github.RenderAnchors(context.Background(), client, scratch.repo.Owner, scratch.repo.Name, path, commit)
+	anchors, err := github.RenderAnchors(context.Background(), client, testRepo.repo.Owner, testRepo.repo.Name, path, commit)
 	if err != nil {
 		t.Fatalf("RenderAnchors: %v", err)
 	}
 	resp, err := client.RequestWithContext(context.Background(), "GET",
-		"repos/"+scratch.repo.Owner+"/"+scratch.repo.Name+"/contents/"+path+"?ref="+commit, nil)
+		"repos/"+testRepo.repo.Owner+"/"+testRepo.repo.Name+"/contents/"+path+"?ref="+commit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

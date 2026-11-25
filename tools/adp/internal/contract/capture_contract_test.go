@@ -18,12 +18,11 @@ import (
 // step 7).
 func TestWriterCreatesIssueWithNoLabelDespiteTemplates(t *testing.T) {
 	rec := newRecorder(t)
-	title, body := scratch.tag+": writer captures an issue", "## Problem\n\nBody line one.\n\n## Outcome\n\nBody line two."
+	title, body := "writer captures an issue", "## Problem\n\nBody line one.\n\n## Outcome\n\nBody line two."
 	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}
-	closeLater(t, n)
 	if got := mutations(rec); got != 1 {
 		t.Errorf("sent %d mutations, want one request", got)
 	}

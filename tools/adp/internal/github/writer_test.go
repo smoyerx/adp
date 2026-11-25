@@ -212,6 +212,37 @@ func TestAssign(t *testing.T) {
 	}
 }
 
+// AssignUser looks up the named user's and the issue's ids in one query,
+// then sends the same addAssigneesToAssignable as Assign, naming that user.
+func TestAssignUser(t *testing.T) {
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `user(login: $login) { id }`, data: `{"user":{"id":"U7"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
+		{match: "addAssigneesToAssignable", data: `{"addAssigneesToAssignable":{"clientMutationId":null}}`},
+	}}
+	if err := NewWriter(c, "o", "r").AssignUser(context.Background(), 11, "machine"); err != nil {
+		t.Fatal(err)
+	}
+	if len(c.sent) != 2 || strings.Contains(c.sent[0], "viewer") || !strings.Contains(c.sent[0], `"login":"machine"`) || !strings.Contains(c.sent[0], `"number":11`) {
+		t.Fatalf("want one lookup naming machine and #11, then one mutation; sent:\n%s", strings.Join(c.sent, "\n\n"))
+	}
+	for _, want := range []string{"addAssigneesToAssignable", `"assignableId":"I11"`, `"assigneeIds":["U7"]`} {
+		if !strings.Contains(c.sent[1], want) {
+			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
+		}
+	}
+}
+
+func TestAssignUserUnknownLogin(t *testing.T) {
+	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"user"}}}}
+	c := &writeClient{t: t, answers: []fakeResponse{
+		{match: `user(login: $login)`, data: `{"user":null,"repository":{"id":"R1","issue":{"id":"I11"}}}`, err: notFound},
+	}}
+	err := NewWriter(c, "o", "r").AssignUser(context.Background(), 11, "nobody")
+	if err == nil || !strings.Contains(err.Error(), "nobody") {
+		t.Fatalf("err = %v, want one naming the login", err)
+	}
+}
+
 func TestAssignMissingIssue(t *testing.T) {
 	notFound := &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "NOT_FOUND", Path: []any{"repository", "issue"}}}}
 	c := &writeClient{t: t, answers: []fakeResponse{

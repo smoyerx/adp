@@ -10,7 +10,7 @@ import (
 )
 
 // testdata/tree.json is GitHub's answer to
-// GET repos/smoyerx/adp-scratch/git/trees/HEAD?recursive=1.
+// GET repos/example/repo/git/trees/HEAD?recursive=1.
 func TestHeadTree(t *testing.T) {
 	body, err := os.ReadFile("testdata/tree.json")
 	if err != nil {

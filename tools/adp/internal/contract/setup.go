@@ -1,7 +1,8 @@
-// Package contract is the GitHub contract suite (spec §2.11): tests, run by
-// hand with the `contract` build tag, that GitHub and gh still behave the way
-// ADP assumes. This file holds the check of the scratch repository's setup,
-// which has no build tag so its own tests run offline. See README.md.
+// Package contract is the GitHub contract suite (spec §2.11): tests, with
+// the `contract` build tag, that GitHub and gh still behave the way ADP
+// assumes. They run in the remote tier, in a throwaway repository a remote
+// run creates and sets up (cmd/adp-remote). This file holds the check of that
+// setup, which has no build tag so its own tests run offline. See README.md.
 package contract
 
 import (
@@ -18,34 +19,31 @@ import (
 // MinGhVersion is the oldest gh ADP supports (spec §2.11).
 const MinGhVersion = "2.103.3"
 
-// Labels the scratch repository must have.
+// Labels the throwaway repository must have.
 var requiredLabels = []string{"adp:change", "adp:quickfix"}
 
-// Setup is what the suite needs to know about the scratch repository before
-// it runs, as read from GitHub with the suite's token.
+// Setup is what the suite needs to know about the throwaway repository
+// before it runs, as read from GitHub with the suite's token, beside what the
+// run configured.
 type Setup struct {
 	DefaultBranch string
 	Visibility    string    // GraphQL's PUBLIC, PRIVATE or INTERNAL
 	Rulesets      []Ruleset // each ruleset's REST detail
 	Workflow      []byte    // .github/workflows/adp-check.yml on the default branch; nil if missing
 	Labels        []string
-	GhVersion     string   // the output of `gh --version`
-	Viewer        string   // the token's login
-	Assignees     []string // the logins that can be assigned to the repository's issues
+	GhVersion     string // the output of `gh --version`
+	// Assignees is the configured logins that have access to the
+	// repository, which lets a member of its organization be assigned.
+	Assignees []string
+	// WantAssignees is ADP_ASSIGNEES: the machine user's and the human
+	// member's logins, which the assign tests assign.
+	WantAssignees []string
+	// WantVisibility is the configured visibility, PUBLIC or PRIVATE; ""
+	// means PUBLIC.
+	WantVisibility string
 	// IssueTemplates is the file names in .github/ISSUE_TEMPLATE/ on the
 	// default branch; nil if the directory is missing.
 	IssueTemplates []string
-}
-
-// OtherAssignee is the first assignable login that isn't the token's, or
-// "" when there's none.
-func (s Setup) OtherAssignee() string {
-	for _, a := range s.Assignees {
-		if !strings.EqualFold(a, s.Viewer) {
-			return a
-		}
-	}
-	return ""
 }
 
 // Ruleset is the part of a REST repository ruleset the check reads.
@@ -72,13 +70,23 @@ type Ruleset struct {
 	} `json:"rules"`
 }
 
+// The places a problem points to, in adp-remote's README.
+const (
+	runSetup     = "see cmd/adp-remote/README.md, What a run sets up"
+	oneTimeSetup = "see cmd/adp-remote/README.md, One-time setup"
+)
+
 // Problems lists everything wrong with the setup, one sentence each, each
-// pointing to the README step that fixes it. No problems means the suite
-// can run.
+// pointing to the part of adp-remote's README that says what's missing. No
+// problems means the suite can run.
 func (s Setup) Problems() []string {
 	var p []string
-	if s.Visibility != "PUBLIC" {
-		p = append(p, fmt.Sprintf("the scratch repository isn't public (it's %s), so rulesets may not apply on GitHub Free: see README, step 1", s.Visibility))
+	want := s.WantVisibility
+	if want == "" {
+		want = "PUBLIC"
+	}
+	if s.Visibility != want {
+		p = append(p, fmt.Sprintf("the throwaway repository isn't %s (it's %s), as ADP_THROWAWAY_VISIBILITY configures: %s", strings.ToLower(want), s.Visibility, runSetup))
 	}
 	if msg := s.rulesetProblem(); msg != "" {
 		p = append(p, msg)
@@ -88,17 +96,31 @@ func (s Setup) Problems() []string {
 	}
 	for _, l := range requiredLabels {
 		if !slices.Contains(s.Labels, l) {
-			p = append(p, fmt.Sprintf("the scratch repository has no %q label: see README, step 2", l))
+			p = append(p, fmt.Sprintf("the throwaway repository has no %q label: %s", l, runSetup))
 		}
 	}
-	if s.OtherAssignee() == "" {
-		p = append(p, "the scratch repository has no assignable user other than the token's: see README, step 6")
-	}
+	p = append(p, s.assigneeProblems()...)
 	if msg := s.issueTemplatesProblem(); msg != "" {
 		p = append(p, msg)
 	}
 	if !atLeast(s.GhVersion, MinGhVersion) {
-		p = append(p, fmt.Sprintf("gh %s or later is needed, and `gh --version` says %q: see README, Running", MinGhVersion, firstLine(s.GhVersion)))
+		p = append(p, fmt.Sprintf("gh %s or later is needed, and `gh --version` says %q: %s", MinGhVersion, firstLine(s.GhVersion), runSetup))
+	}
+	return p
+}
+
+// assigneeProblems checks that ADP_ASSIGNEES names two different logins, and
+// that both have access to the repository, so both can be assigned.
+func (s Setup) assigneeProblems() []string {
+	w := s.WantAssignees
+	if len(w) != 2 || strings.EqualFold(w[0], w[1]) {
+		return []string{fmt.Sprintf("ADP_ASSIGNEES must name two different logins, the machine user's and the human member's, and names %q: %s", w, oneTimeSetup)}
+	}
+	var p []string
+	for _, login := range w {
+		if !slices.ContainsFunc(s.Assignees, func(a string) bool { return strings.EqualFold(a, login) }) {
+			p = append(p, fmt.Sprintf("%q has no access to the throwaway repository, so it can't be assigned; it must be a member of the test organization, whose base permission is Read: %s", login, oneTimeSetup))
+		}
 	}
 	return p
 }
@@ -122,11 +144,11 @@ func (s Setup) rulesetProblem() string {
 	}
 	switch {
 	case bypassed != "":
-		return fmt.Sprintf("ruleset %q has bypass actors; the suite needs one with none: see README, step 4", bypassed)
+		return fmt.Sprintf("ruleset %q has bypass actors; the suite needs one with none: %s", bypassed, runSetup)
 	case hidden != "":
-		return fmt.Sprintf("can't see ruleset %q's bypass actors: give the token Administration read access, see README, step 5", hidden)
+		return fmt.Sprintf("can't see ruleset %q's bypass actors: the token needs Administration read access, %s", hidden, runSetup)
 	}
-	return "no active ruleset on the default branch requires the adp-check status check: see README, step 4"
+	return "no active ruleset on the default branch requires the adp-check status check: " + runSetup
 }
 
 func (s Setup) appliesToDefault(r Ruleset) bool {
@@ -158,7 +180,7 @@ func requiresCheck(r Ruleset) bool {
 // workflowProblem checks the stub adp-check workflow: a job named adp-check
 // run on pull_request opened, edited, synchronize and reopened.
 func (s Setup) workflowProblem() string {
-	const fix = "see README, step 3"
+	const fix = runSetup
 	if s.Workflow == nil {
 		return "the default branch has no .github/workflows/adp-check.yml: " + fix
 	}
@@ -212,7 +234,7 @@ func (s Setup) issueTemplatesProblem() string {
 	if len(missing) == 0 {
 		return ""
 	}
-	return fmt.Sprintf("the default branch's .github/ISSUE_TEMPLATE/ has no %s: see README, step 7", strings.Join(missing, ", "))
+	return fmt.Sprintf("the default branch's .github/ISSUE_TEMPLATE/ is missing %s: %s", strings.Join(missing, ", "), runSetup)
 }
 
 var versionRE = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)

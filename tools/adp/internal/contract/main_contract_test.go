@@ -5,6 +5,7 @@ package contract
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/repository"
@@ -186,10 +188,37 @@ func diagnoseAssignees(ctx context.Context, base string, logins []string) {
 }`, map[string]any{"owner": testRepo.repo.Owner, "name": testRepo.repo.Name}, &q)
 	fmt.Fprintf(os.Stderr, "diagnostic: GraphQL assignableUsers %v (err %v)\n", q.Repository.AssignableUsers.Nodes, gqlErr)
 	for _, login := range logins {
-		fmt.Fprintf(os.Stderr, "diagnostic: %s: assignees/%s %s, orgs/%s/members/%s %s, orgs/%s/public_members/%s %s, collaborators/%s/permission %s\n",
+		fmt.Fprintf(os.Stderr, "diagnostic: %s: assignees/%s %s, orgs/%s/members/%s %s, orgs/%s/public_members/%s %s\n",
 			login, login, status(base+"/assignees/"+url.PathEscape(login)),
 			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/members/"+url.PathEscape(login)),
-			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/public_members/"+url.PathEscape(login)),
-			login, status(base+"/collaborators/"+url.PathEscape(login)+"/permission"))
+			testRepo.repo.Owner, login, status("orgs/"+testRepo.repo.Owner+"/public_members/"+url.PathEscape(login)))
+		var perm struct {
+			Permission string
+			RoleName   string `json:"role_name"`
+		}
+		err := testRepo.rest.DoWithContext(ctx, http.MethodGet, base+"/collaborators/"+url.PathEscape(login)+"/permission", nil, &perm)
+		fmt.Fprintf(os.Stderr, "diagnostic: %s: permission %q, role %q (err %v)\n", login, perm.Permission, perm.RoleName, err)
 	}
+	// Timing: does assignability appear a while after the repository is
+	// created?
+	start := time.Now()
+	for _, wait := range []time.Duration{15, 30, 60, 120} {
+		time.Sleep(time.Until(start.Add(wait * time.Second)))
+		var got []string
+		for _, login := range logins {
+			got = append(got, login+" "+status(base+"/assignees/"+url.PathEscape(login)))
+		}
+		fmt.Fprintf(os.Stderr, "diagnostic: after %ds: %s\n", wait, strings.Join(got, ", "))
+	}
+	// A real assignment: REST drops any login it can't assign, so the
+	// issue's assignees say who could be.
+	var issue struct{ Number int }
+	if err := testRepo.rest.DoWithContext(ctx, http.MethodPost, base+"/issues", strings.NewReader(`{"title":"diagnostic: assign"}`), &issue); err != nil {
+		fmt.Fprintf(os.Stderr, "diagnostic: creating an issue: %v\n", err)
+		return
+	}
+	body, _ := json.Marshal(map[string]any{"assignees": logins})
+	var assigned struct{ Assignees []struct{ Login string } }
+	err := testRepo.rest.DoWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/issues/%d/assignees", base, issue.Number), strings.NewReader(string(body)), &assigned)
+	fmt.Fprintf(os.Stderr, "diagnostic: assigning %v to #%d gave %v (err %v)\n", logins, issue.Number, assigned.Assignees, err)
 }

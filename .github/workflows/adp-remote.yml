@@ -4,6 +4,14 @@
 # a throwaway repository and completes the checks. This repository holds
 # only the dispatch App's key, which can't write to the test organization.
 # tools/adp/cmd/adp-remote/README.md has the one-time setup.
+#
+# Triggers:
+# - pull_request: contract if the PR changes the contract suite; otherwise
+#   adp-contract is posted as passed, "Not needed", so it's always posted.
+# - schedule, weekly: contract, on the default branch's head.
+# - workflow_dispatch: the suites given, for the commit given.
+# - check_run completed: the alert job, when a contract run of the default
+#   branch's head fails.
 name: adp-remote
 
 on:
@@ -16,17 +24,30 @@ on:
         description: The suites to run, comma separated
         required: true
         default: contract
+  pull_request:
+    types: [opened, synchronize, reopened]
+  schedule:
+    - cron: "17 9 * * 1"
+  # Every completed check on this repository starts this workflow; for all
+  # but a failed adp-contract, both jobs are skipped, which uses no minutes.
+  check_run:
+    types: [completed]
 
 permissions: {}
 
 jobs:
   dispatch:
     # A PR from a fork gets no remote run (#51's spec §2.12).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: >-
+      github.event_name != 'check_run' &&
+      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     env:
       RUNNER: ${{ vars.ADP_REMOTE_RUNNER }}
-      INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha }}
+      INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
       INPUT_SUITES: ${{ inputs.suites || 'contract' }}
     steps:
       - name: Check the inputs
@@ -49,14 +70,62 @@ jobs:
           echo "suites=$suites" >> "$GITHUB_OUTPUT"
           echo "runner_owner=${RUNNER%%/*}" >> "$GITHUB_OUTPUT"
           echo "runner_name=${RUNNER#*/}" >> "$GITHUB_OUTPUT"
+      # On a PR, each suite runs only if the PR changes its paths; the others
+      # are posted as "Not needed". The paths come from the PR's files, not
+      # on.pull_request.paths, which can't post a check when it doesn't run.
+      - name: Choose the PR's suites
+        id: pr
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
+          run="" skip=""
+          if printf '%s\n' "$files" | grep -q '^tools/adp/internal/contract/'; then
+            run="$run contract"
+          else
+            skip="$skip contract"
+          fi
+          echo "suites=$run" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: checks
         with:
           app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
           private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
           permission-checks: write
+      - name: Post the checks not needed
+        if: steps.pr.outputs.skip != ''
+        env:
+          GH_TOKEN: ${{ steps.checks.outputs.token }}
+          SKIP: ${{ steps.pr.outputs.skip }}
+        run: |
+          for s in $SKIP; do
+            case "$s" in
+              contract) paths='`tools/adp/internal/contract/**`' ;;
+            esac
+            gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
+              -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \
+              -f status=completed -f conclusion=success \
+              -f 'output[title]=Not needed' \
+              -f "output[summary]=This PR changes nothing in $paths, so no $s run was needed." >/dev/null
+            echo "Posted adp-$s on $INPUT_COMMIT as Not needed"
+          done
+      - name: Choose the suites to run
+        id: run
+        env:
+          ALL: ${{ steps.in.outputs.suites }}
+          PR_SUITES: ${{ steps.pr.outputs.suites }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            echo "suites=$PR_SUITES" >> "$GITHUB_OUTPUT"
+          else
+            echo "suites=$ALL" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: runner
+        if: steps.run.outputs.suites != ''
         with:
           app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
           private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
@@ -65,9 +134,10 @@ jobs:
           permission-actions: write
       - name: Create the checks, queued
         id: create
+        if: steps.run.outputs.suites != ''
         env:
           GH_TOKEN: ${{ steps.checks.outputs.token }}
-          SUITES: ${{ steps.in.outputs.suites }}
+          SUITES: ${{ steps.run.outputs.suites }}
         run: |
           runs=""
           for s in $SUITES; do
@@ -77,9 +147,48 @@ jobs:
           done
           echo "check_runs=$runs" >> "$GITHUB_OUTPUT"
       - name: Dispatch the runner
+        if: steps.run.outputs.suites != ''
         env:
           GH_TOKEN: ${{ steps.runner.outputs.token }}
           CHECK_RUNS: ${{ steps.create.outputs.check_runs }}
         run: |
           gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS"
           echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS)"
+
+  # Alerts someone when a contract run of the default branch's head fails,
+  # as a scheduled run does, by a test failure or an infrastructure failure.
+  # It compares the check's commit with the default branch's head when the
+  # check completes, so a merge during the run means no alert. It uses this
+  # workflow's own token: the dispatch App has no access to issues.
+  alert:
+    if: >-
+      github.event_name == 'check_run' &&
+      github.event.check_run.name == 'adp-contract' &&
+      github.event.check_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.check_run.head_sha }}
+      URL: ${{ github.event.check_run.html_url }}
+      DEFAULT: ${{ github.event.repository.default_branch }}
+      TITLE: Scheduled contract run failed
+    steps:
+      - name: Open or comment on the alert issue
+        run: |
+          head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEFAULT" --jq .sha)
+          if [ "$SHA" != "$head" ]; then
+            echo "adp-contract failed on $SHA, not $DEFAULT's head $head: no alert"
+            exit 0
+          fi
+          body="The contract run of \`$DEFAULT\`'s head, $SHA, failed: $URL"
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" \
+            --json number,title --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
+            echo "Commented on #$n"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
+          fi

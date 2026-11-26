@@ -1,6 +1,6 @@
 # Working on ADP
 
-Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which Location independence in `docs/changes/1-adp-cli-read-only-status-queries/design.md` lists, and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
+Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/design.md` lists, in Location independence under The home repository's workflow, and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
 
 ## Where things are
 
@@ -20,7 +20,7 @@ go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 ```
 
 - `.claude/skills/adp-*` is generated and gitignored. Edit `skills/` and `references/` here, never the installed copy, then rebuild it.
-- `-tags contract` (`internal/contract`) is the GitHub contract suite, in the remote tier: it runs only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`. `-tags live` (`internal/live`) runs read-only against this repository, by hand or in `adp-live.yml`. Each has a README with setup and commands.
+- The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
 
 ## ADP is built with ADP
 

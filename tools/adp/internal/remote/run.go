@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -20,20 +21,43 @@ import (
 //go:embed all:assets
 var assets embed.FS
 
-// FirstCommit is the files of a throwaway repository's first commit.
-func FirstCommit() fs.FS {
-	sub, err := fs.Sub(assets, "assets")
+// fixtures holds the live tests' fixture files (#51's design, The live
+// tests): main/ is the second commit on main, and pr/ the fixture PR's
+// branch.
+//
+//go:embed fixtures
+var fixtures embed.FS
+
+func sub(fsys fs.FS, dir string) fs.FS {
+	s, err := fs.Sub(fsys, dir)
 	if err != nil {
 		panic(err)
 	}
-	return sub
+	return s
 }
 
+// FirstCommit is the files of a throwaway repository's first commit.
+func FirstCommit() fs.FS { return sub(assets, "assets") }
+
+// FixtureMain is the files the live tests' fixtures add to main: a change
+// folder for #1, with its spec and a design with one slice, S1, and an ADR.
+func FixtureMain() fs.FS { return sub(fixtures, "fixtures/main") }
+
+// FixturePR is the files of the fixture PR's branch, FixtureBranch.
+func FixturePR() fs.FS { return sub(fixtures, "fixtures/pr") }
+
+// FixtureBranch is the fixture PR's branch.
+const FixtureBranch = "adp-live-fixture"
+
 // Suites are the suites a run can run: each one's build tag and package.
-// #51's S3 adds live.
 var Suites = map[string]string{
 	"contract": "./internal/contract/...",
+	"live":     "./internal/live/...",
 }
+
+// suiteOrder is the order a run runs its suites in: live first, so the
+// live tests read only their fixtures, not what the contract suite leaves.
+var suiteOrder = []string{"live", "contract"}
 
 // Check is one suite of a run, and the id of its check run on the commit
 // under test; an id of 0 means no check.
@@ -62,11 +86,23 @@ func ParseChecks(s string) ([]Check, error) {
 	return out, nil
 }
 
+// Commit is one commit a run pushes.
+type Commit struct {
+	// Base is the branch it's made on; "" for the first commit of an empty
+	// repository.
+	Base string
+	// Branch is the branch it's pushed to, which may be Base.
+	Branch  string
+	Message string
+	// Files are added to Base's files.
+	Files fs.FS
+}
+
 // Commands are the programs a run starts.
 type Commands interface {
-	// Push pushes files as one commit on main to the empty repository at
-	// remote, an HTTPS URL, authenticated with token.
-	Push(ctx context.Context, remote, token string, files fs.FS) error
+	// Push pushes commit to the repository at remote, an HTTPS URL,
+	// authenticated with token.
+	Push(ctx context.Context, remote, token string, commit Commit) error
 	// Build builds adp from the subtree dir into out.
 	Build(ctx context.Context, dir, out string) error
 	// Suite runs one suite in the subtree dir, with env added to the
@@ -87,6 +123,12 @@ type Run struct {
 
 	repo     string // the throwaway repository's name, once created
 	setupTok string
+	readTok  string // the Read-only token, minted only when live runs
+}
+
+// runs reports whether the run runs suite.
+func (r *Run) runs(suite string) bool {
+	return slices.ContainsFunc(r.Checks, func(c Check) bool { return c.Suite == suite })
 }
 
 func (r *Run) logf(format string, args ...any) { fmt.Fprintf(r.Log, format+"\n", args...) }
@@ -161,11 +203,12 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 		return all(Infra("building adp from %s: %v", r.Commit, err))
 	}
 	// 6. The suites.
-	env := r.suiteEnv(bin)
 	out := map[string]Outcome{}
-	for _, c := range r.Checks {
-		r.logf("running the %s suite", c.Suite)
-		out[c.Suite] = r.Cmd.Suite(ctx, r.Dir, c.Suite, env)
+	for _, suite := range suiteOrder {
+		if r.runs(suite) {
+			r.logf("running the %s suite", suite)
+			out[suite] = r.Cmd.Suite(ctx, r.Dir, suite, r.suiteEnv(suite, bin))
+		}
 	}
 	return out
 }
@@ -198,6 +241,11 @@ func (r *Run) create(ctx context.Context) error {
 	if r.setupTok, err = r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), []string{name}, RunnerPermissions); err != nil {
 		return fmt.Errorf("minting the Setup token: %w", err)
 	}
+	if r.runs("live") {
+		if r.readTok, err = r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), []string{name}, readOnlyPermissions); err != nil {
+			return fmt.Errorf("minting the Read-only token: %w", err)
+		}
+	}
 	r.logf("created %s/%s", c.Org, name)
 	return r.API.Do(ctx, "token "+r.setupTok, http.MethodPut, r.repoPath()+"/topics", map[string]any{"names": []string{Topic}}, nil)
 }
@@ -215,10 +263,14 @@ func (r *Run) setUp(ctx context.Context) error {
 		}
 	}
 	remote := strings.TrimRight(r.Config.ServerURL, "/") + "/" + r.Config.Org + "/" + r.repo + ".git"
-	if err := r.Cmd.Push(ctx, remote, r.setupTok, FirstCommit()); err != nil {
+	if err := r.Cmd.Push(ctx, remote, r.setupTok, Commit{Branch: "main", Message: "Set up the throwaway repository", Files: FirstCommit()}); err != nil {
 		return fmt.Errorf("pushing the first commit: %w", err)
 	}
-	// #51's S3 creates the live tests' fixtures here, before the ruleset.
+	if r.runs("live") {
+		if err := r.fixtures(ctx, remote); err != nil {
+			return err
+		}
+	}
 	ruleset := map[string]any{
 		"name":          "require adp-check",
 		"target":        "branch",
@@ -233,20 +285,87 @@ func (r *Run) setUp(ctx context.Context) error {
 	if err := r.API.Do(ctx, auth, http.MethodPost, r.repoPath()+"/rulesets", ruleset, nil); err != nil {
 		return fmt.Errorf("creating the ruleset: %w", err)
 	}
-	// #51's S3 opens the live tests' fixture PR here, after the ruleset.
+	if r.runs("live") {
+		if err := r.fixturePR(ctx, remote); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
-// suiteEnv is what the suites add to the environment. No App key reaches
-// them: they get only the run's Setup token.
-func (r *Run) suiteEnv(bin string) []string {
-	return []string{
-		"ADP_TEST_REPO=" + r.Config.Org + "/" + r.repo,
-		"ADP_TEST_TOKEN=" + r.setupTok,
-		"ADP_ASSIGNEES=" + strings.Join(r.Config.Assignees, ","),
-		"ADP_THROWAWAY_VISIBILITY=" + r.Config.Visibility,
-		"ADP_BIN=" + bin,
+// readOnlyPermissions are the Read-only token's, for the live tests.
+var readOnlyPermissions = map[string]string{"contents": "read", "issues": "read", "pull_requests": "read", "metadata": "read"}
+
+// fixtureIssues are the live tests' issues, created in this order so they
+// are #1, #2 and #3 (#51's design, The live tests).
+var fixtureIssues = []struct {
+	Title, Body string
+	Labels      []string
+}{
+	{"Fixture change", "The live tests' change ticket.\n", []string{"adp:change"}},
+	{"Fixture slice", "ADP-Slice: S1\n", nil},
+	{"Fixture quickfix", "The live tests' quickfix ticket.\n", []string{"adp:quickfix"}},
+}
+
+// fixtures creates the live tests' fixtures that come before the ruleset:
+// the change ticket #1, its slice ticket #2 as its sub-issue, the quickfix
+// ticket #3, and a second commit on main with #1's change folder and an
+// ADR.
+func (r *Run) fixtures(ctx context.Context, remote string) error {
+	auth := "token " + r.setupTok
+	var ids []int64
+	for i, fi := range fixtureIssues {
+		in := map[string]any{"title": fi.Title, "body": fi.Body}
+		if fi.Labels != nil {
+			in["labels"] = fi.Labels
+		}
+		var got struct {
+			Number int
+			ID     int64
+		}
+		if err := r.API.Do(ctx, auth, http.MethodPost, r.repoPath()+"/issues", in, &got); err != nil {
+			return fmt.Errorf("creating the fixture issue %q: %w", fi.Title, err)
+		}
+		if got.Number != i+1 {
+			return fmt.Errorf("the fixture issue %q is #%d, not #%d", fi.Title, got.Number, i+1)
+		}
+		ids = append(ids, got.ID)
 	}
+	if err := r.API.Do(ctx, auth, http.MethodPost, r.repoPath()+"/issues/1/sub_issues", map[string]any{"sub_issue_id": ids[1]}, nil); err != nil {
+		return fmt.Errorf("making #2 a sub-issue of #1: %w", err)
+	}
+	if err := r.Cmd.Push(ctx, remote, r.setupTok, Commit{Base: "main", Branch: "main", Message: "Add the live tests' fixtures", Files: FixtureMain()}); err != nil {
+		return fmt.Errorf("pushing the fixtures: %w", err)
+	}
+	return nil
+}
+
+// fixturePR opens the live tests' PR, naming #3, from FixtureBranch.
+func (r *Run) fixturePR(ctx context.Context, remote string) error {
+	if err := r.Cmd.Push(ctx, remote, r.setupTok, Commit{Base: "main", Branch: FixtureBranch, Message: "Add the fixture PR's file", Files: FixturePR()}); err != nil {
+		return fmt.Errorf("pushing the fixture PR's branch: %w", err)
+	}
+	in := map[string]any{"title": "Fixture PR", "head": FixtureBranch, "base": "main", "body": "ADP-Ticket: #3\n"}
+	if err := r.API.Do(ctx, "token "+r.setupTok, http.MethodPost, r.repoPath()+"/pulls", in, nil); err != nil {
+		return fmt.Errorf("opening the fixture PR: %w", err)
+	}
+	return nil
+}
+
+// suiteEnv is what suite adds to the environment. No App key reaches a
+// suite. The contract suite gets the run's Setup token; the live tests get
+// only the Read-only token and the adp the run built.
+func (r *Run) suiteEnv(suite, bin string) []string {
+	env := []string{"ADP_TEST_REPO=" + r.Config.Org + "/" + r.repo}
+	if suite == "live" {
+		return append(env, "ADP_READONLY_TOKEN="+r.readTok, "ADP_BIN="+bin)
+	}
+	return append(env,
+		"ADP_TEST_TOKEN="+r.setupTok,
+		"ADP_ASSIGNEES="+strings.Join(r.Config.Assignees, ","),
+		"ADP_THROWAWAY_VISIBILITY="+r.Config.Visibility,
+		"ADP_BIN="+bin,
+	)
 }
 
 // checksToken mints the Checks token: the dispatch App's, for the home

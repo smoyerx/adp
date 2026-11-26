@@ -15,7 +15,7 @@ func TestExecPush(t *testing.T) {
 	if out, err := exec.Command("git", "init", "--bare", "-q", bare).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v\n%s", err, out)
 	}
-	if err := (Exec{}).Push(ctx, bare, "tok", FirstCommit()); err != nil {
+	if err := (Exec{}).Push(ctx, bare, "tok", Commit{Branch: "main", Message: "First", Files: FirstCommit()}); err != nil {
 		t.Fatal(err)
 	}
 	git := func(args ...string) string {
@@ -28,10 +28,39 @@ func TestExecPush(t *testing.T) {
 	if n := git("rev-list", "--count", "main"); n != "1" {
 		t.Errorf("main has %s commits, want 1", n)
 	}
-	files := strings.Split(git("ls-tree", "-r", "--name-only", "main"), "\n")
-	want := []string{".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/feature.md", ".github/workflows/adp-check.yml", "README.md"}
-	if !slices.Equal(files, want) {
-		t.Errorf("files %q, want %q", files, want)
+	first := []string{".github/ISSUE_TEMPLATE/bug.yml", ".github/ISSUE_TEMPLATE/config.yml", ".github/ISSUE_TEMPLATE/feature.md", ".github/workflows/adp-check.yml", "README.md"}
+	if files := strings.Split(git("ls-tree", "-r", "--name-only", "main"), "\n"); !slices.Equal(files, first) {
+		t.Errorf("files %q, want %q", files, first)
+	}
+
+	// A commit on main's head, as the live tests' fixtures are pushed: main
+	// gains a second commit, with the first commit's files and its own.
+	if err := (Exec{}).Push(ctx, bare, "tok", Commit{Base: "main", Branch: "main", Message: "Fixtures", Files: FixtureMain()}); err != nil {
+		t.Fatal(err)
+	}
+	if n := git("rev-list", "--count", "main"); n != "2" {
+		t.Errorf("main has %s commits, want 2", n)
+	}
+	withFixtures := strings.Split(git("ls-tree", "-r", "--name-only", "main"), "\n")
+	for _, p := range append(first, "docs/changes/1-fixture-change/design.md", "docs/adr/1-fixture-decision.md") {
+		if !slices.Contains(withFixtures, p) {
+			t.Errorf("main lacks %s: %q", p, withFixtures)
+		}
+	}
+
+	// A new branch from main, as the fixture PR's: main doesn't move.
+	mainHead := git("rev-parse", "main")
+	if err := (Exec{}).Push(ctx, bare, "tok", Commit{Base: "main", Branch: FixtureBranch, Message: "PR", Files: FixturePR()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := git("rev-parse", FixtureBranch+"^"); got != mainHead {
+		t.Errorf("%s's parent is %s, want main's head %s", FixtureBranch, got, mainHead)
+	}
+	if got := git("rev-parse", "main"); got != mainHead {
+		t.Errorf("main moved to %s", got)
+	}
+	if got := git("diff", "--name-only", "main", FixtureBranch); got != "fixture-pr.md" {
+		t.Errorf("the branch changes %q, want fixture-pr.md", got)
 	}
 }
 

@@ -17,6 +17,7 @@ type fakeGitHub struct {
 	t      *testing.T
 	mu     sync.Mutex
 	routes map[string]fakeAnswer
+	seqs   map[string][]fakeAnswer // answers given in turn, before routes
 	got    []fakeRequest
 	srv    *httptest.Server
 }
@@ -41,7 +42,14 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
 	f.got = append(f.got, fakeRequest{r.Method, r.URL.Path, r.Header.Get("Authorization"), string(body)})
-	a, ok := f.routes[r.Method+" "+r.URL.Path]
+	route := r.Method + " " + r.URL.Path
+	a, ok := f.routes[route]
+	if seq := f.seqs[route]; len(seq) > 0 {
+		a, ok = seq[0], true
+		if len(seq) > 1 {
+			f.seqs[route] = seq[1:]
+		}
+	}
 	f.mu.Unlock()
 	if !ok {
 		a = fakeAnswer{http.StatusNotFound, `{"message":"Not Found"}`}
@@ -61,6 +69,18 @@ func (f *fakeGitHub) on(route string, status int, body any) {
 		b = string(j)
 	}
 	f.routes[route] = fakeAnswer{status, b}
+}
+
+// onSeq answers route with each of bodies in turn, then with the last one
+// again.
+func (f *fakeGitHub) onSeq(route string, status int, bodies ...any) {
+	if f.seqs == nil {
+		f.seqs = map[string][]fakeAnswer{}
+	}
+	for _, body := range bodies {
+		j, _ := json.Marshal(body)
+		f.seqs[route] = append(f.seqs[route], fakeAnswer{status, string(j)})
+	}
 }
 
 // requests lists the requests whose "METHOD /path" starts with prefix.

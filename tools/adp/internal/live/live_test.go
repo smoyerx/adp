@@ -3,7 +3,6 @@
 package live
 
 import (
-	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -12,70 +11,60 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
-	"strconv"
 	"strings"
 	"testing"
 
 	"adp"
-	"adp/internal/cli"
-	"adp/internal/gitsnap"
 )
 
-// TestLive runs every adp command against the repository this clone
-// belongs to, in a fresh full clone that lacks the default branch's head
-// commit, so adp list must fetch it.
+// TestLive runs every adp command against a remote run's throwaway
+// repository, ADP_TEST_REPO, in a fresh full clone that lacks the default
+// branch's head commit, so adp list must fetch it. The run's setup made its
+// fixtures (#51's design, The live tests): #1 a change ticket, #2 its slice
+// ticket for S1, unassigned, #3 a quickfix ticket, and an open PR naming
+// #3. A missing fixture fails the test: no check is skipped (#51's V1).
 //
-// E6 and W1: with a token that can only read, in ADP_READONLY_TOKEN, every
+// E6 and W1: with a token that can only read, ADP_READONLY_TOKEN, every
 // command answers, the write commands without --apply included. W2: with
 // that token, an apply run is refused by GitHub and writes nothing. E7 and
 // W5: no command changes the clone's refs, FETCH_HEAD, index, config or
 // working tree, adp pr and the refused apply run included; it may only add
-// objects. (#1's spec §3.9; #32's spec §3.7.)
+// objects. (#1's spec §3.9; #32's spec §3.7; #54's spec §3.6.)
 func TestLive(t *testing.T) {
-	ctx := context.Background()
-	if token := os.Getenv("ADP_READONLY_TOKEN"); token != "" {
-		t.Setenv("GH_TOKEN", token)
-		os.Unsetenv("GITHUB_TOKEN") // so nothing can fall back to a token that writes
-		t.Log("E6, E7, W1, W2 and W5: every command runs with ADP_READONLY_TOKEN")
-	} else {
-		t.Log("E7 and W5 only: ADP_READONLY_TOKEN isn't set, so commands use your gh login, which can write and so can't show E6, W1 or W2")
+	repo := need(t, "ADP_TEST_REPO")
+	bin := need(t, "ADP_BIN")
+	t.Setenv("GH_TOKEN", need(t, "ADP_READONLY_TOKEN"))
+	for _, k := range []string{"GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GH_REPO", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"} {
+		os.Unsetenv(k) // so nothing can fall back to a token that writes
 	}
-	for _, k := range []string{"GH_REPO", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"} {
-		os.Unsetenv(k)
+	// git reaches GitHub, for the clone and adp's fetch, with the read-only
+	// token through gh, so a private throwaway repository works too. It's
+	// in the environment, not the clone's config, which E7 checks.
+	t.Setenv("GIT_CONFIG_COUNT", "1")
+	t.Setenv("GIT_CONFIG_KEY_0", "credential.helper")
+	t.Setenv("GIT_CONFIG_VALUE_0", "!gh auth git-credential")
+	server := strings.TrimRight(os.Getenv("GITHUB_SERVER_URL"), "/")
+	if server == "" {
+		server = "https://github.com"
 	}
 
-	here, err := os.Getwd()
-	if err != nil {
-		t.Fatal(err)
+	branch := run(t, "", "gh", "api", "repos/"+repo, "--jq", ".default_branch")
+	head := strings.Fields(run(t, "", "gh", "api", "repos/"+repo+"/commits/"+branch, "--jq", ".sha, .parents[0].sha"))
+	if len(head) != 2 {
+		t.Fatalf("%s's head has no parent; the run's setup makes one: %q", branch, head)
 	}
-	// The repository as adp resolves it here, with its default branch's head.
-	repo, err := cli.NewSource(here).Repo(ctx)
-	if err != nil {
-		t.Fatalf("can't resolve this clone's repository: %v", err)
-	}
-	remote, err := gitsnap.FindRemote(ctx, here, repo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	url := git(t, here, "remote", "get-url", remote)
-	parent := run(t, here, "gh", "api", fmt.Sprintf("repos/%s/%s/commits/%s", repo.Owner, repo.Name, repo.HeadOID), "--jq", ".parents[0].sha")
-	if parent == "" {
-		t.Fatalf("%s's head %s has no parent; this test needs one", repo.DefaultBranch, repo.HeadOID)
-	}
+	headOID, parent := head[0], head[1]
 
 	// A fresh full clone at the head's parent: not shallow, and without the
 	// head commit.
 	clone := filepath.Join(t.TempDir(), "clone")
 	git(t, "", "init", "-q", clone)
-	git(t, clone, "remote", "add", "origin", url)
+	git(t, clone, "remote", "add", "origin", server+"/"+repo+".git")
 	git(t, clone, "fetch", "-q", "--no-tags", "origin", parent)
-	git(t, clone, "checkout", "-q", "-b", repo.DefaultBranch, parent)
-	if hasCommit(clone, repo.HeadOID) {
-		t.Fatalf("the fresh clone already has %s", repo.HeadOID)
+	git(t, clone, "checkout", "-q", "-b", branch, parent)
+	if hasCommit(clone, headOID) {
+		t.Fatalf("the fresh clone already has %s", headOID)
 	}
-
-	bin := filepath.Join(t.TempDir(), "adp")
-	run(t, here, "go", "build", "-o", bin, "adp/cmd/adp")
 
 	// The commands whose arguments need no answers from GitHub, then the
 	// overview, which must fetch the head commit.
@@ -84,54 +73,53 @@ func TestLive(t *testing.T) {
 		adpRun(t, bin, clone, args...)
 	}
 	overview := adpRun(t, bin, clone, "list")
-	if !hasCommit(clone, repo.HeadOID) {
-		t.Errorf("adp list didn't fetch the head commit %s", repo.HeadOID)
+	if !hasCommit(clone, headOID) {
+		t.Errorf("adp list didn't fetch the head commit %s", headOID)
 	}
 	adpRun(t, bin, clone, "list", "--changes")
 
-	// adp list <N> for one ticket of each kind the overview has.
-	var tickets []string
+	// The overview has the fixtures: change #1 with S1's ticket #2, and
+	// quickfix #3.
 	var changes []struct {
 		Number int
-		Slices []struct{ Ticket *int }
+		Slices []struct {
+			ID     string
+			Ticket *int
+		}
 	}
 	var quickfixes []struct{ Number int }
 	decode(t, overview["changes"], &changes)
 	decode(t, overview["quickfixes"], &quickfixes)
-	if len(changes) > 0 {
-		tickets = append(tickets, fmt.Sprint(changes[0].Number))
-		for _, s := range changes[0].Slices {
-			if s.Ticket != nil {
-				tickets = append(tickets, fmt.Sprint(*s.Ticket))
-				break
-			}
-		}
+	if len(changes) != 1 || changes[0].Number != 1 || len(changes[0].Slices) != 1 || changes[0].Slices[0].Ticket == nil || *changes[0].Slices[0].Ticket != 2 {
+		t.Errorf("adp list: changes %+v, want the fixture change #1 with S1's ticket #2", changes)
 	}
-	if len(quickfixes) > 0 {
-		tickets = append(tickets, fmt.Sprint(quickfixes[0].Number))
+	if len(quickfixes) != 1 || quickfixes[0].Number != 3 {
+		t.Errorf("adp list: quickfixes %+v, want the fixture quickfix #3", quickfixes)
 	}
-	if len(tickets) == 0 {
-		t.Log("no open ADP tickets, so adp list <N> isn't run")
+	if fs, _ := overview["findings"].([]any); len(fs) > 0 {
+		t.Errorf("adp list: findings %v, want none: the fixtures are ADP's normal case", fs)
 	}
+	tickets := []string{"1", "2", "3"}
 	for _, n := range tickets {
 		adpRun(t, bin, clone, "list", n)
 	}
 
-	// adp list --adrs, and with the first ADR's scope.
+	// adp list --adrs, and with the fixture ADR's scope.
 	var adrs []struct{ Scope *string }
 	decode(t, adpRun(t, bin, clone, "list", "--adrs")["adrs"], &adrs)
-	if len(adrs) > 0 {
-		scope := "."
-		if adrs[0].Scope != nil {
-			scope = *adrs[0].Scope
-		}
-		adpRun(t, bin, clone, "list", "--adrs", scope)
+	if len(adrs) == 0 {
+		t.Fatal("adp list --adrs: no ADRs, want the fixture ADR")
 	}
+	scope := "."
+	if adrs[0].Scope != nil {
+		scope = *adrs[0].Scope
+	}
+	adpRun(t, bin, clone, "list", "--adrs", scope)
 
-	// adp check on the most recent PR.
-	pr := run(t, here, "gh", "pr", "list", "--repo", repo.Owner+"/"+repo.Name, "--state", "all", "--limit", "1", "--json", "number", "--jq", ".[0].number")
+	// adp check on the fixture PR.
+	pr := run(t, "", "gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "1", "--json", "number", "--jq", ".[0].number")
 	if pr == "" {
-		t.Fatal("the repository has no PRs, so adp check can't be run")
+		t.Fatal("the repository has no open PR, want the fixture PR")
 	}
 	adpRun(t, bin, clone, "check", pr)
 
@@ -152,7 +140,7 @@ func TestLive(t *testing.T) {
 
 	// W2: an apply run naming its write plan's writes, which GitHub refuses
 	// to the read-only token, with nothing written.
-	refusedWrite(t, bin, here, clone, repo.Owner+"/"+repo.Name)
+	refusedWrite(t, bin, clone, repo, 2)
 
 	// W5 for adp pr: from a branch GitHub doesn't have, it reads the branch
 	// and its head here and on GitHub, then refuses.
@@ -164,48 +152,46 @@ func TestLive(t *testing.T) {
 	}
 }
 
-// refusedWrite is W2. It finds an open issue whose adp implement write
-// plan has writes, the newest first, and, with the read-only token only,
-// names exactly those writes in an apply run. GitHub must refuse it: the
-// error is write-failed, saying so, with exit 1, and the issue's labels and
-// assignees are as they were.
-func refusedWrite(t *testing.T, bin, here, clone, repo string) {
+// need is the environment variable name, which a remote run sets; the test
+// fails without it.
+func need(t *testing.T, name string) string {
 	t.Helper()
-	var target int
+	v := os.Getenv(name)
+	if v == "" {
+		t.Fatalf("%s isn't set: the live tests run only in a remote run (internal/live/README.md)", name)
+	}
+	return v
+}
+
+// refusedWrite is W2. With the read-only token, it names exactly the
+// writes of issue n's adp implement write plan, the fixture slice ticket's
+// assign, in an apply run. GitHub must refuse it: the error is
+// write-failed, saying so, with exit 1, and the issue's labels and
+// assignees are as they were.
+func refusedWrite(t *testing.T, bin, clone, repo string, n int) {
+	t.Helper()
+	stdout, _, _ := adpExec(t, bin, clone, "", "implement", fmt.Sprint(n), "--json")
+	var plan struct {
+		Result struct{ Writes []struct{ Op string } }
+	}
+	if err := json.Unmarshal([]byte(stdout), &plan); err != nil || len(plan.Result.Writes) == 0 {
+		t.Fatalf("W2: adp implement %d has no write plan with writes, want the fixture slice ticket's assign: %v\n%s", n, err, stdout)
+	}
 	var flags []string
-	for _, n := range strings.Fields(run(t, here, "gh", "issue", "list", "--repo", repo, "--state", "open", "--limit", "100", "--json", "number", "--jq", ".[].number")) {
-		stdout, _, _ := adpExec(t, bin, clone, "", "implement", n, "--json")
-		var doc struct {
-			Result struct{ Writes []struct{ Op string } }
-		}
-		if json.Unmarshal([]byte(stdout), &doc) != nil || len(doc.Result.Writes) == 0 {
-			continue
-		}
-		target, _ = strconv.Atoi(n)
-		for _, w := range doc.Result.Writes {
-			flags = append(flags, "--"+w.Op) // assign, and label for an issue outside ADP
-		}
-		break
-	}
-	if target == 0 {
-		t.Log("W2 isn't run: no open issue has an adp implement write plan with writes")
-		return
-	}
-	if os.Getenv("ADP_READONLY_TOKEN") == "" {
-		t.Logf("W2 isn't run: without ADP_READONLY_TOKEN, adp implement %d --apply would really write with your gh login", target)
-		return
+	for _, w := range plan.Result.Writes {
+		flags = append(flags, "--"+w.Op)
 	}
 	view := func() string {
-		return run(t, here, "gh", "issue", "view", fmt.Sprint(target), "--repo", repo, "--json", "labels,assignees", "--jq", "[[.labels[].name], [.assignees[].login]]")
+		return run(t, "", "gh", "issue", "view", fmt.Sprint(n), "--repo", repo, "--json", "labels,assignees", "--jq", "[[.labels[].name], [.assignees[].login]]")
 	}
 	before := view()
-	args := append([]string{"implement", fmt.Sprint(target), "--apply"}, flags...)
+	args := append([]string{"implement", fmt.Sprint(n), "--apply"}, flags...)
 	doc := adpRunWant(t, bin, clone, "", "write-failed", args...)
 	if doc != nil && doc.Error != nil && !strings.Contains(doc.Error.Message, "GitHub refused the write") {
 		t.Errorf("adp %s: the error %q doesn't say GitHub refused the write", strings.Join(args, " "), doc.Error.Message)
 	}
 	if after := view(); after != before {
-		t.Errorf("adp %s wrote to #%d: labels and assignees were %s, now %s", strings.Join(args, " "), target, before, after)
+		t.Errorf("adp %s wrote to #%d: labels and assignees were %s, now %s", strings.Join(args, " "), n, before, after)
 	}
 }
 

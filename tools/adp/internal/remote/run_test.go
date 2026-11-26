@@ -3,6 +3,7 @@ package remote
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"io/fs"
 	"slices"
@@ -12,29 +13,48 @@ import (
 
 // fakeCommands stands in for git, go build and go test.
 type fakeCommands struct {
-	pushed  []string // each pushed file's path
+	pushed  []string // the first commit's files' paths
+	commits []pushedCommit
 	remote  string
 	built   bool
-	env     []string
+	env     []string            // the last suite's environment
+	envs    map[string][]string // each suite's environment
+	suites  []string            // the suites run, in order
 	outcome Outcome
 	pushErr error
 }
 
-func (c *fakeCommands) Push(_ context.Context, remote, token string, files fs.FS) error {
+// pushedCommit is one Push, with its files' paths.
+type pushedCommit struct {
+	Base, Branch string
+	Files        []string
+}
+
+func (c *fakeCommands) Push(_ context.Context, remote, token string, commit Commit) error {
 	c.remote = remote
-	fs.WalkDir(files, ".", func(p string, d fs.DirEntry, err error) error {
+	pc := pushedCommit{Base: commit.Base, Branch: commit.Branch}
+	fs.WalkDir(commit.Files, ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
-			c.pushed = append(c.pushed, p)
+			pc.Files = append(pc.Files, p)
 		}
 		return nil
 	})
+	if len(c.commits) == 0 {
+		c.pushed = pc.Files
+	}
+	c.commits = append(c.commits, pc)
 	return c.pushErr
 }
 
 func (c *fakeCommands) Build(context.Context, string, string) error { c.built = true; return nil }
 
-func (c *fakeCommands) Suite(_ context.Context, _, _ string, env []string) Outcome {
+func (c *fakeCommands) Suite(_ context.Context, _, suite string, env []string) Outcome {
 	c.env = env
+	if c.envs == nil {
+		c.envs = map[string][]string{}
+	}
+	c.envs[suite] = env
+	c.suites = append(c.suites, suite)
 	return c.outcome
 }
 
@@ -48,6 +68,184 @@ func throwawayRoutes(f *fakeGitHub) {
 	f.on("POST "+r+"/rulesets", 201, `{}`)
 	f.on("DELETE "+r, 204, "")
 	f.on("PATCH /repos/home-owner/home/check-runs/77", 200, `{}`)
+	f.on("PATCH /repos/home-owner/home/check-runs/88", 200, `{}`)
+}
+
+// fixtureRoutes answers the writes the live tests' fixtures make.
+func fixtureRoutes(f *fakeGitHub, numbers ...int) {
+	const r = "/repos/test-org/adp-run-900-1"
+	var bodies []any
+	for _, n := range numbers {
+		bodies = append(bodies, map[string]any{"number": n, "id": 5000 + n})
+	}
+	f.onSeq("POST "+r+"/issues", 201, bodies...)
+	f.on("POST "+r+"/issues/1/sub_issues", 201, `{}`)
+	f.on("POST "+r+"/pulls", 201, map[string]any{"number": 4})
+}
+
+func body(t *testing.T, r fakeRequest) map[string]any {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal([]byte(r.Body), &m); err != nil {
+		t.Fatalf("%s %s: body %q: %v", r.Method, r.Path, r.Body, err)
+	}
+	return m
+}
+
+// R1 with the fixtures: a live run creates the live tests' fixtures, in
+// order, between the first commit and the ruleset, and opens the fixture
+// PR after it; the live suite gets the read-only token and never the Setup
+// token.
+func TestRunLiveFixtures(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	fixtureRoutes(f, 1, 2, 3)
+	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
+	r := newRun(t, f, cmd)
+	r.Checks = []Check{{Suite: "live", ID: 77}}
+	if got := r.Do(ctx); got.Kind != Passed {
+		t.Fatalf("Do = %+v, want Passed", got)
+	}
+
+	const repo = "/repos/test-org/adp-run-900-1"
+	var writes []string
+	for _, p := range paths(f.got) {
+		if strings.HasPrefix(p, "POST "+repo) {
+			writes = append(writes, strings.TrimPrefix(p, "POST "+repo))
+		}
+	}
+	want := []string{"/labels", "/labels", "/issues", "/issues", "/issues", "/issues/1/sub_issues", "/rulesets", "/pulls"}
+	if !slices.Equal(writes, want) {
+		t.Errorf("writes %q, want %q", writes, want)
+	}
+
+	issues := f.requests("POST " + repo + "/issues")
+	if len(issues) >= 3 {
+		one, two, three := body(t, issues[0]), body(t, issues[1]), body(t, issues[2])
+		if fmt.Sprint(one["labels"]) != "[adp:change]" || two["labels"] != nil || fmt.Sprint(three["labels"]) != "[adp:quickfix]" {
+			t.Errorf("labels %v, %v, %v; want adp:change, none, adp:quickfix", one["labels"], two["labels"], three["labels"])
+		}
+		if two["body"] != "ADP-Slice: S1\n" {
+			t.Errorf("#2's body %q", two["body"])
+		}
+	}
+	if sub := f.requests("POST " + repo + "/issues/1/sub_issues"); len(sub) == 1 {
+		if id := body(t, sub[0])["sub_issue_id"]; id != float64(5002) {
+			t.Errorf("sub_issue_id %v, want #2's id 5002", id)
+		}
+	}
+	if pr := f.requests("POST " + repo + "/pulls"); len(pr) == 1 {
+		b := body(t, pr[0])
+		if b["body"] != "ADP-Ticket: #3\n" || b["base"] != "main" || b["head"] != FixtureBranch {
+			t.Errorf("PR %v", b)
+		}
+	}
+
+	// The pushes: the first commit, the fixtures on main, then the PR's
+	// branch. The ruleset comes between the second and the third.
+	if len(cmd.commits) != 3 {
+		t.Fatalf("pushed %d commits, want 3: %+v", len(cmd.commits), cmd.commits)
+	}
+	second, third := cmd.commits[1], cmd.commits[2]
+	wantMain := []string{"docs/adr/1-fixture-decision.md", "docs/changes/1-fixture-change/design.md", "docs/changes/1-fixture-change/spec.md"}
+	if second.Base != "main" || second.Branch != "main" || !slices.Equal(second.Files, wantMain) {
+		t.Errorf("second commit %+v, want %q on main", second, wantMain)
+	}
+	if third.Base != "main" || third.Branch != FixtureBranch || len(third.Files) != 1 {
+		t.Errorf("third commit %+v, want one file on %s", third, FixtureBranch)
+	}
+
+	// The read-only token: the run's repository only, and read only.
+	var readOnly bool
+	for _, req := range f.requests("POST /app/installations/101/access_tokens") {
+		b := body(t, req)
+		perms, _ := b["permissions"].(map[string]any)
+		if fmt.Sprint(b["repositories"]) == "[adp-run-900-1]" && fmt.Sprint(perms) == "map[contents:read issues:read metadata:read pull_requests:read]" {
+			readOnly = true
+		}
+	}
+	if !readOnly {
+		t.Error("no read-only token was minted for the run's repository")
+	}
+	env := strings.Join(cmd.envs["live"], "\n")
+	for _, want := range []string{"ADP_TEST_REPO=test-org/adp-run-900-1", "ADP_READONLY_TOKEN=tok-101", "ADP_BIN="} {
+		if !strings.Contains(env, want) {
+			t.Errorf("live env lacks %s", want)
+		}
+	}
+	if strings.Contains(env, "ADP_TEST_TOKEN") || strings.Contains(env, "APP_KEY") {
+		t.Errorf("live env holds a token that can write:\n%s", env)
+	}
+}
+
+// A run of the contract suite alone makes no fixtures and no read-only
+// token, and the contract suite gets no read-only token.
+func TestRunContractMakesNoFixtures(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
+	if got := newRun(t, f, cmd).Do(ctx); got.Kind != Passed {
+		t.Fatalf("Do = %+v", got)
+	}
+	if rs := f.requests("POST /repos/test-org/adp-run-900-1/issues"); len(rs) > 0 {
+		t.Errorf("made %d fixture issues", len(rs))
+	}
+	if len(cmd.commits) != 1 {
+		t.Errorf("pushed %d commits, want 1", len(cmd.commits))
+	}
+	for _, req := range f.requests("POST /app/installations/101/access_tokens") {
+		if strings.Contains(req.Body, `"issues":"read"`) {
+			t.Errorf("minted a read-only token: %s", req.Body)
+		}
+	}
+	if strings.Contains(strings.Join(cmd.envs["contract"], "\n"), "ADP_READONLY_TOKEN") {
+		t.Error("the contract suite got a read-only token")
+	}
+}
+
+// A fixture issue whose number isn't the one the live tests expect is an
+// infrastructure failure, before any suite runs.
+func TestRunFixtureNumbers(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	fixtureRoutes(f, 1, 3, 4)
+	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
+	r := newRun(t, f, cmd)
+	r.Checks = []Check{{Suite: "live", ID: 77}}
+	got := r.Do(ctx)
+	if got.Kind != InfraFailure || !strings.Contains(got.What, "#3, not #2") {
+		t.Fatalf("Do = %+v, want an infrastructure failure naming the number", got)
+	}
+	if len(cmd.suites) > 0 {
+		t.Errorf("ran %q", cmd.suites)
+	}
+	if len(f.requests("DELETE /repos/test-org/adp-run-900-1")) != 1 {
+		t.Error("the repository wasn't deleted")
+	}
+}
+
+// With both suites, live runs first, so it reads only the fixtures and not
+// what the contract suite leaves; each check gets its own suite's outcome.
+func TestRunSuiteOrder(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	fixtureRoutes(f, 1, 2, 3)
+	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
+	r := newRun(t, f, cmd)
+	r.Checks = []Check{{Suite: "contract", ID: 77}, {Suite: "live", ID: 88}}
+	if got := r.Do(ctx); got.Kind != Passed {
+		t.Fatalf("Do = %+v", got)
+	}
+	if !slices.Equal(cmd.suites, []string{"live", "contract"}) {
+		t.Errorf("ran %q, want live, then contract", cmd.suites)
+	}
+	if len(f.requests("PATCH /repos/home-owner/home/check-runs/88")) == 0 {
+		t.Error("the live check was never updated")
+	}
 }
 
 func newRun(t *testing.T, f *fakeGitHub, cmd Commands) *Run {

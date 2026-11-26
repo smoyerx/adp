@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/fs"
 	"os"
 	"os/exec"
 	"strings"
@@ -25,31 +24,49 @@ func pushAuthEnv(token string) []string {
 	return []string{"GIT_CONFIG_COUNT=1", "GIT_CONFIG_KEY_0=http.extraHeader", "GIT_CONFIG_VALUE_0=Authorization: basic " + basic}
 }
 
-func (Exec) Push(ctx context.Context, remote, token string, files fs.FS) error {
-	dir, err := os.MkdirTemp("", "adp-remote-first-commit-")
+// Push makes commit in a temporary repository, on Base's head fetched from
+// remote when Base isn't empty, and pushes it to Branch.
+func (Exec) Push(ctx context.Context, remote, token string, commit Commit) error {
+	dir, err := os.MkdirTemp("", "adp-remote-commit-")
 	if err != nil {
 		return err
 	}
 	defer os.RemoveAll(dir)
-	if err := os.CopyFS(dir, files); err != nil {
-		return err
-	}
 	env := append(os.Environ(), "GIT_TERMINAL_PROMPT=0",
 		"GIT_AUTHOR_NAME=adp-remote", "GIT_AUTHOR_EMAIL=adp-remote@users.noreply.github.com",
 		"GIT_COMMITTER_NAME=adp-remote", "GIT_COMMITTER_EMAIL=adp-remote@users.noreply.github.com")
-	for _, args := range [][]string{
-		{"init", "-q", "-b", "main"},
-		{"add", "-A"},
-		{"commit", "-q", "-m", "Set up the throwaway repository"},
-		{"push", "-q", remote, "main"},
-	} {
+	git := func(args ...string) error {
 		cmd := exec.CommandContext(ctx, "git", args...)
 		cmd.Dir, cmd.Env = dir, env
-		if args[0] == "push" {
+		if args[0] == "push" || args[0] == "fetch" {
 			cmd.Env = append(cmd.Env, pushAuthEnv(token)...)
 		}
 		if out, err := cmd.CombinedOutput(); err != nil {
 			return fmt.Errorf("git %s: %v: %s", args[0], err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+	if err := git("init", "-q", "-b", commit.Branch); err != nil {
+		return err
+	}
+	if commit.Base != "" {
+		if err := git("fetch", "-q", "--no-tags", remote, commit.Base); err != nil {
+			return err
+		}
+		if err := git("switch", "-q", "-C", commit.Branch, "FETCH_HEAD"); err != nil {
+			return err
+		}
+	}
+	if err := os.CopyFS(dir, commit.Files); err != nil {
+		return err
+	}
+	for _, args := range [][]string{
+		{"add", "-A"},
+		{"commit", "-q", "-m", commit.Message},
+		{"push", "-q", remote, "HEAD:refs/heads/" + commit.Branch},
+	} {
+		if err := git(args...); err != nil {
+			return err
 		}
 	}
 	return nil

@@ -2,8 +2,8 @@
 // runner repository's adp-runner.yml starts it, from ADP's subtree in a
 // checkout of the commit under test:
 //
-//	adp-remote run --commit <sha> --check-runs contract=<id>
-//	adp-remote finish --commit <sha> --check-runs contract=<id>
+//	adp-remote run --commit <sha> --check-runs live=<id>,contract=<id>
+//	adp-remote finish --commit <sha> --check-runs live=<id>,contract=<id>
 //
 // run creates the run's throwaway repository, sets it up, builds adp, runs
 // the suites, completes their checks on the home repository and deletes the
@@ -42,7 +42,7 @@ func run(args []string) int {
 	cmd := args[0]
 	fl := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	commit := fl.String("commit", "", "the commit under test")
-	checkRuns := fl.String("check-runs", "", "each suite and its check run's id, such as contract=12")
+	checkRuns := fl.String("check-runs", "", "each suite and its check run's id, such as live=12,contract=13")
 	if err := fl.Parse(args[1:]); err != nil || *commit == "" || *checkRuns == "" {
 		return usage()
 	}

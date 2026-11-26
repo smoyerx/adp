@@ -16,11 +16,18 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 
 ## When it runs
 
-`adp-remote.yml` runs the contract suite:
+`adp-remote.yml` runs the live tests (`internal/live/README.md`):
 
-- **On a PR that changes the suite,** `tools/adp/internal/contract/**`, for the PR's head commit. Its result is informational, never meant to be required. On every other PR, `adp-contract` is posted as passed, titled "Not needed". PRs from forks get no run and no check.
+- **On a PR that changes ADP,** `tools/adp/**`, or the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **On demand,** as below.
+
+It runs the contract suite (`internal/contract/README.md`):
+
+- **On a PR that changes the suite,** `tools/adp/internal/contract/**`, for the PR's head commit. Its result is informational, never meant to be required. On every other PR, `adp-contract` is posted as passed, titled "Not needed".
 - **Weekly,** on Mondays, for the default branch's head.
 - **On demand,** as below.
+
+A PR that needs both gets one run, with the live tests first. PRs from forks get no run and no check.
 
 **The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. If that issue is already open, it comments on it instead. Close it once the cause is fixed. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
 
@@ -30,9 +37,11 @@ From the home repository, for any of its commits:
 
 ```bash
 gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract
+gh workflow run adp-remote.yml -f commit=<full sha> -f suites=live
+gh workflow run adp-remote.yml -f commit=<full sha> -f suites=live,contract
 ```
 
-The check `adp-contract` appears on the commit as queued, and the run completes it with one of three outcomes:
+Each suite's check, `adp-live` or `adp-contract`, appears on the commit as queued, and the run completes it with one of three outcomes:
 
 - **Passed.**
 - **Test failure:** a test failed. The run's log, in the runner repository's Actions, has its output.
@@ -49,9 +58,9 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Permission | Access | Why |
     |---|---|---|
     | Administration | Read and write | create, set up and delete throwaway repositories; read rulesets' bypass actors |
-    | Contents | Read and write | push the first commit; the contract suite's branches, files and merges |
+    | Contents | Read and write | push the first commit and the live tests' fixtures; the contract suite's branches, files and merges |
     | Issues | Read and write | the suites' issues, labels and assignments |
-    | Pull requests | Read and write | the contract suite's PRs |
+    | Pull requests | Read and write | the contract suite's PRs, and the live tests' fixture PR |
     | Workflows | Read and write | push the stub `adp-check` workflow |
     | Actions | Read | list the stub `adp-check`'s runs |
     | Metadata | Read | required by GitHub |
@@ -107,12 +116,14 @@ Before it creates anything, a run checks this configuration: every variable and 
 1. **Creates the repository** `adp-run-<run id>-<attempt>` in the organization, with the configured visibility, and gives it the topic `adp-throwaway`. That name and topic are its mark: nothing in `adp-remote` deletes a repository without both.
 2. **Creates ADP's labels,** `adp:change` and `adp:quickfix`.
 3. **Pushes a first commit on `main`,** with the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
-4. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
-5. **Builds `adp`** from the commit under test.
-6. **Runs each suite** with `go test -tags <suite>`, giving it `ADP_TEST_REPO`, a token for that repository only, `ADP_ASSIGNEES` and `ADP_THROWAWAY_VISIBILITY`. No App key reaches a suite.
+4. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with #1's change folder and an ADR, from the files in `internal/remote/fixtures/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
+5. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
+6. **With the live tests, opens the fixture PR,** from a branch with one file, `internal/remote/fixtures/fixture-pr.md`.
+7. **Builds `adp`** from the commit under test.
+8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
 
 It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check still open as an infrastructure failure, which covers a timeout and a cancelled run.
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 
-Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for the run's repository or for creating it, and the dispatch App's, for the home repository's checks.
+Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token); and the dispatch App's, for the home repository's checks.

@@ -6,8 +6,9 @@
 # tools/adp/cmd/adp-remote/README.md has the one-time setup.
 #
 # Triggers:
-# - pull_request: contract if the PR changes the contract suite; otherwise
-#   adp-contract is posted as passed, "Not needed", so it's always posted.
+# - pull_request: live if the PR changes ADP or the workflows that run its
+#   tests, and contract if it changes the contract suite. Each suite not
+#   run is posted as passed, "Not needed", so both checks are always posted.
 # - schedule, weekly: contract, on the default branch's head.
 # - workflow_dispatch: the suites given, for the commit given.
 # - check_run completed: the alert job, when a contract run of the default
@@ -21,7 +22,7 @@ on:
         description: The commit to test
         required: true
       suites:
-        description: The suites to run, comma separated
+        description: The suites to run, comma separated (contract, live)
         required: true
         default: contract
   pull_request:
@@ -63,8 +64,8 @@ jobs:
           suites=""
           for s in $(printf '%s' "$INPUT_SUITES" | tr ',' ' '); do
             case "$s" in
-              contract) suites="$suites $s" ;;
-              *) echo "no suite \"$s\": a run runs contract"; exit 1 ;;
+              contract|live) suites="$suites $s" ;;
+              *) echo "no suite \"$s\": a run runs contract or live"; exit 1 ;;
             esac
           done
           echo "suites=$suites" >> "$GITHUB_OUTPUT"
@@ -82,6 +83,11 @@ jobs:
         run: |
           files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
           run="" skip=""
+          if printf '%s\n' "$files" | grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$)'; then
+            run="$run live"
+          else
+            skip="$skip live"
+          fi
           if printf '%s\n' "$files" | grep -q '^tools/adp/internal/contract/'; then
             run="$run contract"
           else
@@ -104,6 +110,7 @@ jobs:
           for s in $SKIP; do
             case "$s" in
               contract) paths='`tools/adp/internal/contract/**`' ;;
+              live) paths='`tools/adp/**`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \

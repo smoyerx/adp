@@ -51,7 +51,7 @@ func setUp(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("ADP_TEST_REPO=%q: %w", name, err)
 	}
-	opts := api.ClientOptions{Host: repo.Host, AuthToken: token}
+	opts := api.ClientOptions{Host: repo.Host, AuthToken: token, Transport: retry.Transport(http.DefaultTransport)}
 	gql, err := api.NewGraphQLClient(opts)
 	if err != nil {
 		return err

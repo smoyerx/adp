@@ -42,9 +42,10 @@ type event struct {
 // process ended with, to an outcome. A failed test is a test failure.
 // Anything else that keeps the suite from passing, such as TestMain's setup
 // check, a build error or go test not running, is an infrastructure failure:
-// the tests didn't decide the result.
+// the tests didn't decide the result. So is a suite that logged
+// RateLimitMarker, even if a test failed: GitHub's rate limit decided it.
 func SuiteOutcome(out io.Reader, runErr error) Outcome {
-	var failed, output []string
+	var failed, output, limited []string
 	result := ""
 	sc := bufio.NewScanner(out)
 	sc.Buffer(make([]byte, 1024*1024), 16*1024*1024)
@@ -52,6 +53,15 @@ func SuiteOutcome(out io.Reader, runErr error) Outcome {
 		var e event
 		if json.Unmarshal(sc.Bytes(), &e) != nil {
 			continue
+		}
+		if e.Action == "output" && strings.Contains(e.Output, RateLimitMarker) {
+			where := e.Test
+			if where == "" {
+				where = "the suite"
+			}
+			if !slices.Contains(limited, where) {
+				limited = append(limited, where)
+			}
 		}
 		switch {
 		case e.Action == "fail" && e.Test != "":
@@ -66,6 +76,8 @@ func SuiteOutcome(out io.Reader, runErr error) Outcome {
 		}
 	}
 	switch {
+	case len(limited) > 0:
+		return Infra("GitHub's rate limit outlasted the retry budget, in %s", strings.Join(limited, ", "))
 	case len(failed) > 0:
 		return Outcome{Kind: TestFailure, What: strings.Join(failed, ", ")}
 	case result == "pass" && runErr == nil:

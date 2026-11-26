@@ -93,3 +93,20 @@ func TestCheckResult(t *testing.T) {
 		t.Errorf("title %q, summary %q", title, summary)
 	}
 }
+
+// R6: a suite whose test failed because GitHub's rate limit outlasted the
+// retry budget is an infrastructure failure, not a test failure.
+func TestSuiteOutcomeRateLimit(t *testing.T) {
+	lines := `{"Action":"run","Package":"adp/internal/contract","Test":"TestA"}
+{"Action":"output","Package":"adp/internal/contract","Test":"TestA","Output":"` + RateLimitMarker + `: gh (HTTP 429), after waiting 15m0s in all\n"}
+{"Action":"output","Package":"adp/internal/contract","Test":"TestA","Output":"    a_test.go:9: gh issue create: ` + RateLimitMarker + `: exit status 1\n"}
+{"Action":"fail","Package":"adp/internal/contract","Test":"TestA"}
+{"Action":"run","Package":"adp/internal/contract","Test":"TestB"}
+{"Action":"fail","Package":"adp/internal/contract","Test":"TestB"}
+{"Action":"fail","Package":"adp/internal/contract"}
+`
+	o := SuiteOutcome(strings.NewReader(lines), errors.New("exit status 1"))
+	if o.Kind != InfraFailure || !strings.Contains(o.What, "rate limit") || !strings.Contains(o.What, "TestA") {
+		t.Errorf("SuiteOutcome = %+v, want an infrastructure failure naming the rate limit and TestA", o)
+	}
+}

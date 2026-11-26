@@ -18,7 +18,7 @@ gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract
 
 The result is the check `adp-contract` on that commit. A run takes about 9 minutes, most of it in the PR tests, which wait for the stub `adp-check` to run after each edit, and to pass before merging, for GitHub to record each cross-reference, and for it to close the issues a merged PR's closing-keyword phrases name. The stub workflow, not the real `adp check`, is what runs in the throwaway repository: these tests check GitHub's behavior, which the real workflow relies on.
 
-The suite reads its repository and token from its environment, which the run sets: `ADP_TEST_REPO` (`owner/name`, or `host/owner/name` for a host other than github.com), `ADP_TEST_TOKEN`, `ADP_ASSIGNEES` (the machine user's login, then the human member's) and `ADP_THROWAWAY_VISIBILITY`. It gives `gh` the token through `GH_TOKEN`. It needs `gh` 2.103.3 or later and Go.
+The suite reads its repository and token from its environment, which the run sets: `ADP_TEST_REPO` (`owner/name`, or `host/owner/name` for a host other than github.com), `ADP_TEST_TOKEN`, `ADP_ASSIGNEES` (the machine user's login, then the human member's) and `ADP_THROWAWAY_VISIBILITY`. It gives `gh` the token through `GH_TOKEN`. It needs `gh` 2.103.3 or later and Go. Each `gh` invocation and each request of its own clients backs off and retries when GitHub rate-limits it, as `cmd/adp-remote/README.md`'s Rate limits says.
 
 A failing test logs the raw GraphQL responses it got beside the facts it expected, so a reader bug and a change in GitHub's behavior can be told apart.
 

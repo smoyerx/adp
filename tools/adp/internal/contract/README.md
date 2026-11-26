@@ -10,7 +10,7 @@ The suite checks the setup before any test runs, in `setup.go`, and stops with a
 
 ## Running
 
-It runs in remote runs, started from `adp-remote.yml`: weekly on the default branch, with an alert issue when that fails, on PRs that change this directory, and on demand. [adp-remote's README](../../cmd/adp-remote/README.md) has the details, in When it runs. On demand, from the home repository, for any of its commits:
+On demand, from the home repository, for any of its commits:
 
 ```bash
 gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract

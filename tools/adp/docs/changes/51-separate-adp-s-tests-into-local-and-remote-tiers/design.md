@@ -170,7 +170,7 @@ Only loopback is up, for `httptest`. No token is in the job's environment, and t
 ### S2: Contract runs weekly and on PRs that change the suite, with an alert
 
 - **Delivers:** `adp-remote.yml`'s weekly schedule and `pull_request` trigger for `contract`, the "Not needed" `adp-contract` check for PRs that don't change the suite, and the `check_run` alert job.
-- **Acceptance:** C3 and C4 hold on this slice's PR. Its first push shows C4, a "Not needed" `adp-contract` check. A temporary commit that touches the contract suite shows C3, and is reverted before merging. GitHub runs `schedule` and `check_run` workflows only from the default branch, so C1 and C2 are shown once this slice merges. C1 is shown by the first weekly run. C2 is shown by two on-demand contract runs of the default branch's head, made to fail by a temporary bad `ADP_THROWAWAY_VISIBILITY` in the runner repository: the first opens the alert issue, and the second comments on it.
+- **Acceptance:** C3 and C4 hold on this slice's PR: a push that changes the contract suite shows C3, a contract run, and a push that doesn't shows C4, a "Not needed" `adp-contract` check. A temporary commit makes whichever the PR's own changes don't, and is reverted before merging. GitHub runs `schedule` and `check_run` workflows only from the default branch, so C1 and C2 are shown once this slice merges. C1 is shown by the first weekly run. C2 is shown by two on-demand contract runs of the default branch's head, made to fail by a temporary bad `ADP_THROWAWAY_VISIBILITY` in the runner repository: the first opens the alert issue, and the second comments on it.
 - **Blocked by:** S1
 
 ### S3: Live tests run in throwaway repositories on every ADP PR

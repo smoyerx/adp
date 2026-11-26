@@ -6,13 +6,23 @@
 home repository                         test organization
 ---------------                         -----------------
 adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
-  creates the checks, queued              checks out the commit under test
-                                          go run ./cmd/adp-remote run ...
-       <--------- completes the checks --   creates adp-run-<id>, sets it up,
-                                            runs the suites, deletes it
+  PRs, schedule, on demand                checks out the commit under test
+  creates the checks, queued              go run ./cmd/adp-remote run ...
+  check_run job: opens the alert            creates adp-run-<id>, sets it up,
+       <--------- completes the checks --   runs the suites, deletes it
 ```
 
 Nothing in ADP names a test organization, App, user or home repository. They're all configuration, set once per home in the one-time setup below.
+
+## When it runs
+
+`adp-remote.yml` runs the contract suite:
+
+- **On a PR that changes the suite,** `tools/adp/internal/contract/**`, for the PR's head commit. Its result is informational, never meant to be required. On every other PR, `adp-contract` is posted as passed, titled "Not needed". PRs from forks get no run and no check.
+- **Weekly,** on Mondays, for the default branch's head.
+- **On demand,** as below.
+
+**The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. If that issue is already open, it comments on it instead. Close it once the cause is fixed. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
 
 ## Running on demand
 

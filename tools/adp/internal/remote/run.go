@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"testing/fstest"
 )
 
 // assets holds the files of a throwaway repository's first commit: the stub
@@ -21,9 +22,9 @@ import (
 //go:embed all:assets
 var assets embed.FS
 
-// fixtures holds the live tests' fixture files (#51's design, The live
-// tests): main/ is the second commit on main, and pr/ the fixture PR's
-// branch.
+// fixtures holds the live tests' fixture files, flat (#51's design, The
+// live tests). They're laid out only when pushed: at their paths here, ADP
+// would read them as this repository's own change folder and ADR.
 //
 //go:embed fixtures
 var fixtures embed.FS
@@ -36,15 +37,34 @@ func sub(fsys fs.FS, dir string) fs.FS {
 	return s
 }
 
+// laidOut is fixture files, by the path each is pushed at.
+func laidOut(paths map[string]string) fs.FS {
+	out := fstest.MapFS{}
+	for to, from := range paths {
+		data, err := fixtures.ReadFile("fixtures/" + from)
+		if err != nil {
+			panic(err)
+		}
+		out[to] = &fstest.MapFile{Data: data, Mode: 0o644}
+	}
+	return out
+}
+
 // FirstCommit is the files of a throwaway repository's first commit.
 func FirstCommit() fs.FS { return sub(assets, "assets") }
 
 // FixtureMain is the files the live tests' fixtures add to main: a change
 // folder for #1, with its spec and a design with one slice, S1, and an ADR.
-func FixtureMain() fs.FS { return sub(fixtures, "fixtures/main") }
+func FixtureMain() fs.FS {
+	return laidOut(map[string]string{
+		"docs/changes/1-fixture-change/spec.md":   "spec.md",
+		"docs/changes/1-fixture-change/design.md": "design.md",
+		"docs/adr/1-fixture-decision.md":          "adr.md",
+	})
+}
 
 // FixturePR is the files of the fixture PR's branch, FixtureBranch.
-func FixturePR() fs.FS { return sub(fixtures, "fixtures/pr") }
+func FixturePR() fs.FS { return laidOut(map[string]string{"fixture-pr.md": "fixture-pr.md"}) }
 
 // FixtureBranch is the fixture PR's branch.
 const FixtureBranch = "adp-live-fixture"

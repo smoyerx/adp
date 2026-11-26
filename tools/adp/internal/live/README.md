@@ -8,13 +8,15 @@ The live tests run every `adp` command on live GitHub, against a remote run's th
 
 ## Their fixtures
 
-The run's setup creates them with its write token, before the tests run, so every check runs in every run (`adp-remote`'s `internal/remote/run.go`, and `internal/remote/fixtures/`):
+The run's setup creates them with its write token, before the tests run, so every check runs in every run (`internal/remote/run.go`).:
 
 1. `#1`, labeled `adp:change`: the change ticket;
 2. `#2`, a sub-issue of `#1` whose body is `ADP-Slice: S1`, unassigned: its slice ticket, Ready to start, so `adp implement 2` plans an assign, for W2;
 3. `#3`, labeled `adp:quickfix`: a quickfix ticket;
 4. a second commit on `main`, with `docs/changes/1-fixture-change/`'s `spec.md` and `design.md`, whose one slice, `S1`, is blocked by none, and the ADR `docs/adr/1-fixture-decision.md`. The default branch's head then has a parent;
 5. after the ruleset, an open PR from the branch `adp-live-fixture`, whose description is `ADP-Ticket: #3`, for `adp check`.
+
+The fixtures' files are in `internal/remote/fixtures/`, flat. `run.go` gives each its path only when it pushes them, since at those paths in the home repository ADP would read them as its own change folder and ADR.
 
 A missing fixture fails the test, rather than skipping a check. `internal/cli`'s `TestRemoteFixtures` checks, in the local tier, that the fixtures are ADP's normal case: no findings, an assign for `#2`, and a PR that passes `adp check`.
 

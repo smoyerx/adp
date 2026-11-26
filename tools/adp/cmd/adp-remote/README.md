@@ -116,9 +116,9 @@ Before it creates anything, a run checks this configuration: every variable and 
 1. **Creates the repository** `adp-run-<run id>-<attempt>` in the organization, with the configured visibility, and gives it the topic `adp-throwaway`. That name and topic are its mark: nothing in `adp-remote` deletes a repository without both.
 2. **Creates ADP's labels,** `adp:change` and `adp:quickfix`.
 3. **Pushes a first commit on `main`,** with the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
-4. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with the files in `internal/remote/fixtures/main/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
+4. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with #1's change folder and an ADR, from the files in `internal/remote/fixtures/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
 5. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
-6. **With the live tests, opens the fixture PR,** from a branch with the file in `internal/remote/fixtures/pr/`.
+6. **With the live tests, opens the fixture PR,** from a branch with one file, `internal/remote/fixtures/fixture-pr.md`.
 7. **Builds `adp`** from the commit under test.
 8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
 

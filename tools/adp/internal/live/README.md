@@ -30,6 +30,8 @@ The run gives them:
 
 They get no token that can write. Without any of these, the test fails.
 
+Each `gh` invocation backs off and retries when GitHub rate-limits it, as `cmd/adp-remote/README.md`'s Rate limits says.
+
 ## When they run
 
 `adp-remote.yml` runs them on every home-repository PR that changes `tools/adp/**`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`, and posts the check `adp-live` on the PR's head commit. On any other PR, `adp-live` is posted as passed, titled "Not needed". The check is meant to be required.

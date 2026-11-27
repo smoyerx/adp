@@ -15,20 +15,31 @@ import (
 
 	"adp/internal/github"
 	"adp/internal/model"
+	"adp/internal/remote"
 )
+
+// retry is ghRetry for the suite's process: it backs off and retries on
+// GitHub's rate limits, for every gh invocation (GH) and every go-gh client
+// (Transport), within one budget (#51's design, Retries). Past the budget,
+// it logs remote.RateLimitMarker, which makes the run an infrastructure
+// failure, not a test failure.
+var retry = &remote.Retrier{Log: os.Stdout}
 
 // ghRun runs gh against the throwaway repository with the suite's token,
 // returning its combined output.
+// It retries on GitHub's rate limits (retry).
 func ghRun(args ...string) (string, error) {
-	cmd := exec.Command("gh", args...)
-	cmd.Env = append(os.Environ(),
-		"GH_TOKEN="+testRepo.token,
-		"GH_HOST="+testRepo.repo.Host,
-		"GH_REPO="+testRepo.repo.Host+"/"+testRepo.repo.Owner+"/"+testRepo.repo.Name,
-		"GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1",
-	)
-	out, err := cmd.CombinedOutput()
-	return string(out), err
+	return retry.GH(context.Background(), func() (string, error) {
+		cmd := exec.Command("gh", args...)
+		cmd.Env = append(os.Environ(),
+			"GH_TOKEN="+testRepo.token,
+			"GH_HOST="+testRepo.repo.Host,
+			"GH_REPO="+testRepo.repo.Host+"/"+testRepo.repo.Owner+"/"+testRepo.repo.Name,
+			"GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1", "NO_COLOR=1",
+		)
+		out, err := cmd.CombinedOutput()
+		return string(out), err
+	})
 }
 
 // gh runs gh and fails the test if it fails.

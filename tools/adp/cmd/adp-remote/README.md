@@ -29,6 +29,8 @@ It runs the contract suite (`internal/contract/README.md`):
 
 A PR that needs both gets one run, with the live tests first. PRs from forks get no run and no check.
 
+It runs **the sweep daily,** from the default branch's head, and on demand. The sweep deletes each repository in the organization that carries the mark (below) and was created more than 6 hours ago: those that a failed or interrupted run left behind. A run never outlasts its job's 60-minute timeout, so the sweep never deletes a running run's repository, and it never deletes a repository without the mark. It posts no check: its log is in the runner repository's Actions.
+
 **The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. If that issue is already open, it comments on it instead. Close it once the cause is fixed. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
 
 ## Running on demand
@@ -39,6 +41,7 @@ From the home repository, for any of its commits:
 gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract
 gh workflow run adp-remote.yml -f commit=<full sha> -f suites=live
 gh workflow run adp-remote.yml -f commit=<full sha> -f suites=live,contract
+gh workflow run adp-remote.yml -f commit=<full sha> -f suites=sweep
 ```
 
 Each suite's check, `adp-live` or `adp-contract`, appears on the commit as queued, and the run completes it with one of three outcomes:
@@ -52,7 +55,7 @@ Each suite's check, `adp-live` or `adp-contract`, appears on the commit as queue
 Done once per home repository, by a person who owns the test organization. It's the tier's only setup by hand: no run needs a step by hand.
 
 1. **Create the test organization.** A free organization is enough. A dedicated one is recommended: it holds only throwaway repositories and the runner repository, so a leaked key or a bug can reach nothing of value (ADR `51-remote-runs-in-a-runner-repository`). Set its **base permission** to **Read** (Settings, Member privileges), so every member can be assigned in every repository.
-2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here.
+2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here, before merging the change: a run of the new commit may need it.
 3. **Create the runner App,** owned by the organization, installable only on this account. GitHub requires a homepage URL, which is only a link on the App's page: give the runner repository's, `https://github.com/<organization>/<runner repository>`. Under Webhook, uncheck Active, so no webhook URL is needed. Its repository permissions:
 
     | Permission | Access | Why |
@@ -122,8 +125,19 @@ Before it creates anything, a run checks this configuration: every variable and 
 7. **Builds `adp`** from the commit under test.
 8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
 
+Before step 1, it waits until it may start: until at least 1,500 requests are left this hour on the runner App's installation, and fewer than 3 runs are in progress, counted as marked repositories younger than 6 hours. It checks every 30 seconds, and after 30 minutes the run is an infrastructure failure naming which it waited for. The cap is soft: two runs starting together may both see room.
+
 It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check still open as an infrastructure failure, which covers a timeout and a cancelled run.
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 
 Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token); and the dispatch App's, for the home repository's checks.
+
+## Rate limits
+
+A run keeps within GitHub's rate limits (#51's spec §2.9):
+
+- **It waits to start,** as above, for its request budget and for the cap on concurrent runs.
+- **It keeps its fixtures small,** and creates them once per run.
+- **Every request backs off and retries** when GitHub rate-limits it: `adp-remote`'s own, and each `gh` invocation and client request of the suites. On a 403 or 429 with `retry-after`, it waits that long. With `x-ratelimit-remaining: 0`, it waits until `x-ratelimit-reset`. A 429 with neither waits a minute, and so does a `gh` invocation whose message says it was rate-limited, since `gh` gives no headers. A 403 with neither is a permission error, never retried.
+- **Each process waits at most 15 minutes in all:** `adp-remote`, and each suite's `go test`, which can't report its waits back to `adp-remote`. The job's 60-minute timeout bounds the run. Past that, the failure is an infrastructure failure, not a test failure, even when a test failed because of it: the suite logs `adp-remote: rate limit outlasted the retry budget`, and the run maps that line to an infrastructure failure. Run it again later.

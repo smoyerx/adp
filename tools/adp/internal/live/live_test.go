@@ -3,6 +3,7 @@
 package live
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -15,6 +16,7 @@ import (
 	"testing"
 
 	"adp"
+	"adp/internal/remote"
 )
 
 // TestLive runs every adp command against a remote run's throwaway
@@ -322,20 +324,41 @@ func git(t *testing.T, dir string, args ...string) string {
 	return run(t, "", "git", args...)
 }
 
+// retry is ghRetry for the live tests' process: every gh invocation backs
+// off and retries on GitHub's rate limits (#51's design, Retries). Past the
+// budget, it logs remote.RateLimitMarker, which makes the run an
+// infrastructure failure, not a test failure.
+var retry = &remote.Retrier{Log: os.Stdout}
+
 // run runs a program in dir, with this process's environment, and returns
-// its trimmed stdout, failing the test if it fails.
+// its trimmed stdout, failing the test if it fails. A gh invocation is
+// retried on rate limits (retry).
 func run(t *testing.T, dir, name string, args ...string) string {
 	t.Helper()
-	cmd := exec.Command(name, args...)
-	cmd.Dir = dir
-	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1")
 	var errOut strings.Builder
-	cmd.Stderr = &errOut
-	out, err := cmd.Output()
+	once := func() (string, error) {
+		cmd := exec.Command(name, args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GH_PROMPT_DISABLED=1", "GH_NO_UPDATE_NOTIFIER=1")
+		errOut.Reset()
+		cmd.Stderr = &errOut
+		out, err := cmd.Output()
+		if err != nil {
+			return errOut.String(), err
+		}
+		return string(out), nil
+	}
+	var out string
+	var err error
+	if name == "gh" {
+		out, err = retry.GH(context.Background(), once)
+	} else {
+		out, err = once()
+	}
 	if err != nil {
 		t.Fatalf("%s %s: %v\n%s", name, strings.Join(args, " "), err, errOut.String())
 	}
-	return strings.TrimSpace(string(out))
+	return strings.TrimSpace(out)
 }
 
 func decode(t *testing.T, v any, into any) {

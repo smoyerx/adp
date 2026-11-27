@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"slices"
 	"strings"
@@ -110,7 +111,7 @@ func TestRenderGivesHeadingAnchors(t *testing.T) {
 	commit := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+branch, "--jq", ".object.sha"))
 
 	client, err := api.NewRESTClient(api.ClientOptions{Host: testRepo.repo.Host, AuthToken: testRepo.token,
-		Headers: map[string]string{"Accept": github.RenderAccept}})
+		Headers: map[string]string{"Accept": github.RenderAccept}, Transport: retry.Transport(http.DefaultTransport)})
 	if err != nil {
 		t.Fatal(err)
 	}

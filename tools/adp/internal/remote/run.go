@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"testing/fstest"
+	"time"
 )
 
 // assets holds the files of a throwaway repository's first commit: the stub
@@ -140,6 +141,10 @@ type Run struct {
 	Checks []Check
 	Dir    string // ADP's subtree in the checkout of the commit under test
 	Log    io.Writer
+	// Now and Sleep are the clock and the wait for the run's queue; nil
+	// means the real ones.
+	Now   func() time.Time
+	Sleep func(ctx context.Context, d time.Duration) error
 
 	repo     string // the throwaway repository's name, once created
 	setupTok string
@@ -201,7 +206,10 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 	for _, c := range r.Checks {
 		r.updateCheck(ctx, c, map[string]any{"status": "in_progress"})
 	}
-	// 2. #51's S4 checks the rate-limit budget and the cap on runs here.
+	// 2. The rate-limit budget and the cap on concurrent runs.
+	if err := r.waitToStart(ctx); err != nil {
+		return all(Infra("%v", err))
+	}
 
 	// 3. The repository, marked.
 	if err := r.create(ctx); err != nil {
@@ -247,9 +255,9 @@ func (r *Run) repoPath() string { return "/repos/" + r.Config.Org + "/" + r.repo
 // marks it.
 func (r *Run) create(ctx context.Context) error {
 	c := r.Config
-	orgTok, err := r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), nil, map[string]string{"administration": "write", "metadata": "read"})
+	orgTok, err := r.orgToken(ctx)
 	if err != nil {
-		return fmt.Errorf("minting the Organization token: %w", err)
+		return err
 	}
 	name := c.RepoName()
 	in := map[string]any{"name": name, "visibility": c.Visibility, "auto_init": false, "has_issues": true,
@@ -438,9 +446,9 @@ func (r *Run) CompleteAll(ctx context.Context, o Outcome) {
 func (r *Run) Finish(ctx context.Context) error {
 	c := r.Config
 	var errs []error
-	orgTok, err := r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), nil, map[string]string{"administration": "write", "metadata": "read"})
+	orgTok, err := r.orgToken(ctx)
 	if err != nil {
-		errs = append(errs, fmt.Errorf("minting the Organization token: %w", err))
+		errs = append(errs, err)
 	} else {
 		r.repo = c.RepoName()
 		var got struct {

@@ -63,6 +63,8 @@ func (c *fakeCommands) Suite(_ context.Context, _, suite string, env []string) O
 func throwawayRoutes(f *fakeGitHub) {
 	const r = "/repos/test-org/adp-run-900-1"
 	f.on("POST /orgs/test-org/repos", 201, map[string]any{"name": "adp-run-900-1"})
+	f.on("GET /rate_limit", 200, rateLimit(5000))
+	f.on("GET /orgs/test-org/repos", 200, []any{})
 	f.on("PUT "+r+"/topics", 200, map[string]any{"names": []string{Topic}})
 	f.on("POST "+r+"/labels", 201, `{}`)
 	f.on("POST "+r+"/rulesets", 201, `{}`)

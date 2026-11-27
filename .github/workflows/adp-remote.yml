@@ -10,7 +10,9 @@
 #   tests, and contract if it changes the contract suite. Each suite not
 #   run is posted as passed, "Not needed", so both checks are always posted.
 # - schedule, weekly: contract, on the default branch's head.
-# - workflow_dispatch: the suites given, for the commit given.
+# - schedule, daily: the sweep, which deletes the marked repositories that
+#   failed or interrupted runs left behind. It posts no check.
+# - workflow_dispatch: the suites given, for the commit given, or sweep.
 # - check_run completed: the alert job, when a contract run of the default
 #   branch's head fails.
 name: adp-remote
@@ -22,13 +24,15 @@ on:
         description: The commit to test
         required: true
       suites:
-        description: The suites to run, comma separated (contract, live)
+        description: The suites to run, comma separated (contract, live), or sweep
         required: true
         default: contract
   pull_request:
     types: [opened, synchronize, reopened]
   schedule:
     - cron: "17 9 * * 1"
+    # The sweep. github.event.schedule tells it from the weekly run.
+    - cron: "43 4 * * *"
   # Every completed check on this repository starts this workflow; for all
   # but a failed adp-contract, both jobs are skipped, which uses no minutes.
   check_run:
@@ -49,7 +53,7 @@ jobs:
     env:
       RUNNER: ${{ vars.ADP_REMOTE_RUNNER }}
       INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
-      INPUT_SUITES: ${{ inputs.suites || 'contract' }}
+      INPUT_SUITES: ${{ inputs.suites || (github.event.schedule == '43 4 * * *' && 'sweep') || 'contract' }}
     steps:
       - name: Check the inputs
         id: in
@@ -62,12 +66,17 @@ jobs:
             echo "commit \"$INPUT_COMMIT\" isn't a full commit SHA"; exit 1
           fi
           suites=""
-          for s in $(printf '%s' "$INPUT_SUITES" | tr ',' ' '); do
-            case "$s" in
-              contract|live) suites="$suites $s" ;;
-              *) echo "no suite \"$s\": a run runs contract or live"; exit 1 ;;
-            esac
-          done
+          if [ "$(printf '%s' "$INPUT_SUITES" | tr -d ' ')" = sweep ]; then
+            suites=sweep
+          else
+            for s in $(printf '%s' "$INPUT_SUITES" | tr ',' ' '); do
+              case "$s" in
+                contract|live) suites="$suites $s" ;;
+                sweep) echo "sweep runs alone, not with suites"; exit 1 ;;
+                *) echo "no suite \"$s\": a run runs contract or live, or sweep alone"; exit 1 ;;
+              esac
+            done
+          fi
           echo "suites=$suites" >> "$GITHUB_OUTPUT"
           echo "runner_owner=${RUNNER%%/*}" >> "$GITHUB_OUTPUT"
           echo "runner_name=${RUNNER#*/}" >> "$GITHUB_OUTPUT"
@@ -141,7 +150,7 @@ jobs:
           permission-actions: write
       - name: Create the checks, queued
         id: create
-        if: steps.run.outputs.suites != ''
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
         env:
           GH_TOKEN: ${{ steps.checks.outputs.token }}
           SUITES: ${{ steps.run.outputs.suites }}
@@ -158,9 +167,15 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.runner.outputs.token }}
           CHECK_RUNS: ${{ steps.create.outputs.check_runs }}
+          SUITES: ${{ steps.run.outputs.suites }}
         run: |
-          gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS"
-          echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS)"
+          if [ "$SUITES" = sweep ]; then
+            gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f sweep=true
+            echo "Dispatched $RUNNER's adp-runner to sweep, from $INPUT_COMMIT"
+          else
+            gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS"
+            echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS)"
+          fi
 
   # Alerts someone when a contract run of the default branch's head fails,
   # as a scheduled run does, by a test failure or an infrastructure failure.

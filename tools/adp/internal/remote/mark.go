@@ -32,3 +32,30 @@ func RepoName(runID, attempt string) string {
 func Marked(repo Repo) bool {
 	return markedName.MatchString(repo.Name) && slices.Contains(repo.Topics, Topic)
 }
+
+// AgeLimit is how long a throwaway repository may live before the sweep
+// deletes it. A run never outlasts its job's 60-minute timeout, so the sweep
+// never deletes a running run's repository.
+const AgeLimit = 6 * time.Hour
+
+// MaxRuns is the cap on remote runs in progress at once (#51's spec §2.9).
+const MaxRuns = 3
+
+// SweepSelect reports whether the sweep deletes repo: it carries the mark,
+// and was created more than AgeLimit before now (R3, R4).
+func SweepSelect(repo Repo, now time.Time) bool {
+	return Marked(repo) && now.Sub(repo.CreatedAt) > AgeLimit
+}
+
+// CapReached reports whether MaxRuns runs are in progress: that many marked
+// repositories younger than AgeLimit (R7). A marked repository past it is a
+// leftover, which the sweep deletes, so it doesn't count.
+func CapReached(repos []Repo, now time.Time) bool {
+	n := 0
+	for _, r := range repos {
+		if Marked(r) && now.Sub(r.CreatedAt) <= AgeLimit {
+			n++
+		}
+	}
+	return n >= MaxRuns
+}

@@ -30,9 +30,18 @@ jobs:
         with:
           go-version-file: tools/adp/go.mod
           cache-dependency-path: tools/adp/go.sum
-      - run: go vet ./...
-      # The contract suite and the live tests run in the remote tier
-      # (adp-remote.yml); this keeps them compiling.
-      - run: go vet -tags contract ./...
-      - run: go vet -tags live ./...
-      - run: go test ./...
+      - run: go mod download
+      # The local tier's rule (#51's spec §2.1): no network and no token.
+      # The vet and tests run in a network namespace with only loopback up,
+      # for httptest, as the runner's user with a clean environment, so a
+      # test that reaches GitHub fails here. "$@" expands PATH and the rest
+      # in this shell, not root's. The contract suite and the live tests run
+      # in the remote tier (adp-remote.yml); vetting them keeps them
+      # compiling.
+      - name: vet and test with no network
+        run: |
+          sudo unshare --net -- sh -c 'ip link set lo up && exec "$@"' sh \
+            sudo -u "$(id -un)" env PATH="$PATH" HOME="$HOME" \
+              GOMODCACHE="$(go env GOMODCACHE)" GOCACHE="$(go env GOCACHE)" \
+              GOPROXY=off GOFLAGS=-mod=readonly GOTOOLCHAIN=local \
+              sh -c 'go vet ./... && go vet -tags contract ./... && go vet -tags live ./... && go test ./...'

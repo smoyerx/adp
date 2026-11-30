@@ -22,7 +22,7 @@ A release is built once, as a draft, and published only if the remote tier passe
 
 ## Alternatives considered
 
-- **The release workflow polls the two checks** until they complete, then publishes or deletes. Everything is in one file, but a billed job waits for the whole run, and cancelling it leaves the run going: the reasons ADR `51-remote-runs-in-a-runner-repository` rejected waiting for PR runs.
+- **The release workflow polls the two checks** until they complete, then publishes or deletes. Everything is in one file, but a job holds a runner for the whole run, and cancelling it leaves the run going: the reasons ADR `51-remote-runs-in-a-runner-repository` rejected waiting for PR runs.
 
 ## Revisit if
 

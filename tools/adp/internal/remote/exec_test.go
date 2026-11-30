@@ -1,11 +1,14 @@
 package remote
 
 import (
+	"io/fs"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
+	"testing/fstest"
 )
 
 // Push makes one commit on main of the first commit's files, in a repository
@@ -74,5 +77,47 @@ func TestPushAuthEnv(t *testing.T) {
 	}
 	if strings.Contains(joined, "s3cret") {
 		t.Error("the token is in the clear; want it encoded in the header")
+	}
+}
+
+// A symbolic link in a commit's files, such as an installed skill's link
+// in .claude/skills/, is pushed as a link: mode 120000, its blob the target.
+func TestExecPushLink(t *testing.T) {
+	bare := filepath.Join(t.TempDir(), "r.git")
+	if out, err := exec.Command("git", "init", "--bare", "-q", bare).CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	files := fstest.MapFS{
+		".agents/skills/adp-x/SKILL.md": {Data: []byte("skill"), Mode: 0o644},
+		".claude/skills/adp-x":          {Data: []byte("../../.agents/skills/adp-x"), Mode: fs.ModeSymlink},
+	}
+	if err := (Exec{}).Push(ctx, bare, "tok", Commit{Branch: "main", Message: "First", Files: files}); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command("git", "-C", bare, "ls-tree", "main", ".claude/skills/adp-x").CombinedOutput()
+	if err != nil || !strings.HasPrefix(string(out), "120000 blob ") {
+		t.Fatalf("ls-tree: %q, %v; want a link, mode 120000", out, err)
+	}
+	target, err := exec.Command("git", "-C", bare, "show", "main:.claude/skills/adp-x").CombinedOutput()
+	if err != nil || string(target) != "../../.agents/skills/adp-x" {
+		t.Errorf("the link's target is %q, %v", target, err)
+	}
+}
+
+// Install runs the build's adp install --claude into the directory.
+func TestExecInstall(t *testing.T) {
+	dir := t.TempDir()
+	bin := filepath.Join(t.TempDir(), "adp")
+	args := filepath.Join(t.TempDir(), "args")
+	script := "#!/bin/sh\necho \"$@\" >> " + args + "\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := (Exec{}).Install(ctx, bin, dir); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(args)
+	if want := "--version\ninstall --claude " + dir + "\n"; string(got) != want {
+		t.Errorf("adp ran with %q, want %q", got, want)
 	}
 }

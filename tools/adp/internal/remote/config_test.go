@@ -99,6 +99,10 @@ func TestCheckConfig(t *testing.T) {
 		{"dispatch App without Contents", func(f *fakeGitHub) {
 			f.on("GET /repos/home-owner/home/installation", 200, map[string]any{"id": 202, "permissions": map[string]string{"checks": "write"}})
 		}, "contents: read"},
+		{"dispatch App without Actions on the home repository", func(f *fakeGitHub) {
+			f.on("GET /repos/home-owner/home/installation", 200, map[string]any{"id": 202,
+				"permissions": map[string]string{"checks": "write", "contents": "read"}})
+		}, "actions: read"},
 		{"dispatch App not on the runner repository", func(f *fakeGitHub) {
 			delete(f.routes, "GET /repos/test-org/adp-runner/installation")
 		}, "dispatch App isn't installed on test-org/adp-runner"},

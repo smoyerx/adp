@@ -13,12 +13,13 @@ import (
 	"testing"
 )
 
-// fakeCommands stands in for git, go build and go test.
+// fakeCommands stands in for git, adp install and go test.
 type fakeCommands struct {
-	pushed  []string // the first commit's files' paths
+	pushed  []string          // the first commit's files' paths
+	links   map[string]string // the first commit's symbolic links, by path, to their targets
 	commits []pushedCommit
 	remote  string
-	built   bool
+	bin     string              // the adp that installed the skills; "" if none did
 	env     []string            // the last suite's environment
 	envs    map[string][]string // each suite's environment
 	suites  []string            // the suites run, in order
@@ -35,20 +36,40 @@ type pushedCommit struct {
 func (c *fakeCommands) Push(_ context.Context, remote, token string, commit Commit) error {
 	c.remote = remote
 	pc := pushedCommit{Base: commit.Base, Branch: commit.Branch}
+	links := map[string]string{}
 	fs.WalkDir(commit.Files, ".", func(p string, d fs.DirEntry, err error) error {
 		if err == nil && !d.IsDir() {
 			pc.Files = append(pc.Files, p)
 		}
+		if err == nil && d.Type()&fs.ModeSymlink != 0 {
+			links[p], _ = fs.ReadLink(commit.Files, p)
+		}
 		return nil
 	})
 	if len(c.commits) == 0 {
-		c.pushed = pc.Files
+		c.pushed, c.links = pc.Files, links
 	}
 	c.commits = append(c.commits, pc)
 	return c.pushErr
 }
 
-func (c *fakeCommands) Build(context.Context, string, string) error { c.built = true; return nil }
+// Install writes one skill, adp-x, and its link, as adp install --claude
+// would.
+func (c *fakeCommands) Install(_ context.Context, bin, dir string) error {
+	c.bin = bin
+	skill := filepath.Join(dir, ".agents", "skills", "adp-x")
+	links := filepath.Join(dir, ".claude", "skills")
+	if err := os.MkdirAll(skill, 0o755); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(links, 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(filepath.Join(skill, "SKILL.md"), []byte("skill"), 0o644); err != nil {
+		return err
+	}
+	return os.Symlink("../../.agents/skills/adp-x", filepath.Join(links, "adp-x"))
+}
 
 func (c *fakeCommands) Suite(_ context.Context, _, suite string, env []string) Outcome {
 	c.env = env
@@ -61,9 +82,10 @@ func (c *fakeCommands) Suite(_ context.Context, _, suite string, env []string) O
 }
 
 // throwawayRoutes answers the writes a run makes in the throwaway
-// repository adp-run-900-1.
+// repository adp-run-900-1, and the download of its build.
 func throwawayRoutes(f *fakeGitHub) {
 	const r = "/repos/test-org/adp-run-900-1"
+	buildRoutes(f, false, goodDist(f.t))
 	f.on("POST /orgs/test-org/repos", 201, map[string]any{"name": "adp-run-900-1"})
 	f.on("GET /rate_limit", 200, rateLimit(5000))
 	f.on("GET /orgs/test-org/repos", 200, []any{})
@@ -253,7 +275,7 @@ func TestRunSuiteOrder(t *testing.T) {
 }
 
 func newRun(t *testing.T, f *fakeGitHub, cmd Commands) *Run {
-	return &Run{API: f.api(), Config: testConfig(t, f), Cmd: cmd, Commit: "abc123",
+	return &Run{API: f.api(), Config: testConfig(t, f), Cmd: cmd, Commit: "abc123", BuildRun: "555",
 		Checks: []Check{{Suite: "contract", ID: 77}}, Dir: t.TempDir(), Log: io.Discard}
 }
 
@@ -311,8 +333,8 @@ func TestRunPasses(t *testing.T) {
 	if !slices.Equal(writes, want) {
 		t.Errorf("writes:\n  %s\nwant:\n  %s", strings.Join(writes, "\n  "), strings.Join(want, "\n  "))
 	}
-	if !cmd.built {
-		t.Error("adp wasn't built")
+	if !strings.HasSuffix(cmd.bin, string(filepath.Separator)+"adp") {
+		t.Errorf("the skills were installed by %q, want the build's adp", cmd.bin)
 	}
 	if cmd.remote != "https://github.com/test-org/adp-run-900-1.git" {
 		t.Errorf("pushed to %q", cmd.remote)
@@ -321,6 +343,13 @@ func TestRunPasses(t *testing.T) {
 		if !slices.Contains(cmd.pushed, p) {
 			t.Errorf("the first commit lacks %s; it has %q", p, cmd.pushed)
 		}
+	}
+	// The installed skills and their links, in the first commit.
+	if !slices.Contains(cmd.pushed, ".agents/skills/adp-x/SKILL.md") {
+		t.Errorf("the first commit lacks the installed skill; it has %q", cmd.pushed)
+	}
+	if got := cmd.links[".claude/skills/adp-x"]; got != "../../.agents/skills/adp-x" {
+		t.Errorf("the first commit's link .claude/skills/adp-x is %q, want ../../.agents/skills/adp-x; links %v", got, cmd.links)
 	}
 	if c := lastCheck(t, f); c["status"] != "completed" || c["conclusion"] != "success" {
 		t.Errorf("check completed as %v", c)
@@ -339,7 +368,7 @@ func TestRunPasses(t *testing.T) {
 
 	// The suite gets the run's repository and token, and never an App's key.
 	env := strings.Join(cmd.env, "\n")
-	for _, want := range []string{"ADP_TEST_REPO=test-org/adp-run-900-1", "ADP_TEST_TOKEN=tok-101", "ADP_ASSIGNEES=machine-user,org-owner"} {
+	for _, want := range []string{"ADP_TEST_REPO=test-org/adp-run-900-1", "ADP_TEST_TOKEN=tok-101", "ADP_ASSIGNEES=machine-user,org-owner", "ADP_BIN=" + cmd.bin} {
 		if !strings.Contains(env, want) {
 			t.Errorf("suite env lacks %s", want)
 		}
@@ -384,8 +413,25 @@ func TestRunSetupFails(t *testing.T) {
 	if len(f.requests("DELETE /repos/test-org/adp-run-900-1")) != 1 {
 		t.Error("the repository wasn't deleted")
 	}
-	if cmd.built {
-		t.Error("adp was built after the setup failed")
+}
+
+// A build that can't be fetched is an infrastructure failure naming it, and
+// nothing is created or installed.
+func TestRunBuildMissing(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	buildRoutes(f, true, goodDist(t))
+	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
+	got := newRun(t, f, cmd).Do(ctx)
+	if got.Kind != InfraFailure || !strings.Contains(got.What, "fetching the build from run 555") || !strings.Contains(got.What, "expired") {
+		t.Fatalf("Do = %+v, want an infrastructure failure naming the expired build", got)
+	}
+	if rs := f.requests("POST /orgs/test-org/repos"); len(rs) > 0 {
+		t.Error("created a repository without a build")
+	}
+	if cmd.bin != "" || len(cmd.commits) > 0 || len(cmd.suites) > 0 {
+		t.Errorf("installed %q, pushed %d commits, ran %q", cmd.bin, len(cmd.commits), cmd.suites)
 	}
 }
 

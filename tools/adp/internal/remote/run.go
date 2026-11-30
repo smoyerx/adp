@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -124,8 +125,9 @@ type Commands interface {
 	// Push pushes commit to the repository at remote, an HTTPS URL,
 	// authenticated with token.
 	Push(ctx context.Context, remote, token string, commit Commit) error
-	// Build builds adp from the subtree dir into out.
-	Build(ctx context.Context, dir, out string) error
+	// Install runs the adp at bin to install its skills, with their
+	// .claude/skills/ links, into dir.
+	Install(ctx context.Context, bin, dir string) error
 	// Suite runs one suite in the subtree dir, with env added to the
 	// environment, and gives its outcome.
 	Suite(ctx context.Context, dir, suite string, env []string) Outcome
@@ -138,9 +140,12 @@ type Run struct {
 	Config Config
 	Cmd    Commands
 	Commit string
-	Checks []Check
-	Dir    string // ADP's subtree in the checkout of the commit under test
-	Log    io.Writer
+	// BuildRun is the home repository's run whose artifact BuildArtifact
+	// holds the build of adp the run installs and tests.
+	BuildRun string
+	Checks   []Check
+	Dir      string // ADP's subtree in the checkout of the commit under test
+	Log      io.Writer
 	// Completed is the file that records each check the run completed, by
 	// its id, one per line, so Finish skips it rather than trust a read
 	// that may be stale (#185); "" records nothing.
@@ -151,6 +156,7 @@ type Run struct {
 	Sleep func(ctx context.Context, d time.Duration) error
 
 	repo     string // the throwaway repository's name, once created
+	first    fs.FS  // the first commit's files: FirstCommit's, and the build's skills and links
 	setupTok string
 	readTok  string // the Read-only token, minted only when live runs
 }
@@ -215,24 +221,35 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 		return all(Infra("%v", err))
 	}
 
-	// 3. The repository, marked.
+	// 3. The build under test, and its skills, before anything is created
+	// (#3's design, The remote tier installs the build).
+	tmp, err := os.MkdirTemp("", "adp-remote-build-")
+	if err != nil {
+		return all(Infra("fetching the build: %v", err))
+	}
+	defer os.RemoveAll(tmp)
+	bin, err := r.fetchBuild(ctx, tmp)
+	if err != nil {
+		return all(Infra("fetching the build from run %s: %v", r.BuildRun, err))
+	}
+	installed := filepath.Join(tmp, "repo")
+	if err := os.Mkdir(installed, 0o755); err != nil {
+		return all(Infra("installing the build's skills: %v", err))
+	}
+	if err := r.Cmd.Install(ctx, bin, installed); err != nil {
+		return all(Infra("installing the build's skills: %v", err))
+	}
+	if r.first, err = firstCommit(os.DirFS(installed)); err != nil {
+		return all(Infra("reading the build's installed skills: %v", err))
+	}
+
+	// 4. The repository, marked.
 	if err := r.create(ctx); err != nil {
 		return all(Infra("creating the throwaway repository: %v", err))
 	}
-	// 4. Its setup, in this order, since the ruleset stops pushes to main.
+	// 5. Its setup, in this order, since the ruleset stops pushes to main.
 	if err := r.setUp(ctx); err != nil {
 		return all(Infra("setting up %s/%s: %v", r.Config.Org, r.repo, err))
-	}
-	// 5. adp, from the commit under test. #3 builds the release artifacts
-	// here instead, and runs adp install from them.
-	binDir, err := os.MkdirTemp("", "adp-remote-bin-")
-	if err != nil {
-		return all(Infra("building adp: %v", err))
-	}
-	defer os.RemoveAll(binDir)
-	bin := filepath.Join(binDir, "adp")
-	if err := r.Cmd.Build(ctx, r.Dir, bin); err != nil {
-		return all(Infra("building adp from %s: %v", r.Commit, err))
 	}
 	// 6. The suites.
 	out := map[string]Outcome{}
@@ -282,6 +299,52 @@ func (r *Run) create(ctx context.Context) error {
 	return r.API.Do(ctx, "token "+r.setupTok, http.MethodPut, r.repoPath()+"/topics", map[string]any{"names": []string{Topic}}, nil)
 }
 
+// firstCommit is FirstCommit's files with installed's: the skills and
+// links the build installed.
+func firstCommit(installed fs.FS) (fs.FS, error) {
+	out := fstest.MapFS{}
+	for _, fsys := range []fs.FS{FirstCommit(), installed} {
+		files, err := readFS(fsys)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, files)
+	}
+	return out, nil
+}
+
+// readFS reads fsys's files and symbolic links into a MapFS, keeping each
+// link as a link.
+func readFS(fsys fs.FS) (fstest.MapFS, error) {
+	out := fstest.MapFS{}
+	err := fs.WalkDir(fsys, ".", func(p string, d fs.DirEntry, err error) error {
+		switch {
+		case err != nil:
+			return err
+		case d.IsDir():
+			return nil
+		case d.Type()&fs.ModeSymlink != 0:
+			target, err := fs.ReadLink(fsys, p)
+			if err != nil {
+				return err
+			}
+			out[p] = &fstest.MapFile{Data: []byte(target), Mode: fs.ModeSymlink}
+		default:
+			data, err := fs.ReadFile(fsys, p)
+			if err != nil {
+				return err
+			}
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			out[p] = &fstest.MapFile{Data: data, Mode: info.Mode().Perm()}
+		}
+		return nil
+	})
+	return out, err
+}
+
 // setUp makes the repository what the suites need (#51's spec §2.3).
 func (r *Run) setUp(ctx context.Context) error {
 	auth := "token " + r.setupTok
@@ -295,7 +358,7 @@ func (r *Run) setUp(ctx context.Context) error {
 		}
 	}
 	remote := strings.TrimRight(r.Config.ServerURL, "/") + "/" + r.Config.Org + "/" + r.repo + ".git"
-	if err := r.Cmd.Push(ctx, remote, r.setupTok, Commit{Branch: "main", Message: "Set up the throwaway repository", Files: FirstCommit()}); err != nil {
+	if err := r.Cmd.Push(ctx, remote, r.setupTok, Commit{Branch: "main", Message: "Set up the throwaway repository", Files: r.first}); err != nil {
 		return fmt.Errorf("pushing the first commit: %w", err)
 	}
 	if r.runs("live") {
@@ -386,7 +449,7 @@ func (r *Run) fixturePR(ctx context.Context, remote string) error {
 
 // suiteEnv is what suite adds to the environment. No App key reaches a
 // suite. The contract suite gets the run's Setup token; the live tests get
-// only the Read-only token and the adp the run built.
+// only the Read-only token and the build's adp.
 func (r *Run) suiteEnv(suite, bin string) []string {
 	env := []string{"ADP_TEST_REPO=" + r.Config.Org + "/" + r.repo}
 	if suite == "live" {

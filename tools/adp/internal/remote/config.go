@@ -105,10 +105,10 @@ var RunnerPermissions = map[string]string{
 }
 
 // The dispatch App's permissions this run needs: on the home repository, to
-// check out the commit and complete its checks, and on the runner
+// check out the commit, download its build and complete its checks, and on the runner
 // repository, where the home repository dispatches the runner.
 var (
-	dispatchHomePermissions   = map[string]string{"checks": "write", "contents": "read"}
+	dispatchHomePermissions   = map[string]string{"actions": "read", "checks": "write", "contents": "read"}
 	dispatchRunnerPermissions = map[string]string{"actions": "write"}
 )
 

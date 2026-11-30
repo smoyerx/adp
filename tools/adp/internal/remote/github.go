@@ -60,17 +60,35 @@ func (a *API) now() time.Time {
 // Do sends one request with auth as its Authorization header, in as JSON
 // unless nil, and decodes the response into out unless nil.
 func (a *API) Do(ctx context.Context, auth, method, path string, in, out any) error {
+	data, err := a.send(ctx, auth, method, path, in)
+	if err != nil {
+		return err
+	}
+	if out != nil && len(data) > 0 {
+		return json.Unmarshal(data, out)
+	}
+	return nil
+}
+
+// Download gets path with auth, following any redirect, and gives the
+// response's bytes, such as an artifact's zip. Go's client drops the
+// Authorization header when a redirect leaves GitHub's host.
+func (a *API) Download(ctx context.Context, auth, path string) ([]byte, error) {
+	return a.send(ctx, auth, http.MethodGet, path, nil)
+}
+
+func (a *API) send(ctx context.Context, auth, method, path string, in any) ([]byte, error) {
 	var body io.Reader
 	if in != nil {
 		b, err := json.Marshal(in)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		body = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, strings.TrimRight(a.BaseURL, "/")+path, body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
@@ -85,20 +103,17 @@ func (a *API) Do(ctx context.Context, auth, method, path string, in, out any) er
 	a.mu.Unlock()
 	resp, err := a.HTTP.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return &HTTPError{Method: method, Path: path, Status: resp.StatusCode, Body: string(data)}
+		return nil, &HTTPError{Method: method, Path: path, Status: resp.StatusCode, Body: string(data)}
 	}
-	if out != nil && len(data) > 0 {
-		return json.Unmarshal(data, out)
-	}
-	return nil
+	return data, nil
 }
 
 // AsApp sends a request authenticated as app, with its JWT.

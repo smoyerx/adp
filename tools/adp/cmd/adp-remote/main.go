@@ -2,11 +2,13 @@
 // runner repository's adp-runner.yml starts it, from ADP's subtree in a
 // checkout of the commit under test:
 //
-//	adp-remote run --commit <sha> --check-runs live=<id>,contract=<id>
+//	adp-remote run --commit <sha> --build-run <id> --check-runs live=<id>,contract=<id>
 //	adp-remote finish --commit <sha> --check-runs live=<id>,contract=<id>
 //	adp-remote sweep
 //
-// run creates the run's throwaway repository, sets it up, builds adp, runs
+// run downloads the build of adp that the home repository's run
+// --build-run made, installs its skills, creates the run's throwaway
+// repository with them, sets it up, runs
 // the suites, completes their checks on the home repository and deletes the
 // repository. finish, the job's last step whatever happened, deletes the
 // repository if it remains and completes any check run that run didn't,
@@ -37,7 +39,7 @@ func main() {
 }
 
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: adp-remote run|finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep")
+	fmt.Fprintln(os.Stderr, "usage: adp-remote run --commit <sha> --build-run <id> --check-runs <suite>=<id>[,...]\n       adp-remote finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep")
 	return 2
 }
 
@@ -69,12 +71,16 @@ func run(args []string) int {
 	fl := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	commit := fl.String("commit", "", "the commit under test")
 	checkRuns := fl.String("check-runs", "", "each suite and its check run's id, such as live=12,contract=13")
+	var buildRun *string
+	if cmd == "run" {
+		buildRun = fl.String("build-run", "", "the home repository's run whose artifact adp-dist holds the build to test")
+	}
 	if err := fl.Parse(args[1:]); err != nil || fl.NArg() > 0 {
 		return usage()
 	}
 	var checks []remote.Check
 	if cmd != "sweep" {
-		if *commit == "" || *checkRuns == "" {
+		if *commit == "" || *checkRuns == "" || (buildRun != nil && *buildRun == "") {
 			return usage()
 		}
 		var err error
@@ -93,6 +99,9 @@ func run(args []string) int {
 		API:    &remote.API{BaseURL: cfg.APIURL, HTTP: &http.Client{Transport: transport()}},
 		Config: cfg, Cmd: remote.Exec{Log: os.Stdout}, Commit: *commit, Checks: checks, Dir: ".", Log: os.Stdout,
 		Completed: completedFile(),
+	}
+	if buildRun != nil {
+		r.BuildRun = *buildRun
 	}
 	if len(problems) > 0 {
 		o := remote.Infra("the runner's configuration (cmd/adp-remote/README.md, Configuration):\n%s", strings.Join(problems, "\n"))

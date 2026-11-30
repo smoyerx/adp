@@ -141,6 +141,10 @@ type Run struct {
 	Checks []Check
 	Dir    string // ADP's subtree in the checkout of the commit under test
 	Log    io.Writer
+	// Completed is the file that records each check the run completed, by
+	// its id, one per line, so Finish skips it rather than trust a read
+	// that may be stale (#185); "" records nothing.
+	Completed string
 	// Now and Sleep are the clock and the wait for the run's queue; nil
 	// means the real ones.
 	Now   func() time.Time
@@ -403,9 +407,9 @@ func (r *Run) checksToken(ctx context.Context) (string, error) {
 	return r.API.Token(ctx, r.Config.DispatchApp, r.Config.homeInstallation(), []string{name}, map[string]string{"checks": "write"})
 }
 
-func (r *Run) updateCheck(ctx context.Context, c Check, in map[string]any) {
+func (r *Run) updateCheck(ctx context.Context, c Check, in map[string]any) error {
 	if c.ID == 0 {
-		return
+		return nil
 	}
 	tok, err := r.checksToken(ctx)
 	if err == nil {
@@ -414,6 +418,7 @@ func (r *Run) updateCheck(ctx context.Context, c Check, in map[string]any) {
 	if err != nil {
 		r.logf("couldn't update the %s check (%d): %v", c.Suite, c.ID, err)
 	}
+	return err
 }
 
 // Rerun is the command that runs a suite again on demand, from the home
@@ -427,8 +432,51 @@ func (r *Run) complete(ctx context.Context, c Check, o Outcome) {
 	if len(title) > 255 {
 		title = title[:255]
 	}
-	r.updateCheck(ctx, c, map[string]any{"status": "completed", "conclusion": conclusion,
-		"output": map[string]string{"title": title, "summary": summary}})
+	if err := r.updateCheck(ctx, c, map[string]any{"status": "completed", "conclusion": conclusion,
+		"output": map[string]string{"title": title, "summary": summary}}); err != nil || c.ID == 0 {
+		return
+	}
+	r.record(c)
+}
+
+// record adds c to the Completed file. A failure is only logged: Finish
+// then reads the check from GitHub instead.
+func (r *Run) record(c Check) {
+	if r.Completed == "" {
+		return
+	}
+	f, err := os.OpenFile(r.Completed, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = fmt.Fprintln(f, c.ID)
+		if cerr := f.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if err != nil {
+		r.logf("couldn't record that the %s check (%d) is completed: %v", c.Suite, c.ID, err)
+	}
+}
+
+// recorded is the ids in the Completed file; none when it's missing or
+// unreadable.
+func (r *Run) recorded() map[int64]bool {
+	out := map[int64]bool{}
+	if r.Completed == "" {
+		return out
+	}
+	data, err := os.ReadFile(r.Completed)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			r.logf("couldn't read which checks the run completed: %v", err)
+		}
+		return out
+	}
+	for _, line := range strings.Fields(string(data)) {
+		if id, err := strconv.ParseInt(line, 10, 64); err == nil {
+			out[id] = true
+		}
+	}
+	return out
 }
 
 // CompleteAll completes every check of the run with o, as far as the
@@ -442,7 +490,9 @@ func (r *Run) CompleteAll(ctx context.Context, o Outcome) {
 // Finish runs as the runner job's last step, whatever happened before it: it
 // deletes the run's repository if it remains and carries the mark, and
 // completes any of the run's checks not yet completed, as an infrastructure
-// failure. That covers a timeout and a cancelled job.
+// failure. That covers a timeout and a cancelled job. It skips each check
+// the run recorded in Completed: GitHub's read of a check just completed
+// can still say it isn't (#185).
 func (r *Run) Finish(ctx context.Context) error {
 	c := r.Config
 	var errs []error
@@ -469,8 +519,9 @@ func (r *Run) Finish(ctx context.Context) error {
 			}
 		}
 	}
+	done := r.recorded()
 	for _, chk := range r.Checks {
-		if chk.ID == 0 {
+		if chk.ID == 0 || done[chk.ID] {
 			continue
 		}
 		tok, err := r.checksToken(ctx)

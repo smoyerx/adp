@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -479,5 +481,60 @@ func TestFinish(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// #185: finish skips a check the run completed, even when GitHub's read of
+// it is stale and says it isn't completed.
+func TestFinishSkipsChecksTheRunCompleted(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	f.on("GET /repos/home-owner/home/check-runs/77", 200, map[string]any{"status": "in_progress"})
+	completed := filepath.Join(t.TempDir(), "completed")
+	r := newRun(t, f, &fakeCommands{outcome: Outcome{Kind: Passed}})
+	r.Completed = completed
+	if got := r.Do(ctx); got.Kind != Passed {
+		t.Fatalf("Do = %+v, want Passed", got)
+	}
+	patches := len(f.requests("PATCH /repos/home-owner/home/check-runs/77"))
+
+	fin := newRun(t, f, &fakeCommands{})
+	fin.Completed = completed
+	if err := fin.Finish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := len(f.requests("PATCH /repos/home-owner/home/check-runs/77")); got != patches {
+		t.Errorf("finish updated the check the run completed: %d PATCHes, want %d", got, patches)
+	}
+	if c := lastCheck(t, f); c["conclusion"] != "success" {
+		t.Errorf("check completed as %v, want success", c)
+	}
+}
+
+// #185: a check whose completion GitHub refused isn't recorded, so finish
+// still completes it.
+func TestFinishCompletesACheckTheRunCouldNotComplete(t *testing.T) {
+	f := newFakeGitHub(t)
+	installEverything(f)
+	throwawayRoutes(f)
+	f.on("PATCH /repos/home-owner/home/check-runs/77", 422, `{"message":"Validation Failed"}`)
+	completed := filepath.Join(t.TempDir(), "completed")
+	r := newRun(t, f, &fakeCommands{outcome: Outcome{Kind: Passed}})
+	r.Completed = completed
+	r.Do(ctx)
+	if _, err := os.Stat(completed); err == nil {
+		t.Fatal("the run recorded a check it couldn't complete")
+	}
+
+	f.on("PATCH /repos/home-owner/home/check-runs/77", 200, `{}`)
+	f.on("GET /repos/home-owner/home/check-runs/77", 200, map[string]any{"status": "in_progress"})
+	fin := newRun(t, f, &fakeCommands{})
+	fin.Completed = completed
+	if err := fin.Finish(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if c := lastCheck(t, f); c["conclusion"] != "failure" {
+		t.Errorf("check completed as %v, want failure", c)
 	}
 }

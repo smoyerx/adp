@@ -6,7 +6,7 @@ superseded_by: null
 
 ## Context
 
-A release is built once, as a draft, and published only if the remote tier passes on its exact artifacts; a failed run's draft is deleted. The remote tier runs in the runner repository, and reports each suite as a check run on the home repository's commit, which it always completes, even after a timeout or a cancel. The home repository is private, so every minute its workflows wait is billed. The same commit can carry other remote-tier checks, from a PR or a scheduled run.
+A release is built once, as a draft, and published only if the remote tier passes on its exact artifacts; a failed run's draft is deleted. The remote tier runs in the runner repository, and reports each suite as a check run on the home repository's commit, which it always completes, even after a timeout or a cancel. A job that waits on another workflow holds a runner for the whole wait, which is billed while the repository is private, and counts against the account's concurrent jobs either way. The same commit can carry other remote-tier checks, from a PR or a scheduled run.
 
 ## Decision
 
@@ -26,4 +26,4 @@ A release is built once, as a draft, and published only if the remote tier passe
 
 ## Revisit if
 
-The home repository becomes public, so its minutes are free, or the remote tier moves into the home repository, so the release could wait on a job of its own run.
+The remote tier moves into the home repository, so the release could wait on a job of its own run.

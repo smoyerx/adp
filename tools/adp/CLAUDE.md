@@ -16,10 +16,12 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 ```bash
 go vet ./... && go test ./...                        # offline; what adp-test.yml runs
 go install ./cmd/adp                                 # adp on PATH
-go run ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
+go run -buildvcs=true ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 ```
 
 - `.claude/skills/adp-*` is generated and gitignored. Edit `skills/` and `references/` here, never the installed copy, then rebuild it.
+- A build that isn't from a release tag carries a version derived from git, `0.0.0-dev+<commit>`, with `.dirty` when the tree has uncommitted changes. Each skill's `--skill-version` must equal `adp`'s exactly, so run both install lines together, on the same commit. `go run` records no git information without `-buildvcs=true`.
+- `goreleaser release --snapshot --clean` builds a test build's archives into `dist/`, which is gitignored.
 - The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
 
 ## ADP is built with ADP

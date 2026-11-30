@@ -165,7 +165,7 @@ func TestB3NoHarnessNames(t *testing.T) {
 	harnessNames(t, os.DirFS(buildReal(t)))
 }
 
-// The version: each built SKILL.md has VERSION's value in its body and
+// The version: each built SKILL.md has adp.Version() in its body and
 // metadata.adp-version, and no file in any built skill has a placeholder left.
 func TestVersion(t *testing.T) {
 	out := buildReal(t)

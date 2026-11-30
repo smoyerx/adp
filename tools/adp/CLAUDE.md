@@ -8,7 +8,7 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 - `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/` and the glossary into each skill (ADR `32-copy-references-into-each-skill`).
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.
-- `cmd/adp`: the CLI. `cmd/adp-bundle`: builds the skill bundle.
+- `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 
 ## Build, test, install

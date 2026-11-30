@@ -13,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"adp"
+	"adp/internal/bundle"
 	"adp/internal/cli"
 )
 
@@ -67,7 +68,7 @@ func TestB1SkillDirectories(t *testing.T) {
 				t.Errorf("%s: %v", name, err)
 				continue
 			}
-			want = bytes.ReplaceAll(want, []byte(versionPlaceholder), []byte(adp.Version()))
+			want = bytes.ReplaceAll(want, []byte("{{adp-version}}"), []byte(adp.Version()))
 			if !bytes.Equal(got, want) {
 				t.Errorf("%s/%s differs from the stamped source", name, p)
 			}
@@ -122,17 +123,17 @@ func TestB2Valid(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range skills {
-		files, err := assemble(adp.Source, s.Name())
+		files, err := bundle.Assemble(adp.Source, s.Name())
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, e := range validate(files, s.Name()) {
+		for _, e := range bundle.Validate(files, s.Name()) {
 			t.Errorf("source %s: %v", s.Name(), e)
 		}
 	}
 	out := buildReal(t)
 	for _, s := range skills {
-		for _, e := range validate(os.DirFS(out), s.Name()) {
+		for _, e := range bundle.Validate(os.DirFS(out), s.Name()) {
 			t.Errorf("built %s: %v", s.Name(), e)
 		}
 	}
@@ -186,7 +187,7 @@ func TestVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	fm, body, err := frontmatter(data)
+	fm, body, err := bundle.Frontmatter(data)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,98 +382,6 @@ func TestOnlyItsOwnSkills(t *testing.T) {
 	}
 }
 
-// refCLI is TestValidate's references/cli.md, with one heading to link to.
-const refCLI = "# Calling\n\n## 1. Calling it\n\ncli\n"
-
-// Links and citations in a shared reference are checked too, relative to the
-// reference's own directory.
-func TestValidateReferences(t *testing.T) {
-	cases := []struct {
-		name string
-		ref  string
-		want string
-	}{
-		{"valid", refCLI + "See [writes](writes.md#4-when-it-fails), [above](#1-calling-it) and step 2.\n", ""},
-		{"broken link", "[x](missing.md)\n", "missing.md"},
-		{"broken same-file anchor", "[x](#nowhere)\n", "#nowhere"},
-		{"broken fragment", "[x](writes.md#5-gone)\n", "#5-gone"},
-		{"prose citation", "Follow [x](writes.md), steps 1 to 3.\n", "link to its heading"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			fsys := fstest.MapFS{
-				"adp-x/SKILL.md":             {Data: []byte(goodSkill)},
-				"adp-x/references/cli.md":    {Data: []byte(c.ref)},
-				"adp-x/references/writes.md": {Data: []byte("## 4. When it fails\n\nx\n")},
-			}
-			errs := validate(fsys, "adp-x")
-			if c.want == "" {
-				if len(errs) > 0 {
-					t.Fatalf("errors: %v", errs)
-				}
-				return
-			}
-			found := false
-			for _, e := range errs {
-				found = found || (strings.Contains(e.Error(), c.want) && strings.Contains(e.Error(), "references/cli.md"))
-			}
-			if !found {
-				t.Errorf("want an error in references/cli.md naming %q, got %v", c.want, errs)
-			}
-		})
-	}
-}
-
-func TestValidate(t *testing.T) {
-	long := strings.Repeat("x", 1025)
-	cases := []struct {
-		name  string
-		dir   string
-		skill string
-		want  string
-	}{
-		{"valid", "adp-x", goodSkill, ""},
-		{"no frontmatter", "adp-x", "# x\n", "frontmatter"},
-		{"name not the directory", "adp-y", goodSkill, "name"},
-		{"uppercase name", "Adp-X", strings.Replace(goodSkill, "adp-x", "Adp-X", 1), "name"},
-		{"leading hyphen", "-adp", strings.Replace(goodSkill, "adp-x", "-adp", 1), "name"},
-		{"double hyphen", "adp--x", strings.Replace(goodSkill, "adp-x", "adp--x", 1), "name"},
-		{"no description", "adp-x", strings.Replace(goodSkill, "description: Use it for x.\n", "", 1), "description"},
-		{"long description", "adp-x", strings.Replace(goodSkill, "Use it for x.", long, 1), "description"},
-		{"unknown field", "adp-x", strings.Replace(goodSkill, "metadata:", "version: 1\nmetadata:", 1), "version"},
-		{"metadata not a string", "adp-x", strings.Replace(goodSkill, `"{{adp-version}}"`, "1", 1), "metadata"},
-		{"broken link", "adp-x", goodSkill + "[x](references/none.md)\n", "references/none.md"},
-		{"link outside the skill", "adp-x", goodSkill + "[x](../other/SKILL.md)\n", "outside"},
-		{"good fragment", "adp-x", goodSkill + "[x](references/cli.md#1-calling-it)\n", ""},
-		{"broken fragment", "adp-x", goodSkill + "[x](references/cli.md#none)\n", "#none"},
-		{"broken same-file anchor", "adp-x", goodSkill + "[x](#nowhere)\n", "#nowhere"},
-		{"prose citation", "adp-x", goodSkill + "Follow `cli.md` section 2.\n", "link to its heading"},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			fsys := fstest.MapFS{
-				c.dir + "/SKILL.md":          {Data: []byte(c.skill)},
-				c.dir + "/references/cli.md": {Data: []byte(refCLI)},
-				"other/SKILL.md":             {Data: []byte("x\n")},
-			}
-			errs := validate(fsys, c.dir)
-			if c.want == "" {
-				if len(errs) > 0 {
-					t.Fatalf("errors: %v", errs)
-				}
-				return
-			}
-			found := false
-			for _, e := range errs {
-				found = found || strings.Contains(e.Error(), c.want)
-			}
-			if !found {
-				t.Errorf("want an error naming %q, got %v", c.want, errs)
-			}
-		})
-	}
-}
-
 // sourceCopy copies the embedded source into a MapFS, replacing old with
 // new once in the file at p.
 func sourceCopy(t *testing.T, p, old, new string) fstest.MapFS {
@@ -532,7 +441,7 @@ func TestB8CaptureBuilt(t *testing.T) {
 	if !ok {
 		t.Fatal("no references/issue-bodies.md in the source")
 	}
-	want = bytes.ReplaceAll(want, []byte(versionPlaceholder), []byte(adp.Version()))
+	want = bytes.ReplaceAll(want, []byte("{{adp-version}}"), []byte(adp.Version()))
 	entries, err := os.ReadDir(out)
 	if err != nil {
 		t.Fatal(err)

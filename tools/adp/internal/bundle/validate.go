@@ -1,4 +1,4 @@
-package main
+package bundle
 
 import (
 	"bytes"
@@ -27,17 +27,17 @@ var specFields = map[string]bool{
 
 var skillName = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
 
-// validate checks the skill in fsys's directory dir against the Agent Skills
+// Validate checks the skill in fsys's directory dir against the Agent Skills
 // spec's rules, and checks every Markdown file in it, SKILL.md and its
 // references alike, with checkLinks. It returns every problem found.
-func validate(fsys fs.FS, dir string) []error {
+func Validate(fsys fs.FS, dir string) []error {
 	var errs []error
 	bad := func(format string, a ...any) { errs = append(errs, fmt.Errorf(format, a...)) }
 	data, err := fs.ReadFile(fsys, path.Join(dir, "SKILL.md"))
 	if err != nil {
 		return []error{err}
 	}
-	fm, _, err := frontmatter(data)
+	fm, _, err := Frontmatter(data)
 	if err != nil {
 		return []error{err}
 	}
@@ -121,7 +121,7 @@ func checkLinks(fsys fs.FS, dir string) []error {
 		}
 		body := data
 		if rel == "SKILL.md" {
-			if _, b, err := frontmatter(data); err == nil {
+			if _, b, err := Frontmatter(data); err == nil {
 				body = []byte(b)
 			}
 		}
@@ -215,8 +215,8 @@ func inlineText(n ast.Node, src []byte) string {
 	return b.String()
 }
 
-// frontmatter splits a SKILL.md into its YAML frontmatter and its body.
-func frontmatter(data []byte) (map[string]any, string, error) {
+// Frontmatter splits a SKILL.md into its YAML frontmatter and its body.
+func Frontmatter(data []byte) (map[string]any, string, error) {
 	rest, ok := bytes.CutPrefix(data, []byte("---\n"))
 	if !ok {
 		return nil, "", errors.New("SKILL.md must start with YAML frontmatter between --- lines")
@@ -251,12 +251,4 @@ func links(body string) []string {
 		return ast.WalkContinue, nil
 	})
 	return out
-}
-
-func joinErrs(errs []error) error {
-	msgs := make([]string, len(errs))
-	for i, e := range errs {
-		msgs[i] = e.Error()
-	}
-	return errors.New(strings.Join(msgs, "; "))
 }

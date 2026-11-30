@@ -1,0 +1,30 @@
+# The JSON reference document for the `adp` CLI: `adp install`.
+# The format, the envelope and the shapes are in common.yaml.
+
+command: "install"
+description: "`adp install [<dir>] [--claude]`: writes the skills of this adp's version, the envelope's version, into the repository at <dir>, or the current directory (#3's spec §2.3). It needs no clone, network or GitHub, and never prompts. Each skill goes to .agents/skills/adp-<name>/, replacing any adp-* directory there, and each adp-* skill this version doesn't have is removed. With --claude, or when .claude/skills/ already has an adp-* entry, each .claude/skills/adp-<name> becomes a relative symbolic link to ../../.agents/skills/adp-<name>, and the adp-* entries for skills this version doesn't have are removed. Nothing not named adp-* is touched. When an installed skill's metadata.adp-version is newer than this version, it writes nothing and gives the error install-downgrade; reinstalling the same version is allowed. A <dir> that isn't a directory is an error."
+result:
+  dir:
+    type: "string"
+    always: "true"
+    description: "The absolute path of the repository's directory the skills were installed into."
+  skills:
+    type: "array"
+    always: "true"
+    description: "The name of each skill written to .agents/skills/, such as adp-list, in name order. Each skill's metadata.adp-version is the envelope's version."
+    items:
+      type: "string"
+      always: "true"
+      description: "One skill's name."
+  removed:
+    type: "array"
+    always: "true"
+    description: "The name of each adp-* skill removed from .agents/skills/, since this version doesn't have it, in name order; empty for none. Its link, if any, is removed too."
+    items:
+      type: "string"
+      always: "true"
+      description: "One skill's name."
+  links:
+    type: "boolean"
+    always: "true"
+    description: "True when the .claude/skills/ links were written: --claude was given, or .claude/skills/ already had an adp-* entry. False when none were written."

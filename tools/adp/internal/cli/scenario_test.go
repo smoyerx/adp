@@ -487,6 +487,9 @@ type row struct {
 
 	// adp pr rows (pr_test.go).
 	pr *prWant
+
+	// adp install rows (install_test.go).
+	install *installWant
 }
 
 // answers reports whether the row expects an answer rather than an error.
@@ -1128,7 +1131,7 @@ var rows = []row{
 func TestScenarios(t *testing.T) {
 	ref := readReference(t)
 	seen := map[string]bool{}
-	for _, r := range append(append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...), captureRows...) {
+	for _, r := range append(append(append(append(append(append(append(append(append(append(clone2(rows), quickfixRows...), implementRows...), closeoutRows...), abandonRows...), adrRows...), specRows...), designRows...), ticketsRows...), captureRows...), installRows...) {
 		t.Run(r.id, func(t *testing.T) {
 			plain := recordRow(t, false, func(t *testing.T) { runRow(t, ref, r, seen) })
 			// V1: the same row, given --skill-version at the CLI's own
@@ -1161,6 +1164,10 @@ func runRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 	}
 	if r.check != nil {
 		runCheckRow(t, ref, r, f, seen)
+		return
+	}
+	if r.install != nil {
+		runInstallRow(t, ref, r, f, seen)
 		return
 	}
 	// Only write rows write.

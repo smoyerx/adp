@@ -15,7 +15,6 @@ import (
 	"strings"
 	"testing"
 
-	"adp"
 	"adp/internal/remote"
 )
 
@@ -35,6 +34,7 @@ import (
 func TestLive(t *testing.T) {
 	repo := need(t, "ADP_TEST_REPO")
 	bin := need(t, "ADP_BIN")
+	binVersion = strings.TrimSpace(run(t, "", bin, "--version"))
 	t.Setenv("GH_TOKEN", need(t, "ADP_READONLY_TOKEN"))
 	for _, k := range []string{"GITHUB_TOKEN", "GH_ENTERPRISE_TOKEN", "GH_REPO", "GITHUB_EVENT_NAME", "GITHUB_EVENT_PATH"} {
 		os.Unsetenv(k) // so nothing can fall back to a token that writes
@@ -209,6 +209,11 @@ func adpRun(t *testing.T, bin, dir string, args ...string) map[string]any {
 	return doc.Result
 }
 
+// binVersion is ADP_BIN's own version, from adp --version. Every JSON
+// document must carry it. It isn't adp.Version(): this test binary has no
+// git information, so its version is 0.0.0-dev (#3's design, Versions).
+var binVersion string
+
 // adpDoc is one adp --json document.
 type adpDoc struct {
 	Version string
@@ -251,8 +256,8 @@ func adpRunWant(t *testing.T, bin, dir, stdin, errCode string, args ...string) *
 	switch err := json.Unmarshal([]byte(stdout), &doc); {
 	case err != nil:
 		t.Errorf("adp %s --json: not one JSON document: %v\n%s\n%s", name, err, stdout, stderr)
-	case doc.Version != adp.Version() || doc.Command != args[0] || !answered(code):
-		t.Errorf("adp %s --json: exit %d, want version %s and command %s: %s", name, code, adp.Version(), args[0], stdout)
+	case doc.Version != binVersion || doc.Command != args[0] || !answered(code):
+		t.Errorf("adp %s --json: exit %d, want version %s and command %s: %s", name, code, binVersion, args[0], stdout)
 	case errCode == "" && (doc.Error != nil || doc.Result == nil):
 		t.Errorf("adp %s --json: exit %d, want an answer: %s", name, code, stdout)
 	case errCode != "" && (doc.Error == nil || doc.Error.Code != errCode || doc.Result != nil):

@@ -15,6 +15,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"adp"
+	"adp/internal/bundle"
 	"adp/internal/grammar"
 	"adp/internal/model"
 	"adp/internal/plan"
@@ -106,7 +107,10 @@ func errorJSON(err error) *errorDoc {
 	var changed *plan.WritePlanChangedError
 	var failed *plan.WriteFailedError
 	var refused *prRefusedError
+	var downgrade *bundle.DowngradeError
 	switch {
+	case errors.As(err, &downgrade):
+		doc.Code = CodeInstallDowngrade
 	case errors.As(err, &refused):
 		doc.Code = CodePRRefused
 		for _, r := range refused.Reasons {
@@ -171,8 +175,9 @@ func newRoot(src model.Source, w model.Writer, env []string, asJSON *bool) *cobr
 		Long: `adp works out ADP kinds and statuses from GitHub and the default branch.
 Its write commands, such as adp quickfix, print a write plan and write nothing; given
 --apply and the writes a human confirmed, they work the write plan out again and make
-those writes only if they still hold. adp pr opens a PR. adp never changes the working
-tree, the index or any ref.`,
+those writes only if they still hold. adp pr opens a PR. adp install writes the skills
+into a repository's directory; otherwise adp never changes the working tree, the index or
+any ref.`,
 		Version:       adp.Version(),
 		SilenceErrors: true,
 		SilenceUsage:  true,
@@ -191,7 +196,7 @@ tree, the index or any ref.`,
 		}
 		return fmt.Errorf("this adp is version %s, but --skill-version asks for %s: install adp %s", adp.Version(), skillVersion, skillVersion)
 	}
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newCapture(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newCapture(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON), newInstall(asJSON))
 	return root
 }
 

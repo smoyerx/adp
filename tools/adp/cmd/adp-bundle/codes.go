@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 
+	"adp/internal/bundle"
+
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/text"
@@ -95,7 +97,7 @@ type codeSpan struct {
 func codeSpans(data []byte, skill bool) []codeSpan {
 	body := data
 	if skill {
-		if _, b, err := frontmatter(data); err == nil {
+		if _, b, err := bundle.Frontmatter(data); err == nil {
 			body = []byte(b)
 		}
 	}

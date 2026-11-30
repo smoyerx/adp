@@ -19,7 +19,7 @@ const (
 // errors'. adp-bundle fails on a code a skill or reference cites that isn't
 // here (#123's design, adp-bundle and cited codes).
 func Codes() []string {
-	out := []string{CodePRRefused, CodeWritePlanChanged, CodeWriteFailed}
+	out := []string{CodePRRefused, CodeWritePlanChanged, CodeWriteFailed, CodeInstallDowngrade}
 	for _, s := range rules.Catalogue {
 		out = append(out, s.Code)
 	}

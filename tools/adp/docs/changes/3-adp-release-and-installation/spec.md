@@ -82,7 +82,8 @@ The interview settled these points: the first release is `v0.1.0-rc.1`, and how 
 
 - **`adp install` writes the skills of its own version** into a repository, from the binary itself, with no download and no GitHub access. It runs non-interactively, against the current directory or a directory it's given.
 - **Where:** each skill goes to `.agents/skills/adp-<name>/`. With an option, it also writes a symbolic link `.claude/skills/adp-<name>` to each skill's directory in `.agents/skills/`, one link per skill.
-- **What it replaces:** it rewrites every `adp-*` directory in `.agents/skills/`, and every `adp-*` link in `.claude/skills/` when the option is given, and removes any `adp-*` skill the new version doesn't have. It leaves every other skill alone. A local edit to an ADP skill is overwritten; the PR's diff shows it.
+- **Links on a later install:** when `.claude/skills/` already has an `adp-*` link, it writes the links without the option, so an upgrade or a reinstall keeps them. The option adds them on any install, including an upgrade or a reinstall of the same version.
+- **What it replaces:** it rewrites every `adp-*` directory in `.agents/skills/`, and every `adp-*` link in `.claude/skills/` when it writes links, and removes any `adp-*` skill the new version doesn't have, with its link. It leaves every other skill alone. A local edit to an ADP skill is overwritten; the PR's diff shows it.
 - **It refuses to move a repository to an older version.** When the installed skills' version is greater than its own, by §2.1's precedence, it writes nothing, and its message names both versions. Reinstalling the same version is allowed, and restores the release's files.
 - **It writes only skills.** No workflow, no PR template, no labels, nothing on GitHub.
 
@@ -178,6 +179,7 @@ The questions in §1 Open questions; the derived version's format; how the binar
 | I4 | Skills at `0.2.0` installed | `adp install` at `0.1.0` | Refused; nothing written; the message names both versions | Test |
 | I5 | Skills at `0.1.0-rc.2` installed | `adp install` at `0.1.0` | Upgraded to `0.1.0` | Test |
 | I6 | Skills at X installed, one file edited | `adp install` at X | The release's file restored | Test |
+| I7 | Skills at X installed with links; skills at X installed without links | `adp install` at Y > X without the option; `adp install` at X with it | The first keeps a link for every skill at Y; the second adds them | Test |
 
 ### 3.3 `adp check` and the committed skills
 

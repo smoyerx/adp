@@ -42,13 +42,13 @@ ADP has no releases. The `adp` CLI is built from source, and its version is the 
 - **Every repository that uses ADP installs it from a release,** including the one ADP lives in. Nothing runs ADP at HEAD except ADP's own tests (the install decisions, 1).
 - **ADP takes no position on how a repository supplies `adp`,** whether mise, devbox, Nix, a dev container or anything else (the install decisions, 3). This repository uses mise, but that is its own configuration, not ADP's.
 - **Nothing names a particular repository, organization or GitHub App.** The repository releases are published from, the test organization and App that gate a release, and the repository the self-install item installs into are configuration (#3's comment of 2026-11-23 on configurability).
-- **The tiers test the candidate, never the installed release.** The local tier and `adp-bundle`'s checks never read `.agents/skills/` or `.claude/skills/` (the working method).
+- **The tiers test the test build, never the installed release.** The local tier and `adp-bundle`'s checks never read `.agents/skills/` or `.claude/skills/` (the working method).
 - **This repository is private,** so downloading its release assets, locally and in CI, needs a GitHub token.
 - **Releases must stay cheap:** push a tag, the gate runs, the draft is published. ADP's own work runs one release behind its code, and that lag is only tolerable if releasing is easy.
 
 ### Open questions
 
-The interview settled these points: the first release is `v0.1.0-rc.1` (§2.1); this change writes the repository owner's documentation, and #68's setup checklist points to it (§2.6); committed skills must match the running `adp` exactly, with no install manifest (§2.4); this change is done once `v0.1.0-rc.1` is installed here, and the stable `v0.1.0` is tracked on #71 (§4); and a PR's `adp-check` runs the `adp` that the PR itself pins (§2.5). Left to the design are the following:
+The interview settled these points: the first release is `v0.1.0-rc.1`, and how every later version is chosen (§2.1); releases are cut by a maintainer's tag, not by merging PRs (§2.2); this change writes the repository owner's documentation, and #68's setup checklist points to it (§2.6); committed skills must match the running `adp` exactly, with no install manifest (§2.4); this change is done once `v0.1.0-rc.1` is installed here, and the stable `v0.1.0` is tracked on #71 (§4); and a PR's `adp-check` runs the `adp` that the PR itself pins (§2.5). Left to the design are the following:
 
 - **What `adp check` does in a repository with no committed ADP skills,** or with the `.claude/skills/` links missing or pointing elsewhere.
 - **How to show that harnesses read the installed skills as intended:** that Claude Code loads skills through the `.claude/skills/` links, and that a harness scanning both `.agents/skills/` and `.claude/skills/` doesn't load a skill twice. By ADP v1 this is automated, or named as a gap.
@@ -60,17 +60,23 @@ The interview settled these points: the first release is `v0.1.0-rc.1` (§2.1); 
 
 - **A release's version comes from its git tag,** `vX.Y.Z` or `vX.Y.Z-rc.N`, a semantic version. The tag is plain, with no module-path prefix, since nothing outside the repository fetches ADP's Go module.
 - **The binary and the skills it installs carry the same version,** taken from the tag, so they can't disagree. `adp --version`, every JSON document's `version` (ADR `103-version-field-fixed-across-versions`), and each installed skill's `metadata.adp-version` and `--skill-version` give it.
-- **`tools/adp/VERSION` goes.** A build that isn't from a release tag, such as a PR candidate or a local build, carries a version derived from git that no release can have, so a skill installed from a release never accepts it.
+- **`tools/adp/VERSION` goes.** A build that isn't from a release tag, such as a PR's test build or a local build, carries a version derived from git that no release can have, so a skill installed from a release never accepts it.
 - **Version comparisons use semantic-version precedence, including prereleases,** such as `0.1.0-rc.2 < 0.1.0`.
-- **The first release is `v0.1.0-rc.1`.**
+- **The version says what an upgrade costs a repository, not whether the binary and the skills fit.** They always match exactly (ADR `103-version-field-fixed-across-versions`), so no version range is ever resolved. What an upgrade can break is what earlier versions left in the repository and on GitHub, such as merged specs, designs and ADRs, `ADP-` lines, labels and slice tickets. While the major version is 0:
+    - **Y goes up** when the new version reads some existing artifact or GitHub state differently from the version before it, such as a changed format or rule that can give in-flight work a finding. Its release notes say what changed and what a repository does about it.
+    - **Z goes up** for everything else, such as fixes, guidance and wording in the skills, and new commands.
+    - **N counts from 1** for each target version, `vX.Y.Z-rc.1`, `-rc.2` and so on, and goes up with each prerelease of it.
+- **The maintainer who tags a release chooses its version,** by these rules. Nothing computes it.
+- **The first release is `v0.1.0-rc.1`.** When ADP reaches 1.0.0 is #71's to decide.
 
 ### 2.2 Releases and the release gate
 
+- **A release is cut when a change should be put to use,** typically after a change's closeout, or after a few small ones (the working method). A maintainer cuts it by pushing a release tag. Merging a PR cuts no release, and no prerelease.
 - **Pushing a release tag** to the home repository starts the release. It builds, from the tagged source and never with a pinned `adp`, an archive for each of Linux and macOS, on amd64 and arm64, named `adp_<version>_<os>_<arch>.tar.gz`, plus a checksums file, and attaches them to a draft release.
 - **The gate tests those exact artifacts.** The local tier runs on the tagged commit. The remote tier runs the live tests and the GitHub contract suite (#51's spec §2.6) in a throwaway repository set up with `adp install` from the draft's artifacts.
 - **The draft is published only if both tiers pass.** A failed run's draft is deleted. A tag with a suffix, such as `-rc.1`, is published as a prerelease, which GitHub's "Latest" and dependency-update tools skip by default.
 - **A stable release is a new build,** from its own tag, through the gate again, never a prerelease relabeled.
-- **PR candidates are built the same way,** with a derived version (§2.1), and the remote tier installs them with `adp install` as a release run does. A candidate never becomes a GitHub release, not even as a draft.
+- **A PR's test build is built the same way,** with a derived version (§2.1), and the remote tier installs it with `adp install` as a release run does. A test build never becomes a GitHub release, not even as a draft. It isn't a release candidate: a release candidate is a prerelease (§2.1).
 
 ### 2.3 `adp install`
 
@@ -112,7 +118,7 @@ Once `v0.1.0-rc.1` is published, this repository becomes its first consumer, as 
 - **Pins:** one root `mise.toml` pins `adp`, from the release, and GoReleaser. It belongs to this repository, not to ADP. mise doesn't pin Go, which `tools/adp/go.mod` does, and runs no tasks.
 - **CI:** `adp-check.yml` runs the pinned `adp` on PATH (§2.5), set up by mise, rather than building `adp` at the default branch.
 - **No HEAD build on PATH.** `tools/adp/CLAUDE.md` loses its HEAD-build and `go install ./cmd/adp` instructions, and says how to try an unreleased skill: in the remote tier, or in a scratch checkout.
-- **The tiers keep testing the candidate.** The local tier and `adp-bundle`'s checks never read `.agents/skills/` or `.claude/skills/`, and Markdown linting skips `.agents/skills/`.
+- **The tiers keep testing the test build.** The local tier and `adp-bundle`'s checks never read `.agents/skills/` or `.claude/skills/`, and Markdown linting skips `.agents/skills/`.
 
 ### 2.8 Configuration
 
@@ -124,7 +130,7 @@ Nothing in ADP's code or docs names this repository, the test organization or th
     - §7, Packaging: ADP ships as releases of the `adp` CLI, which writes the skills into each repository with `adp install`, in place of "e.g., a Claude Code plugin"; installing no longer depends on the harness, beyond the `.claude/skills/` links.
     - §8, Setup checklist: installing the bundle becomes `adp install` plus the repository's pin, and installing the workflow becomes meeting §2.5's CI requirement, pointing to the owner's documentation.
     - §9: "Releasing and installing per harness" is resolved, and leaves the list.
-- **Glossary:** *Release*, *Prerelease*, *Candidate*, *Release gate* and *Installed skills* are added, and *Bundle* and *Home repository* amended, in this spec PR.
+- **Glossary:** *Release*, *Prerelease*, *Test build*, *Release gate* and *Installed skills* are added, and *Bundle* and *Home repository* amended, in this spec PR.
 
 ### 2.10 Out of scope
 
@@ -160,6 +166,7 @@ The questions in §1 Open questions; the derived version's format; how the binar
 | V2 | `adp` built from a commit with no release tag | `adp --version` | A version derived from git, which no release tag can produce | Test |
 | V3 | Pairs of versions | Compare them | Semantic-version precedence: `0.1.0-rc.1 < 0.1.0-rc.2 < 0.1.0 < 0.1.1` | Test |
 | V4 | The change merged | List `tools/adp/` | No `VERSION` file | Review |
+| V5 | A PR merged to the default branch | The merge | No tag, release or draft is created | Run |
 
 ### 3.2 `adp install`
 
@@ -187,7 +194,7 @@ The questions in §1 Open questions; the derived version's format; how the binar
 |---|---|---|---|---|
 | R1 | A commit that passes both tiers | Push tag `v0.1.0-rc.1` | A draft with four archives, `adp_0.1.0-rc.1_<linux\|darwin>_<amd64\|arm64>.tar.gz`, and a checksums file; the remote tier installs them with `adp install` and runs the live and contract suites; then it's published, marked as a prerelease | Run |
 | R2 | A tag whose remote-tier run fails | The release run ends | No release published; the draft deleted | Run, shown once |
-| R3 | A home-repository PR that changes `tools/adp/` | The remote tier's run | It builds the candidate as a release does, with a derived version, installs it with `adp install`, and creates no GitHub release or draft | Run |
+| R3 | A home-repository PR that changes `tools/adp/` | The remote tier's run | It builds the test build as a release does, with a derived version, installs it with `adp install`, and creates no GitHub release or draft | Run |
 | R4 | An archive downloaded from R1 | Check it against the checksums file, unpack it, run `adp --version` | Matches; `0.1.0-rc.1` | Run |
 
 ### 3.5 This repository

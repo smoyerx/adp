@@ -18,8 +18,6 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI, which carries it and writes it into a repository with `adp install`. *Avoid:* plugin, which is one harness's packaging. (Packaging)
 
-**Candidate** — A build of ADP from a commit that isn't a release tag, such as a PR's head, with a version derived from git that no release can have. The tiers test candidates; a candidate never becomes a GitHub release. Contrast *release*. (#3's spec §2.2)
-
 **Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project. (Artifact model)
 
 **Change folder** — The folder `<docs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory. (Layout, Issue kinds)
@@ -70,7 +68,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there. *Avoid:* JSON reference document, its source. (Packaging; #94's spec §2.1)
 
-**Release** — A published version of ADP: the `adp` binaries for each supported platform, built from a release tag, each carrying the bundle at the tag's version. Published only through the release gate. *Avoid:* build, which may be a candidate. Contrast *candidate*. (#3's spec §2.1, §2.2)
+**Release** — A published version of ADP: the `adp` binaries for each supported platform, built from a release tag, each carrying the bundle at the tag's version. Published only through the release gate. *Avoid:* build, which may be a test build. Contrast *test build*. (#3's spec §2.1, §2.2)
 
 **Release gate** — The local and remote tiers run against a release's exact artifacts, from its draft; the release is published only if both pass. (#3's spec §2.2)
 
@@ -95,6 +93,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (Status)
 
 **Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (Status)
+
+**Test build** — A build of ADP from a commit that isn't a release tag, such as a PR's head, with a version derived from git that no release can have. The tiers test test builds; a test build never becomes a GitHub release. *Avoid:* candidate and release candidate; a release candidate is a prerelease. Contrast *release*. (#3's spec §2.2)
 
 **Test organization** — The GitHub organization the remote tier creates its throwaway repositories in. A dedicated one is recommended. It is configuration, never named in ADP's code. (#51's spec §2.4)
 

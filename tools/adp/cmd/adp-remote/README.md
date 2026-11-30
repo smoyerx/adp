@@ -127,7 +127,7 @@ Before it creates anything, a run checks this configuration: every variable and 
 
 Before step 1, it waits until it may start: until at least 1,500 requests are left this hour on the runner App's installation, and fewer than 3 runs are in progress, counted as marked repositories younger than 6 hours. It checks every 30 seconds, and after 30 minutes the run is an infrastructure failure naming which it waited for. The cap is soft: two runs starting together may both see room.
 
-It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check still open as an infrastructure failure, which covers a timeout and a cancelled run.
+It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check the run didn't complete as an infrastructure failure, which covers a timeout and a cancelled run. The run records each check it completes in a file in the job's temp directory, and `finish` skips those, since GitHub's read of a check just completed can still say it's open.
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 

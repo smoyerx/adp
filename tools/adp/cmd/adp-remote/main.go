@@ -9,7 +9,8 @@
 // run creates the run's throwaway repository, sets it up, builds adp, runs
 // the suites, completes their checks on the home repository and deletes the
 // repository. finish, the job's last step whatever happened, deletes the
-// repository if it remains and completes any check run left open. sweep,
+// repository if it remains and completes any check run that run didn't,
+// which run records in the job's temp directory (completedFile). sweep,
 // which the daily schedule starts, deletes the marked repositories that
 // failed or interrupted runs left behind, once past the age limit. Every
 // GitHub call retries on rate limits (remote.Retrier).
@@ -23,6 +24,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -46,6 +48,17 @@ func transport() http.RoundTripper {
 	base := http.DefaultTransport.(*http.Transport).Clone()
 	base.ResponseHeaderTimeout = 2 * time.Minute
 	return (&remote.Retrier{Log: os.Stdout}).Transport(base)
+}
+
+// completedFile is where run records the checks it completed, for finish
+// to skip (#185): in the job's temp directory, RUNNER_TEMP, which the
+// job's steps share and Actions empties after the job.
+func completedFile() string {
+	dir := os.Getenv("RUNNER_TEMP")
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	return filepath.Join(dir, "adp-remote-completed")
 }
 
 func run(args []string) int {
@@ -79,6 +92,7 @@ func run(args []string) int {
 	r := &remote.Run{
 		API:    &remote.API{BaseURL: cfg.APIURL, HTTP: &http.Client{Transport: transport()}},
 		Config: cfg, Cmd: remote.Exec{Log: os.Stdout}, Commit: *commit, Checks: checks, Dir: ".", Log: os.Stdout,
+		Completed: completedFile(),
 	}
 	if len(problems) > 0 {
 		o := remote.Infra("the runner's configuration (cmd/adp-remote/README.md, Configuration):\n%s", strings.Join(problems, "\n"))

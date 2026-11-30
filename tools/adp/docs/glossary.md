@@ -16,7 +16,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Blocked-by dependency** — GitHub's native link saying one issue is blocked by another. `tickets` writes one for each blocker of a slice it creates a ticket for, so GitHub's own views show the order, and never refreshes or removes it. ADP never reads it: a slice's blockers come from `Blocked by:` in `design.md`. *Avoid:* blocker, which is a slice. (Tickets)
 
-**Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI. *Avoid:* plugin, which is one harness's packaging. (Packaging)
+**Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI, which carries it and writes it into a repository with `adp install`. *Avoid:* plugin, which is one harness's packaging. (Packaging)
 
 **Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project. (Artifact model)
 
@@ -42,9 +42,11 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes. (Needs attention)
 
-**Home repository** — The repository ADP lives in, whose PRs run ADP's tests and receive the remote tier's results. It is configuration, never named in ADP's code. Contrast *throwaway repository*. (#51's spec §2.10)
+**Home repository** — The repository ADP lives in, whose PRs run ADP's tests and receive the remote tier's results, and where its releases are published. It is configuration, never named in ADP's code. Contrast *throwaway repository*. (#51's spec §2.10)
 
 **Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*. (Implementation; #32's spec §2.2)
+
+**Installed skills** — The ADP skills `adp install` writes into a repository's `.agents/skills/`, which the repository commits. Their version is the repository's ADP version, and `adp check` fails unless they are exactly what the running `adp` would install. *Avoid:* bundle, which is what ADP releases. (#3's spec §2.3, §2.4)
 
 **JSON reference document** — The YAML files in the `adp` CLI's source that describe each field of its `--json` output: the single, tested source of the reference section's descriptions, read by whoever writes or changes a skill. Not in the bundle; no skill reads it at run time. (Packaging; #94's spec §2.3)
 
@@ -60,9 +62,15 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input (Skill set). (Issue kinds, PRs and the `ADP-Ticket:` field)
 
+**Prerelease** — A release whose tag has a suffix, such as `v0.5.0-rc.1`, marked as a prerelease on GitHub. ADP's own repository pins prereleases to use them on real work before a stable release. (#3's spec §2.2)
+
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug. (Issue kinds, the principle *A genuinely lighter path*)
 
 **Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there. *Avoid:* JSON reference document, its source. (Packaging; #94's spec §2.1)
+
+**Release** — A published version of ADP: the `adp` binaries for each supported platform, built from a release tag, each carrying the bundle at the tag's version. Published only through the release gate. *Avoid:* build, which may be a test build. Contrast *test build*. (#3's spec §2.1, §2.2)
+
+**Release gate** — The local and remote tiers run against a release's exact artifacts, from its draft; the release is published only if both pass. (#3's spec §2.2)
 
 **Remote tier** — The tests that reach GitHub. Each run creates a throwaway repository in the test organization, sets it up, runs its suites there and deletes it. Contrast *local tier*. (#51's spec §2.2)
 
@@ -85,6 +93,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 **Specifying** — The first status of an open change ticket: no change folder on the default branch yet. (Status)
 
 **Status** — The ADP state of a ticket or change in a normal shape, such as Blocked or Ready to close, worked out each time from GitHub and git. Never stored. A shape that needs attention has no status. (Status)
+
+**Test build** — A build of ADP from a commit that isn't a release tag, such as a PR's head, with a version derived from git that no release can have. The tiers test test builds; a test build never becomes a GitHub release. *Avoid:* candidate and release candidate; a release candidate is a prerelease. Contrast *release*. (#3's spec §2.2)
 
 **Test organization** — The GitHub organization the remote tier creates its throwaway repositories in. A dedicated one is recommended. It is configuration, never named in ADP's code. (#51's spec §2.4)
 

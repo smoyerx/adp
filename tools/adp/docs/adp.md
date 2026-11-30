@@ -550,7 +550,7 @@ On the fast path, `implement` works the same way from a quickfix ticket, with th
 
 ### Packaging
 
-ADP ships as a single bundle — e.g., a Claude Code plugin — installed as a whole, together with the `adp` command-line tool. Installing an individual skill on its own isn't supported, because the skills depend on each other's artifacts: the tracker skills rely on the slice format `design` writes and on the `ADP-` lines other skills write (§4, §5), and `spec`, `design` and `adr` share one interviewing discipline.
+ADP ships as releases of the `adp` command-line tool, each carrying the bundle of skills at the same version, and `adp install` writes the whole bundle into a repository, which commits it. Installing an individual skill on its own isn't supported, because the skills depend on each other's artifacts: the tracker skills rely on the slice format `design` writes and on the `ADP-` lines other skills write (§4, §5), and `spec`, `design` and `adr` share one interviewing discipline.
 
 ```text
 skills/
@@ -568,7 +568,7 @@ references/               instructions shared by several skills
 
 **Which source wins.** Where they differ, the CLI's specs govern the mechanics, the bundle's `references/` govern procedure, and this document holds the rationale.
 
-**Installing depends on the agent harness.** Harnesses — Claude Code, Codex, Pi and others — differ in how skills are installed and found. Because every built skill is self-contained and named `adp-<name>`, the same build works in each; how the bundle is released and installed for each harness is decided per harness (§9).
+**Installing is per repository, from a release.** Every repository that uses ADP, including the one ADP lives in, installs a release, so the ADP version belongs to the repository, not to each developer: cloning it gives every developer, whatever harness each uses, the same skills, and an upgrade is one reviewed PR. Because every built skill is self-contained and named `adp-<name>`, the same files work in each harness that reads `.agents/skills/`, and `adp install` can also link each skill into `.claude/skills/`. Supplying the matching `adp` binary to developers, agents and CI is the repository owner's job, by whatever tool suits the repository. The release process, `adp install`, and how `adp check` holds the committed skills to the running version are #3's spec, `tools/adp/docs/changes/3-adp-release-and-installation/spec.md`.
 
 The skills and the `adp` CLI require the GitHub CLI (`gh`) at a version that supports sub-issues and dependencies (§5); the setup checklist (§8) confirms it.
 
@@ -583,11 +583,11 @@ Not everything in this protocol is a skill. These are documents a human works th
 Provisioning a repository or organization for this protocol needs admin-level actions — configuring branch protection, Actions permissions for a future `verify` workflow — that shouldn't be delegated to an agent regardless of convenience. A living document (e.g. `docs/adp-setup.md`), not a one-time note, since it's also what a human checks against when standing up a *new* repo under the same organization:
 
 - Confirm GitHub as the tracker (already decided for this project).
-- Install the ADP bundle and the `adp` CLI (§7, Packaging), and confirm the GitHub CLI (`gh`) is installed at a version that supports sub-issues and dependencies.
+- Install ADP from a release: run `adp install`, commit its output, and pin the matching `adp` for developers, agents and CI (§7, Packaging). Confirm the GitHub CLI (`gh`) is installed at a version that supports sub-issues and dependencies.
 - Confirm the repository's scopes (§4) and that each scope has a `docs/` directory, plus a root `docs/` for work with no home scope.
 - Configure branch protection / required reviews on the default branch, consistent with Principle 4 (no self-merge).
 - Give agents least-privilege GitHub access. An agent runs with the developer's own `gh` credentials or a dedicated token. Either way, that identity needs write access to issues, PRs and branches, and nothing more. It has no admin rights, and it isn't on any branch-protection bypass list — otherwise branch protection doesn't stop an agent merging its own PR.
-- Install the workflow that runs `adp check` on every PR, and make it a required status check (§7, Packaging).
+- Have CI run `adp check` on every PR, as the owner's documentation describes, and make `adp-check` a required status check (§7, Packaging).
 - Create the labels `adp:change` and `adp:quickfix` (§5, Issue kinds), and never rename or delete them.
 - When adopting ADP in a repository that already has history:
     - Existing ADRs stay where they are, under their existing names, and are referred to by those names. New ADRs follow ADP's naming (§4). An existing ADR whose name starts with a bare number, such as `104-use-x.md`, isn't covered by ADP's naming guarantees, and `abandon` may list it among the ADRs of change or quickfix 104; that list is only a warning. When a new ADR supersedes an old one, the old file gets `status` and `superseded_by` frontmatter if it doesn't already have it.
@@ -629,7 +629,6 @@ A checklist consulted during PR review, alongside whatever else a reviewer alrea
 - **`superseded_by` linking between specs for the same scope.** Deferred — changes are ordered by change ticket number, which is sufficient until there's a specific need to make a replacement relationship explicit.
 - **Fully unattended `closeout`** (no human present to confirm at all — e.g., a scheduled run). The default always asks a human to confirm the work is complete before closing a ticket, and the spec's acceptance criteria before closing a change; skipping that entirely is a different, lower-stakes-tolerant scenario that is deferred.
 - **How a change ended lives only in the tracker.** It's the change ticket's close reason and closing comment, not anything in git (Principle 3), so a repository moved to another tracker loses it. Revisit if ADP ever supports another tracker, or if it turns out to be needed where only the repository is available.
-- **Releasing and installing per harness.** Deferred. ADP ships as one bundle with the `adp` CLI, built into self-contained skills (§7, Packaging), but harnesses differ in how skills are installed and found. Decide each harness's release and install when ADP first targets it.
 - **GitHub Projects integration.** Deferred. Every ADP ticket status can be worked out from GitHub's own data (§5, Status), so a future Action can drive a Projects board's Status field from the same `adp` CLI `list` uses. ADP's labels give only an issue's kind; add status labels or custom fields only if a Projects workflow turns out to need a signal that can't be worked out that way.
 - **Cross-change dependencies, ADP version markers, branch naming.** Deferred until real use needs them. Slice `Blocked by:` names only slices in the same change, and ADP never reads native dependencies, so a dependency on another change's work isn't expressed in ADP yet; one added by hand as a native GitHub dependency shows in GitHub's views but blocks nothing in ADP. Artifacts carry no ADP version, so a later format change will need a migration note rather than detection. Branch names are left to team convention.
 - **Repository configuration.** Deferred. A root `.adp.yaml`, read by the `adp` CLI from the default branch, once real use needs one; the first expected setting is paths the CLI ignores when finding change folders, and configurable label names (§5, Issue kinds) wait for it too. It may narrow where ADP looks, but never changes what the rules mean, so every repository shares one normal case.

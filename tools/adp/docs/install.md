@@ -99,6 +99,6 @@ jobs:
 
 A release is published only after ADP's own tests pass on its exact files. A tag in ADP's repository with no published release isn't a release: don't install or pin it. Its version may be tagged again later, on other code, or skipped.
 
-## Harnesses: a known gap
+## Harnesses that read both directories
 
-What `adp install` writes is tested: the skills in `.agents/skills/` and, with `--claude`, one link per skill in `.claude/skills/`. How a harness loads them isn't. The expectation is that Claude Code loads each `adp-*` skill once, through its link, and that a harness reading `.agents/skills/`, such as Codex, loads each once from there. This is checked by hand, not automated, because automating it means running each harness, with a model API key and a cost per run, to test the harness's behavior rather than ADP's.
+With the `.claude/skills/` links, each ADP skill can be found in two places: in `.agents/skills/`, and through its link in `.claude/skills/`. A harness that reads both directories might load each skill twice. Whether it does depends on the harness and its version, so check the harnesses the repository uses before adding the links, and again after upgrading one.

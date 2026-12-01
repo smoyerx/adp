@@ -100,12 +100,19 @@ func suiteEnv(add []string) []string {
 	return append(env, add...)
 }
 
+// suiteArgs is the go command that runs suite's package pkg. Its parallel
+// tests, TestLive's read-only commands, run eight at a time, whatever the
+// runner's CPU count (#204's design, A PR's live run within its budget).
+func suiteArgs(suite, pkg string) []string {
+	return []string{"test", "-count=1", "-timeout", "45m", "-parallel", "8", "-tags", suite, "-json", "-v", pkg}
+}
+
 func (e Exec) Suite(ctx context.Context, dir, suite string, add []string) Outcome {
 	pkg, ok := Suites[suite]
 	if !ok {
 		return Infra("no suite %q", suite)
 	}
-	cmd := exec.CommandContext(ctx, "go", "test", "-count=1", "-timeout", "45m", "-tags", suite, "-json", "-v", pkg)
+	cmd := exec.CommandContext(ctx, "go", suiteArgs(suite, pkg)...)
 	cmd.Dir, cmd.Env = dir, suiteEnv(add)
 	var out bytes.Buffer
 	log := e.Log

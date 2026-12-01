@@ -68,17 +68,11 @@ func TestLive(t *testing.T) {
 		t.Fatalf("the fresh clone already has %s", headOID)
 	}
 
-	// The commands whose arguments need no answers from GitHub, then the
-	// overview, which must fetch the head commit.
-	for _, args := range [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
-		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"}} {
-		adpRun(t, bin, clone, args...)
-	}
+	// The overview, which must fetch the head commit.
 	overview := adpRun(t, bin, clone, "list")
 	if !hasCommit(clone, headOID) {
-		t.Errorf("adp list didn't fetch the head commit %s", headOID)
+		t.Fatalf("adp list didn't fetch the head commit %s", headOID)
 	}
-	adpRun(t, bin, clone, "list", "--changes")
 
 	// The overview has the fixtures: change #1 with S1's ticket #2, and
 	// quickfix #3.
@@ -101,10 +95,32 @@ func TestLive(t *testing.T) {
 	if fs, _ := overview["findings"].([]any); len(fs) > 0 {
 		t.Errorf("adp list: findings %v, want none: the fixtures are ADP's normal case", fs)
 	}
-	tickets := []string{"1", "2", "3"}
-	for _, n := range tickets {
-		adpRun(t, bin, clone, "list", n)
+
+	// The read-only commands, eight at a time (#204's design, A PR's live
+	// run within its budget): those whose arguments need no answers from
+	// GitHub; adp list --changes and on each ticket; and W1 and #54's W7,
+	// every skill command without --apply, on each ticket, and adp
+	// quickfix, adp capture, adp adr and adp spec with no issue, adp spec
+	// also with a title and the root scope, which reads the tree, as adp
+	// capture does. The clone has the head commit now, so none of them
+	// fetches, and each one's E7 check sees only its own effect.
+	cmds := [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
+		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"},
+		{"list", "--changes"}, {"quickfix"}, {"capture"}, {"adr"}, {"spec"}, {"spec", "--title", "Live test", "--scope", "."}}
+	for _, n := range []string{"1", "2", "3"} {
+		cmds = append(cmds, []string{"list", n})
+		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr", "spec", "design", "tickets"} {
+			cmds = append(cmds, []string{cmd, n})
+		}
 	}
+	t.Run("read-only", func(t *testing.T) {
+		for _, args := range cmds {
+			t.Run(strings.Join(args, " "), func(t *testing.T) {
+				t.Parallel()
+				adpRun(t, bin, clone, args...)
+			})
+		}
+	})
 
 	// adp list --adrs, and with the fixture ADR's scope.
 	var adrs []struct{ Scope *string }
@@ -131,21 +147,6 @@ func TestLive(t *testing.T) {
 	for _, f := range failures {
 		if strings.HasPrefix(f.Code, "skills-") {
 			t.Errorf("adp check %s: failure %s, want none for the installed skills", pr, f.Code)
-		}
-	}
-
-	// W1 and #54's W7: every skill command without --apply, on each ticket
-	// above, and adp quickfix, adp capture, adp adr and adp spec with no
-	// issue; adp spec also with a title and the root scope, which reads the
-	// tree, as adp capture does.
-	adpRun(t, bin, clone, "quickfix")
-	adpRun(t, bin, clone, "capture")
-	adpRun(t, bin, clone, "adr")
-	adpRun(t, bin, clone, "spec")
-	adpRun(t, bin, clone, "spec", "--title", "Live test", "--scope", ".")
-	for _, n := range tickets {
-		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr", "spec", "design", "tickets"} {
-			adpRun(t, bin, clone, cmd, n)
 		}
 	}
 

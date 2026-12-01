@@ -121,3 +121,17 @@ func TestExecInstall(t *testing.T) {
 		t.Errorf("adp ran with %q, want %q", got, want)
 	}
 }
+
+// A suite's parallel tests run eight at a time, whatever the runner's CPU
+// count: TestLive's read-only commands (#204's design, A PR's live run
+// within its budget).
+func TestSuiteArgsRunEightAtATime(t *testing.T) {
+	args := suiteArgs("live", "./internal/live")
+	i := slices.Index(args, "-parallel")
+	if i < 0 || i+1 >= len(args) || args[i+1] != "8" {
+		t.Errorf("go %v: want -parallel 8", args)
+	}
+	if args[len(args)-1] != "./internal/live" || !slices.Contains(args, "live") {
+		t.Errorf("go %v: want the live suite's package and tag", args)
+	}
+}

@@ -34,7 +34,7 @@ git push origin v0.1.0-rc.1
 ```
 
 - **The tag is annotated,** and its message is the release's notes. For a Y bump, they say what changed and what a repository does about it.
-- **`adp-release.yml` runs the gate:** the local tier on the tagged commit, a draft built by GoReleaser, and the remote tier on the draft's archives, as the checks `adp-release-live` and `adp-release-contract`. When both pass, `adp-remote.yml` publishes the draft, as a prerelease for a tag with a suffix. `cmd/adp-remote/README.md` has the details.
+- **`adp-release.yml` runs the gate:** the local tier on the tagged commit, a draft built by GoReleaser, and the remote tier's live suite on the draft's archives, as the check `adp-release-live`; until #204, the contract suite isn't part of the gate (#3's spec §2.2). When the check passes, `adp-remote.yml` publishes the draft, as a prerelease for a tag with a suffix. `cmd/adp-remote/README.md` has the details.
 - **A failed gate deletes the draft and leaves the tag.** The version was never published, so tag it again on the fixed commit, after deleting the old tag (`git push origin :refs/tags/<tag>`, and `git tag -d <tag>`), or tag the next version.
 
 ## ADP is built with ADP

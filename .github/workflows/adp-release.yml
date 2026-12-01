@@ -1,10 +1,12 @@
 # Releases ADP from a tag (#3's design, Releases). A maintainer pushes a
 # tag vX.Y.Z or vX.Y.Z-rc.N; this workflow runs the local tier on the tagged
 # commit, builds the draft release with GoReleaser from the tagged source,
-# and starts the remote tier on the draft's own archives, with the checks
-# adp-release-live and adp-release-contract. Then it ends: adp-remote.yml's
-# release job publishes the draft when both checks pass, and deletes it
-# otherwise (ADR 3-gate-checks-publish-the-release). If a step here fails
+# and starts the remote tier's live suite on the draft's own archives, with
+# the check adp-release-live. Then it ends: adp-remote.yml's release job
+# publishes the draft when that check passes, and deletes it otherwise (ADR
+# 3-gate-checks-publish-the-release). Until #204, the gate runs the live
+# suite only: the contract suite tests GitHub's own behavior, which a
+# release doesn't change, and runs weekly and on PRs (#3's spec §2.2). If a step here fails
 # after the draft exists, the cleanup job deletes the draft. Nothing here
 # deletes or moves a tag, and merging a PR starts nothing here.
 #
@@ -99,7 +101,8 @@ jobs:
     uses: ./.github/workflows/adp-remote.yml
     with:
       commit: ${{ github.sha }}
-      suites: live,contract
+      # The live suite only, until #204 (#3's spec §2.2).
+      suites: live
       build_run: ${{ github.run_id }}
       release: true
     secrets:

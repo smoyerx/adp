@@ -76,10 +76,24 @@ func conclusions(t *testing.T, runs []run) []string {
 	return out
 }
 
+// mergeRefused reports whether GitHub refuses to merge PR n now, and if it
+// doesn't refuse, the PR is merged.
+func mergeRefused(t *testing.T, n int) bool {
+	t.Helper()
+	out, err := ghRun("pr", "merge", num(n), "--squash")
+	if err != nil && !strings.Contains(out, "base branch policy") {
+		t.Fatalf("gh pr merge %d failed for another reason than the ruleset: %v\n%s", n, err, out)
+	}
+	return err != nil
+}
+
 // Spec §2.11: a pull_request workflow re-runs on edited, including a
 // title-only edit and an edit to a merged PR, and each run's result follows
-// the description at that time.
-func TestCheckRerunsOnEdited(t *testing.T) {
+// the description at that time. A ruleset-required check gates on its
+// latest run: a later failing run blocks a PR that passed before, and
+// earlier failed runs don't block once the latest passes. One PR and one
+// sequence of edits check both, with the merge checks where they apply.
+func TestCheckRerunsAndRulesetGates(t *testing.T) {
 	ticket := newIssue(t, "ticket", "Ticket.")
 	valid, invalid := "ADP-Ticket: #"+num(ticket), "ADP-Ticket: banana"
 	p, branch := newPRWithFiles(t, "reruns", invalid, nil)
@@ -92,6 +106,9 @@ func TestCheckRerunsOnEdited(t *testing.T) {
 		}
 	}
 	check("opening with an invalid field")
+	if !mergeRefused(t, p) {
+		t.Fatalf("PR #%d merged with its only adp-check run failed: the ruleset doesn't gate", p)
+	}
 
 	editPR(t, p, valid)
 	want = append(want, "success")
@@ -104,53 +121,13 @@ func TestCheckRerunsOnEdited(t *testing.T) {
 	editPR(t, p, valid+"\n"+valid)
 	want = append(want, "failure")
 	check("editing in a second ADP-Ticket: line")
+	if !mergeRefused(t, p) {
+		t.Fatalf("PR #%d merged though its latest adp-check run failed after ones that passed", p)
+	}
 
 	editPR(t, p, valid)
 	want = append(want, "success")
 	check("editing back to one line")
-
-	mergePR(t, p)
-	editPR(t, p, invalid)
-	want = append(want, "failure")
-	check("editing the merged PR's description to an invalid field")
-}
-
-// mergeRefused reports whether GitHub refuses to merge PR n now, and if it
-// doesn't refuse, the PR is merged.
-func mergeRefused(t *testing.T, n int) bool {
-	t.Helper()
-	out, err := ghRun("pr", "merge", num(n), "--squash")
-	if err != nil && !strings.Contains(out, "base branch policy") {
-		t.Fatalf("gh pr merge %d failed for another reason than the ruleset: %v\n%s", n, err, out)
-	}
-	return err != nil
-}
-
-// Spec §2.11: a ruleset-required check gates on its latest run: earlier
-// failed runs don't block once the latest passes, and a later failing run
-// blocks a PR that passed before.
-func TestRulesetGatesOnLatestRun(t *testing.T) {
-	ticket := newIssue(t, "ticket", "Ticket.")
-	valid, invalid := "ADP-Ticket: #"+num(ticket), "ADP-Ticket: banana"
-	p, branch := newPRWithFiles(t, "gate", invalid, nil)
-	waitRuns(t, branch, 1)
-	if !mergeRefused(t, p) {
-		t.Fatalf("PR #%d merged with its only adp-check run failed: the ruleset doesn't gate", p)
-	}
-
-	editPR(t, p, valid)
-	waitRuns(t, branch, 2)
-	editPR(t, p, invalid)
-	runs := waitRuns(t, branch, 3)
-	if got := conclusions(t, runs); !slices.Equal(got, []string{"failure", "success", "failure"}) {
-		t.Fatalf("adp-check runs concluded %v, want failure, success, failure", got)
-	}
-	if !mergeRefused(t, p) {
-		t.Fatalf("PR #%d merged though its latest adp-check run failed after one passed", p)
-	}
-
-	editPR(t, p, valid)
-	waitRuns(t, branch, 4)
 	// mergeStateStatus can lag the run by a few seconds.
 	deadline := time.Now().Add(time.Minute)
 	for mergeRefused(t, p) {
@@ -159,6 +136,10 @@ func TestRulesetGatesOnLatestRun(t *testing.T) {
 		}
 		time.Sleep(5 * time.Second)
 	}
+
+	editPR(t, p, invalid)
+	want = append(want, "failure")
+	check("editing the merged PR's description to an invalid field")
 }
 
 // The reader's PR read, which adp check relies on: a PR's current

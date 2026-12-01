@@ -31,7 +31,7 @@ permissions: {}
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
       COMMIT: ${{ inputs.commit }}
       CHECK_RUNS: ${{ inputs.check_runs }}

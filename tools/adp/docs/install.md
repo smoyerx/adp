@@ -1,6 +1,6 @@
 # Installing ADP in a repository
 
-This is for a repository's owner: how to adopt ADP, keep it at one version, upgrade it, and have CI hold pull requests to it. The rules behind it are #3's spec, [ADP release and installation](changes/3-adp-release-and-installation/spec.md). Terms are defined in [`glossary.md`](glossary.md).
+This is for a repository's owner: how to adopt ADP, keep it at one version, upgrade it, and have CI hold pull requests to it.
 
 A repository that uses ADP has two things at one version:
 
@@ -11,7 +11,7 @@ The two always match exactly: each skill runs `adp` with `--skill-version`, and 
 
 ## Getting `adp`
 
-Each release of ADP is a GitHub release of its home repository, tagged `vX.Y.Z`, or `vX.Y.Z-rc.N` for a prerelease. Its assets are:
+Each release of ADP is a GitHub release of the repository ADP is published from, here called ADP's repository, tagged `vX.Y.Z`, or `vX.Y.Z-rc.N` for a prerelease. Its assets are:
 
 - `adp_<version>_<os>_<arch>.tar.gz`, one archive for each of `linux` and `darwin`, on `amd64` and `arm64`, holding the `adp` binary. `<version>` is the tag without its `v`, such as `adp_0.1.0-rc.1_linux_amd64.tar.gz`.
 - `checksums.txt`, each archive's SHA-256 in `sha256sum`'s format.
@@ -19,7 +19,7 @@ Each release of ADP is a GitHub release of its home repository, tagged `vX.Y.Z`,
 By hand, with the GitHub CLI:
 
 ```bash
-gh release download v0.1.0-rc.1 --repo <home repository> \
+gh release download v0.1.0-rc.1 --repo <ADP's repository> \
   --pattern 'adp_0.1.0-rc.1_linux_amd64.tar.gz' --pattern checksums.txt
 sha256sum --check --ignore-missing checksums.txt
 tar -xzf adp_0.1.0-rc.1_linux_amd64.tar.gz adp
@@ -28,7 +28,7 @@ tar -xzf adp_0.1.0-rc.1_linux_amd64.tar.gz adp
 
 - **Supplying the version the repository pins is the owner's job,** to developers, agents and CI alike, by whatever tool suits the repository: mise, devbox, Nix, a dev container, or a script. ADP takes no position on which.
 - **An agent's non-interactive shell must find the pinned `adp` too,** not only the developer's interactive shell, so set it up where both look.
-- **A private home repository's release assets need a GitHub token** to download, on developers' machines and in CI.
+- **When ADP's repository is private, its release assets need a GitHub token** to download, on developers' machines and in CI.
 - **`adp` and the skills also need the GitHub CLI (`gh`),** at a version that supports sub-issues and dependencies, with the developer's login.
 
 ## Adopting
@@ -49,7 +49,7 @@ Commit what it writes, pin `adp` at the same version, and set up CI as below, in
 
 An upgrade is one PR: run `adp install` from the new version, and move the pin to it.
 
-- **Read the release notes first.** While the major version is 0, a new minor version (the Y of `X.Y.Z`) reads some existing artifact or GitHub state differently, and its notes say what changed and what a repository does about it. A new patch version (Z) changes nothing a repository has to act on. #3's spec, [Versions and tags](changes/3-adp-release-and-installation/spec.md#21-versions-and-tags), has the rules.
+- **Read the release notes first.** While the major version is 0, a new minor version (the Y of `X.Y.Z`) reads some existing artifact or GitHub state differently, and its notes say what changed and what a repository does about it. A new patch version (Z) changes nothing a repository has to act on. A prerelease, such as `0.1.0-rc.1`, comes before the version it leads to, `0.1.0`.
 - **Links are kept.** When `.claude/skills/` already has an `adp-*` link, `adp install` writes the links without `--claude`.
 - **It replaces every ADP skill,** removing any the new version doesn't have, with its link. A local edit to an ADP skill is overwritten, and the PR's diff shows it.
 - **It refuses to move a repository to an older version.** When an installed skill's version is newer than the running `adp`, it writes nothing and exits with the error `install-downgrade`, naming both versions. Reinstalling the same version is allowed, and restores the release's files.
@@ -88,16 +88,16 @@ jobs:
     steps:
       # The repository's own toolchain setup goes here: put the adp it pins
       # on PATH, such as by checking out the PR and running its tool manager.
-      # With a private home repository, the download needs a token that can
-      # read its releases.
+      # When ADP's repository is private, the download needs a token that
+      # can read its releases.
       - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}
 ```
 
-## A release that fails its gate
+## Install only published releases
 
-For the maintainers of ADP's home repository. A release is published only if the local and remote tiers pass on its draft's exact artifacts. When they don't, the draft is deleted and the tag is left. That version was never published, so either tag it again on the fixed commit, after deleting the old tag (`git push origin :refs/tags/<tag>`, and `git tag -d <tag>`), or tag the next version.
+A release is published only after ADP's own tests pass on its exact files. A tag in ADP's repository with no published release isn't a release: don't install or pin it. Its version may be tagged again later, on other code, or skipped.
 
 ## Harnesses: a known gap
 

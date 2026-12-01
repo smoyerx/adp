@@ -1,8 +1,8 @@
 // Package github reads ADP's facts from GitHub's GraphQL API, and makes
 // ADP's writes. The Reader sends only queries, never a mutation (#1's spec
 // §2.9); only the Writer (writer.go) sends mutations, and only in an apply
-// run (#32's spec §2.8). GitHub's render of a file (render.go) is the one
-// REST request, and it only reads (#54's design).
+// run (#32's spec §2.8). The REST requests, GitHub's render of a file
+// (render.go, #54's design) and the trees API (tree.go), only read.
 package github
 
 import (
@@ -711,6 +711,53 @@ func (r *Reader) HeadContents(ctx context.Context, pr int, oid string, paths []s
 				return nil, fmt.Errorf("%s at pull request #%d's head is too large to read", p, pr)
 			}
 			out[p] = []byte(*blob.Text)
+		}
+	}
+	return out, nil
+}
+
+// HeadTreeOIDs resolves each of dirs, paths from the root, at PR pr's head
+// commit, oid, in the PR's head repository, which may be a fork, to its
+// tree's hash, in one query. A path that isn't a directory there is left
+// out.
+func (r *Reader) HeadTreeOIDs(ctx context.Context, pr int, oid string, dirs []string) (map[string]string, error) {
+	var decl, fields strings.Builder
+	vars := r.vars()
+	vars["number"] = pr
+	for i, d := range dirs {
+		fmt.Fprintf(&decl, ", $e%d: String!", i)
+		fmt.Fprintf(&fields, "        d%d: object(expression: $e%d) { __typename oid }\n", i, i)
+		vars[fmt.Sprintf("e%d", i)] = oid + ":" + d
+	}
+	q := fmt.Sprintf(`query($owner: String!, $name: String!, $number: Int!%s) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      headRepository {
+%s      }
+    }
+  }
+}`, decl.String(), fields.String())
+	var resp struct {
+		Repository struct {
+			PullRequest struct {
+				HeadRepository map[string]*struct {
+					TypeName string `json:"__typename"`
+					OID      string
+				}
+			}
+		}
+	}
+	if err := r.do(ctx, fmt.Sprintf("directories at pull request #%d's head", pr), q, vars, &resp); err != nil {
+		return nil, err
+	}
+	head := resp.Repository.PullRequest.HeadRepository
+	if head == nil {
+		return nil, fmt.Errorf("can't read pull request #%d's directories: its head repository is gone", pr)
+	}
+	out := map[string]string{}
+	for i, d := range dirs {
+		if obj := head[fmt.Sprintf("d%d", i)]; obj != nil && obj.TypeName == "Tree" {
+			out[d] = obj.OID
 		}
 	}
 	return out, nil

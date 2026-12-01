@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -15,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"adp/internal/bundle"
 	"adp/internal/github"
 	"adp/internal/model"
 )
@@ -242,6 +244,78 @@ func TestReaderReadsPRHeadTree(t *testing.T) {
 	}
 	if truncated, ok := raw["truncated"].(bool); !ok || truncated {
 		t.Errorf("trees API truncated = %v, want false, present", raw["truncated"])
+	}
+}
+
+// The installed skills adp check reads (#3's design, adp check and the
+// installed skills): a directory at a PR's head resolves to its tree, and
+// the trees API gives a file's blob hash as git computes it, and a symbolic
+// link as mode 120000 whose blob is its target. A path with no directory
+// resolves to none.
+func TestReaderReadsInstalledSkillsAtPRHead(t *testing.T) {
+	ctx := context.Background()
+	branch := fmt.Sprintf("adp-contract-skills-%d", time.Now().UnixNano())
+	dir := "contract/" + branch
+	file, fileText := dir+"/skills/adp-x/SKILL.md", "---\nname: adp-x\n---\nü\n"
+	link, linkTarget := dir+"/links/adp-x", "../../skills/adp-x"
+
+	// A commit on the default branch's head with the file and the link,
+	// made through the git data API, so the link is a link.
+	base := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+testRepo.branch, "--jq", ".object.sha"))
+	baseTree := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/commits/"+base, "--jq", ".tree.sha"))
+	repoPath := "repos/" + testRepo.repo.Owner + "/" + testRepo.repo.Name
+	post := func(path string, body any) map[string]any {
+		t.Helper()
+		data, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]any
+		if err := testRepo.rest.DoWithContext(ctx, "POST", repoPath+path, bytes.NewReader(data), &out); err != nil {
+			t.Fatalf("POST %s: %v", path, err)
+		}
+		return out
+	}
+	tree := post("/git/trees", map[string]any{"base_tree": baseTree, "tree": []map[string]string{
+		{"path": file, "mode": "100644", "type": "blob", "content": fileText},
+		{"path": link, "mode": "120000", "type": "blob", "content": linkTarget},
+	}})
+	commit := post("/git/commits", map[string]any{"message": "Add " + branch, "tree": tree["sha"], "parents": []string{base}})
+	post("/git/refs", map[string]any{"ref": "refs/heads/" + branch, "sha": commit["sha"]})
+	out := strings.TrimSpace(gh(t, "pr", "create", "--base", testRepo.branch, "--head", branch,
+		"--title", "skills", "--body", "ADP-Ticket: none"))
+	p, err := strconv.Atoi(out[strings.LastIndex(out, "/")+1:])
+	if err != nil {
+		t.Fatalf("no PR number in gh's output %q", out)
+	}
+
+	r := github.NewReader(newRecorder(t), testRepo.repo.Owner, testRepo.repo.Name)
+	pr, err := r.PR(ctx, p)
+	if err != nil {
+		t.Fatalf("reader: %v", err)
+	}
+	dirs := []string{dir + "/skills", dir + "/links", dir + "/none", file}
+	oids, err := r.HeadTreeOIDs(ctx, p, pr.HeadOID, dirs)
+	if err != nil {
+		t.Fatalf("HeadTreeOIDs: %v", err)
+	}
+	if len(oids) != 2 || oids[dir+"/skills"] == "" || oids[dir+"/links"] == "" {
+		t.Fatalf("HeadTreeOIDs = %v, want the two directories only: no missing path, no file", oids)
+	}
+	var got []model.TreeEntry
+	for _, d := range dirs[:2] {
+		entries, err := github.DirTree(ctx, testRepo.rest, p, pr.HeadRepo, d, oids[d])
+		if err != nil {
+			t.Fatalf("DirTree(%s): %v", d, err)
+		}
+		got = append(got, entries...)
+	}
+	want := []model.TreeEntry{
+		{Path: file, Mode: bundle.ModeFile, OID: bundle.BlobHash([]byte(fileText))},
+		{Path: link, Mode: bundle.ModeLink, OID: bundle.BlobHash([]byte(linkTarget))},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("the head's entries are %v, want %v: hashes as git computes them, and the link as mode 120000 with its target's blob", got, want)
 	}
 }
 

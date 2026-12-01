@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"adp"
+	"adp/internal/bundle"
 	"adp/internal/grammar"
 	"adp/internal/model"
 	"adp/internal/rules"
@@ -24,7 +25,7 @@ var errCheckFailed = errors.New("adp check failed")
 func newCheck(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [<PR>]",
-		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, and any design.md and ADR files it changes, for CI",
+		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, any design.md and ADR files it changes, and the installed skills, for CI",
 		Long: `adp check checks pull request <PR>, or with no number, the PR of the GitHub Actions
 pull_request event it runs in. It fails when the PR's description has an ADP-Ticket: line that
 isn't valid, more than one ADP-Ticket: line, or a line that names a number that isn't an issue
@@ -35,10 +36,14 @@ format; or when a PR with one valid ADP-Ticket: line adds, changes or renames an
 isn't valid at its head. An added ADR is <N>-<slug>.md, with <N> the ticket the PR names (so a PR
 with ADP-Ticket: none adds none), with a slug no other ADR named for <N> has, and starts with
 status: accepted. An added or changed ADR's frontmatter parses, and its superseded_by names an
-ADR at the PR's head. It passes otherwise, including a PR with no ADP-Ticket: line. It exits 1
-when the check fails.
+ADR at the PR's head. Whatever the PR changes, it also fails when the installed skills at its
+head, in .agents/skills/ and, once it has any adp-* entry, the links in .claude/skills/, aren't
+exactly what adp install of this adp's version commits: none installed, another version, or a
+skill, file or link edited, missing or extra. It passes otherwise, including a PR with no
+ADP-Ticket: line. It exits 1 when the check fails.
 
-It reads the PR's current title, description and files from GitHub, and needs no clone. In
+It reads the PR's current title, description and files, and the installed skills at its head,
+from GitHub, and needs no clone. In
 GitHub Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the
 repository as gh does.`,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -94,12 +99,21 @@ repository as gh does.`,
 					read = append(read, a.Path)
 				}
 			}
+			// The installed skills, on every PR.
+			b, err := bundle.Build(adp.Source, adp.Version())
+			if err != nil {
+				return fmt.Errorf("bug in adp: its skills don't build: %w", err)
+			}
+			if facts.HeadSkills, err = src.HeadDirs(ctx, repo, pr, rules.SkillDirs); err != nil {
+				return err
+			}
+			read = append(read, rules.SkillsToRead(facts, b)...)
 			if len(read) > 0 {
 				if facts.Files, err = src.HeadContents(ctx, repo, pr.Number, pr.HeadOID, read); err != nil {
 					return err
 				}
 			}
-			failures := rules.Check(facts, pr)
+			failures := rules.Check(facts, pr, b)
 			if *asJSON {
 				if err := writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "check", Result: checkJSON(n, failures)}); err != nil {
 					return err
@@ -166,6 +180,8 @@ func checkJSON(n int, failures []rules.Finding) map[string]any {
 		case rules.CheckADRInvalid:
 			doc["path"] = f.Path
 			doc["problems"] = problemsJSON(f.Problems)
+		case rules.CheckSkillsDiffer:
+			doc["path"] = f.Path
 		}
 		out = append(out, doc)
 	}

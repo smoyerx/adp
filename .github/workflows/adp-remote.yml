@@ -18,13 +18,13 @@
 # - schedule, daily: the sweep, which deletes the marked repositories that
 #   failed or interrupted runs left behind. It posts no check.
 # - workflow_dispatch: the suites given, for the commit given, or sweep.
-# - workflow_call, from adp-release.yml: the release gate, the live suite
-#   on the tagged commit (until #204; #3's spec §2.2), installing the release's own build from the calling
+# - workflow_call, from adp-release.yml: the release gate's live suite on
+#   the tagged commit, installing the release's own build from the calling
 #   run instead of building one, with checks named adp-release-<suite>.
 # - check_run completed: the alert job, when a contract run of the default
 #   branch's head fails; the release job, when an adp-release-* check
 #   completes, which publishes or deletes the release's draft (ADR
-#   3-gate-checks-publish-the-release).
+#   204-release-gate-reads-contract-result).
 name: adp-remote
 
 on:
@@ -295,13 +295,15 @@ jobs:
             gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
           fi
 
-  # The release gate's end (ADR 3-gate-checks-publish-the-release). When
-  # adp-release-live on a commit has completed, it publishes each draft
-  # whose tag points at the commit if it passed, and deletes it otherwise.
-  # Until #204, the gate runs the live suite only (#3's spec §2.2), so an
-  # adp-release-contract check, as on a commit gated before, is ignored.
-  # It never deletes or moves a tag. Runs for one commit wait for each
-  # other, so two checks completing together can't both act on a draft.
+  # The release gate's end (ADR 204-release-gate-reads-contract-result).
+  # When adp-release-live on a commit has completed, it publishes each draft
+  # whose tag points at the commit if both adp-release-live and
+  # adp-release-contract passed, and deletes it otherwise. adp-release.yml
+  # posts adp-release-contract, completed, before it builds the draft, with
+  # its own token, which starts no workflow, so adp-release-live's completion
+  # is what starts this job. It never deletes or moves a tag. Runs for one
+  # commit wait for each other, so two checks completing together can't both
+  # act on a draft.
   release:
     if: >-
       github.event_name == 'check_run' &&
@@ -327,11 +329,12 @@ jobs:
                 if . == null then "none" elif .status != "completed" then "open" else .conclusion end'
           }
           live=$(result adp-release-live)
-          echo "On $SHA: adp-release-live $live"
+          contract=$(result adp-release-contract)
+          echo "On $SHA: adp-release-live $live, adp-release-contract $contract"
           case "$live" in
-            open|none) echo "Not completed: nothing to do yet"; exit 0 ;;
+            open|none) echo "adp-release-live hasn't completed: nothing to do yet"; exit 0 ;;
           esac
-          if [ "$live" = success ]; then
+          if [ "$live" = success ] && [ "$contract" = success ]; then
             action=publish
           else
             action=delete
@@ -348,10 +351,10 @@ jobs:
             found=1
             if [ "$action" = publish ]; then
               gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false >/dev/null
-              echo "Published $tag: the release check passed"
+              echo "Published $tag: both release checks passed"
             else
               gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
-              echo "Deleted $tag's draft: the release check didn't pass. The tag is left as it is."
+              echo "Deleted $tag's draft: adp-release-live $live, adp-release-contract $contract. The tag is left as it is."
             fi
           done <<< "$drafts"
           [ -n "$found" ] || echo "No draft's tag points at $SHA"

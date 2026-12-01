@@ -5,6 +5,7 @@
 //	adp-remote run --commit <sha> --build-run <id> --check-runs live=<id>,contract=<id>
 //	adp-remote finish --commit <sha> --check-runs live=<id>,contract=<id>
 //	adp-remote sweep
+//	adp-remote gate --commit <sha>
 //
 // run downloads the build of adp that the home repository's run
 // --build-run made, installs its skills, creates the run's throwaway
@@ -14,7 +15,12 @@
 // repository if it remains and completes any check run that run didn't,
 // which run records in the job's temp directory (completedFile). sweep,
 // which the daily schedule starts, deletes the marked repositories that
-// failed or interrupted runs left behind, once past the age limit. Every
+// failed or interrupted runs left behind, once past the age limit. gate,
+// which adp-release.yml runs in the home repository with its own token,
+// posts the release's adp-release-contract check on the tagged commit: the
+// contract suite's latest result on the default branch, and any open
+// alert issue (remote.Gate). It reads only GITHUB_REPOSITORY,
+// GITHUB_TOKEN and GITHUB_API_URL, never the runner's configuration. Every
 // GitHub call retries on rate limits (remote.Retrier). Each check's summary
 // gives its suite's time and API calls against its budget (remote.Budgets).
 // README.md has the one-time setup and the configuration.
@@ -40,7 +46,7 @@ func main() {
 }
 
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: adp-remote run --commit <sha> --build-run <id> --check-runs <suite>=<id>[,...]\n       adp-remote finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep")
+	fmt.Fprintln(os.Stderr, "usage: adp-remote run --commit <sha> --build-run <id> --check-runs <suite>=<id>[,...]\n       adp-remote finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep\n       adp-remote gate --commit <sha>")
 	return 2
 }
 
@@ -65,6 +71,9 @@ func completedFile() string {
 }
 
 func run(args []string) int {
+	if len(args) > 0 && args[0] == "gate" {
+		return gate(args[1:])
+	}
 	if len(args) == 0 || (args[0] != "run" && args[0] != "finish" && args[0] != "sweep") {
 		return usage()
 	}
@@ -129,6 +138,38 @@ func run(args []string) int {
 	}
 	if o := r.Do(ctx); o.Kind != remote.Passed {
 		fmt.Fprintf(os.Stderr, "adp-remote run: %s\n", o.What)
+		return 1
+	}
+	return 0
+}
+
+// gate posts the release's contract verdict on --commit, and fails when
+// the verdict did, so the release workflow builds nothing.
+func gate(args []string) int {
+	fl := flag.NewFlagSet("gate", flag.ContinueOnError)
+	commit := fl.String("commit", "", "the tagged commit")
+	if err := fl.Parse(args); err != nil || fl.NArg() > 0 || *commit == "" {
+		return usage()
+	}
+	repo, token := os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_TOKEN")
+	if repo == "" || token == "" {
+		fmt.Fprintln(os.Stderr, "adp-remote gate: GITHUB_REPOSITORY and GITHUB_TOKEN must be set")
+		return 1
+	}
+	apiURL := os.Getenv("GITHUB_API_URL")
+	if apiURL == "" {
+		apiURL = "https://api.github.com"
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	api := &remote.API{BaseURL: apiURL, HTTP: &http.Client{Transport: transport()}}
+	v := remote.Gate(ctx, api, "token "+token, repo)
+	fmt.Printf("%s: %s\n\n%s\n", remote.GateCheck, v.Title, v.Summary)
+	if err := remote.PostGate(ctx, api, "token "+token, repo, *commit, v); err != nil {
+		fmt.Fprintln(os.Stderr, "adp-remote gate:", err)
+		return 1
+	}
+	if !v.Passed {
 		return 1
 	}
 	return 0

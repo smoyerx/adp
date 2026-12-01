@@ -12,7 +12,7 @@ import (
 	"strings"
 )
 
-// Exec is Commands with the real git, go build and go test.
+// Exec is Commands with the real git, adp and go test.
 type Exec struct {
 	Log io.Writer // the suites' output, as text; nil discards it
 }
@@ -72,11 +72,19 @@ func (Exec) Push(ctx context.Context, remote, token string, commit Commit) error
 	return nil
 }
 
-func (Exec) Build(ctx context.Context, dir, out string) error {
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", out, "./cmd/adp")
-	cmd.Dir = dir
-	if b, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(b)))
+// Install logs the build's adp --version, then runs its adp install
+// --claude into dir.
+func (e Exec) Install(ctx context.Context, bin, dir string) error {
+	log := e.Log
+	if log == nil {
+		log = io.Discard
+	}
+	for _, args := range [][]string{{"--version"}, {"install", "--claude", dir}} {
+		out, err := exec.CommandContext(ctx, bin, args...).CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("adp %s: %v: %s", strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+		}
+		fmt.Fprintf(log, "adp %s: %s\n", strings.Join(args, " "), strings.TrimSpace(string(out)))
 	}
 	return nil
 }

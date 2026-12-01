@@ -16,6 +16,10 @@ on:
         description: Each suite and its check run's id on the commit, such as contract=12; empty for a sweep
         required: false
         default: ""
+      build_run:
+        description: The home repository's run whose artifact adp-dist holds the build to test; empty for a sweep
+        required: false
+        default: ""
       sweep:
         description: Run the sweep, which deletes marked repositories left behind, instead of the suites
         type: boolean
@@ -31,6 +35,7 @@ jobs:
     env:
       COMMIT: ${{ inputs.commit }}
       CHECK_RUNS: ${{ inputs.check_runs }}
+      BUILD_RUN: ${{ inputs.build_run }}
       ADP_HOME_REPO: ${{ vars.ADP_HOME_REPO }}
       ADP_HOME_PATH: ${{ vars.ADP_HOME_PATH }}
       ADP_RUNNER_APP_ID: ${{ vars.ADP_RUNNER_APP_ID }}
@@ -73,7 +78,9 @@ jobs:
         env:
           ADP_RUNNER_APP_KEY: ${{ secrets.ADP_RUNNER_APP_KEY }}
           ADP_DISPATCH_APP_KEY: ${{ secrets.ADP_DISPATCH_APP_KEY }}
-        run: go run ./cmd/adp-remote run --commit "$COMMIT" --check-runs "$CHECK_RUNS"
+        # --build-run is passed only when given, so a commit from before #3's
+        # S3, run on demand, still runs.
+        run: go run ./cmd/adp-remote run --commit "$COMMIT" ${BUILD_RUN:+--build-run "$BUILD_RUN"} --check-runs "$CHECK_RUNS"
       # Always, even after a timeout or a cancel: deletes the run's
       # repository if it remains, and completes any check left open.
       - name: adp-remote finish

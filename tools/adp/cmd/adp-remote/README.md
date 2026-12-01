@@ -1,13 +1,14 @@
 # adp-remote: the remote tier
 
-`adp-remote` runs ADP's remote tier: the tests that reach GitHub (#51's spec and design, `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/`). Each run creates a throwaway repository of its own in a test organization, sets it up, builds `adp` from the commit under test, runs the suites, completes each suite's check on that commit in the home repository, and deletes the repository, pass or fail.
+`adp-remote` runs ADP's remote tier: the tests that reach GitHub (#51's spec and design, `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/`). Each run installs the test build of the commit under test, which the home repository built, creates a throwaway repository of its own in a test organization with the build's skills, sets it up, runs the suites, completes each suite's check on that commit in the home repository, and deletes the repository, pass or fail.
 
 ```text
 home repository                         test organization
 ---------------                         -----------------
 adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
   PRs, schedule, on demand                checks out the commit under test
-  creates the checks, queued              go run ./cmd/adp-remote run ...
+  builds the test build: adp-dist         go run ./cmd/adp-remote run ...
+  creates the checks, queued                downloads adp-dist, installs it,
   check_run job: opens the alert            creates adp-run-<id>, sets it up,
        <--------- completes the checks --   runs the suites, deletes it
 ```
@@ -18,7 +19,7 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 
 `adp-remote.yml` runs the live tests (`internal/live/README.md`):
 
-- **On a PR that changes ADP,** `tools/adp/**`, or the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **On a PR that changes ADP,** `tools/adp/**`, the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, or the root `mise.toml`, which pins the GoReleaser that builds it, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
 - **On demand,** as below.
 
 It runs the contract suite (`internal/contract/README.md`):
@@ -55,7 +56,7 @@ Each suite's check, `adp-live` or `adp-contract`, appears on the commit as queue
 Done once per home repository, by a person who owns the test organization. It's the tier's only setup by hand: no run needs a step by hand.
 
 1. **Create the test organization.** A free organization is enough. A dedicated one is recommended: it holds only throwaway repositories and the runner repository, so a leaked key or a bug can reach nothing of value (ADR `51-remote-runs-in-a-runner-repository`). Set its **base permission** to **Read** (Settings, Member privileges), so every member can be assigned in every repository.
-2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here, before merging the change: a run of the new commit may need it.
+2. **Create the runner repository** in the organization, public, such as `adp-runner`. Copy this directory's `adp-runner.yml` into it as `.github/workflows/adp-runner.yml`, on its default branch. Copy it again whenever it changes here, before pushing the change: the change's own run may need it, as #3's S3 did when the runner gained its `build_run` input.
 3. **Create the runner App,** owned by the organization, installable only on this account. GitHub requires a homepage URL, which is only a link on the App's page: give the runner repository's, `https://github.com/<organization>/<runner repository>`. Under Webhook, uncheck Active, so no webhook URL is needed. Its repository permissions:
 
     | Permission | Access | Why |
@@ -73,7 +74,7 @@ Done once per home repository, by a person who owns the test organization. It's 
 
     | Permission | Access | Why |
     |---|---|---|
-    | Actions | Read and write | dispatch `adp-runner.yml` in the runner repository |
+    | Actions | Read and write | dispatch `adp-runner.yml` in the runner repository; download the build under test, the home repository's run artifact `adp-dist` |
     | Checks | Read and write | create the checks on the home repository, and complete them |
     | Contents | Read | check out the commit under test, when the home repository is private |
     | Metadata | Read | required by GitHub |
@@ -114,16 +115,18 @@ Before it creates anything, a run checks this configuration: every variable and 
 
 ## What a run sets up
 
+`adp-remote.yml` first builds the commit under test as a test build, with `goreleaser release --snapshot --clean` and the GoReleaser the root `mise.toml` pins, and uploads its archives and `checksums.txt` as its run's artifact `adp-dist`, kept for a day. It passes that run's id to the runner as `build_run` (ADR `3-remote-tier-gets-builds-as-workflow-artifacts`).
+
 `adp-remote run`, in this order:
 
-1. **Creates the repository** `adp-run-<run id>-<attempt>` in the organization, with the configured visibility, and gives it the topic `adp-throwaway`. That name and topic are its mark: nothing in `adp-remote` deletes a repository without both.
-2. **Creates ADP's labels,** `adp:change` and `adp:quickfix`.
-3. **Pushes a first commit on `main`,** with the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
-4. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with #1's change folder and an ADR, from the files in `internal/remote/fixtures/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
-5. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
-6. **With the live tests, opens the fixture PR,** from a branch with one file, `internal/remote/fixtures/fixture-pr.md`.
-7. **Builds `adp`** from the commit under test.
-8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
+1. **Fetches the build and installs it,** before it creates anything. It downloads `adp-dist` from the home repository's run `build_run`, with a dispatch App token that can only read Actions, and checks the archive for the runner's platform, `adp_<version>_<os>_<arch>.tar.gz`, against `checksums.txt`. It unpacks `adp`, logs its `--version`, and runs `adp install --claude` into an empty directory. A missing or expired artifact, or a checksum that doesn't match, is an infrastructure failure.
+2. **Creates the repository** `adp-run-<run id>-<attempt>` in the organization, with the configured visibility, and gives it the topic `adp-throwaway`. That name and topic are its mark: nothing in `adp-remote` deletes a repository without both.
+3. **Creates ADP's labels,** `adp:change` and `adp:quickfix`.
+4. **Pushes a first commit on `main`,** with the skills and `.claude/skills/` links the build installed, and the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
+5. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with #1's change folder and an ADR, from the files in `internal/remote/fixtures/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
+6. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
+7. **With the live tests, opens the fixture PR,** from a branch with one file, `internal/remote/fixtures/fixture-pr.md`.
+8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`, the build's `adp`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
 
 Before step 1, it waits until it may start: until at least 1,500 requests are left this hour on the runner App's installation, and fewer than 3 runs are in progress, counted as marked repositories younger than 6 hours. It checks every 30 seconds, and after 30 minutes the run is an infrastructure failure naming which it waited for. The cap is soft: two runs starting together may both see room.
 
@@ -131,7 +134,7 @@ It then completes each check and deletes the repository. The runner job's last s
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 
-Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token); and the dispatch App's, for the home repository's checks.
+Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token); and the dispatch App's, for the home repository's checks, and, with Actions set to Read only, for downloading the build.
 
 ## Rate limits
 

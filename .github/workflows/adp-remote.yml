@@ -1,14 +1,18 @@
 # Starts ADP's remote tier (#51's design, The home repository's workflow).
-# It creates each suite's check on the commit under test as queued, then
-# dispatches the runner repository's adp-runner.yml, which runs the suites in
-# a throwaway repository and completes the checks. This repository holds
-# only the dispatch App's key, which can't write to the test organization.
+# For a run of suites, it builds the commit under test as a test build and
+# uploads it as this run's artifact adp-dist (#3's design, The remote tier
+# installs the build). It then creates each suite's check on the commit as
+# queued, and dispatches the runner repository's adp-runner.yml, which
+# installs the build, runs the suites in a throwaway repository and
+# completes the checks. This repository holds only the dispatch App's key,
+# which can't write to the test organization.
 # tools/adp/cmd/adp-remote/README.md has the one-time setup.
 #
 # Triggers:
-# - pull_request: live if the PR changes ADP or the workflows that run its
-#   tests, and contract if it changes the contract suite. Each suite not
-#   run is posted as passed, "Not needed", so both checks are always posted.
+# - pull_request: live if the PR changes ADP, the workflows that run its
+#   tests, or mise.toml, which pins the GoReleaser that builds it; and
+#   contract if it changes the contract suite. Each suite not run is posted
+#   as passed, "Not needed", so both checks are always posted.
 # - schedule, weekly: contract, on the default branch's head.
 # - schedule, daily: the sweep, which deletes the marked repositories that
 #   failed or interrupted runs left behind. It posts no check.
@@ -92,7 +96,7 @@ jobs:
         run: |
           files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
           run="" skip=""
-          if printf '%s\n' "$files" | grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$)'; then
+          if printf '%s\n' "$files" | grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$|mise\.toml$)'; then
             run="$run live"
           else
             skip="$skip live"
@@ -119,7 +123,7 @@ jobs:
           for s in $SKIP; do
             case "$s" in
               contract) paths='`tools/adp/internal/contract/**`' ;;
-              live) paths='`tools/adp/**`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
+              live) paths='`tools/adp/**`, `.github/workflows/adp-test.yml`, `.github/workflows/adp-remote.yml` or `mise.toml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \
@@ -139,6 +143,35 @@ jobs:
           else
             echo "suites=$ALL" >> "$GITHUB_OUTPUT"
           fi
+      # The test build: GoReleaser's snapshot of the commit under test, with
+      # the version its binaries derive from git. It comes before the checks
+      # are created, so a failed build leaves no check queued. The runner
+      # downloads the archives and the checksums file from this run.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        with:
+          ref: ${{ env.INPUT_COMMIT }}
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        with:
+          go-version-file: tools/adp/go.mod
+          cache-dependency-path: tools/adp/go.sum
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+      - name: Build the test build
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        working-directory: tools/adp
+        run: goreleaser release --snapshot --clean
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        with:
+          name: adp-dist
+          path: |
+            tools/adp/dist/*.tar.gz
+            tools/adp/dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: runner
         if: steps.run.outputs.suites != ''
@@ -173,8 +206,9 @@ jobs:
             gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f sweep=true
             echo "Dispatched $RUNNER's adp-runner to sweep, from $INPUT_COMMIT"
           else
-            gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS"
-            echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS)"
+            gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS" \
+              -f build_run="$GITHUB_RUN_ID"
+            echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS), with the build of run $GITHUB_RUN_ID"
           fi
 
   # Alerts someone when a contract run of the default branch's head fails,

@@ -26,7 +26,7 @@ The run gives them:
 
 - `ADP_TEST_REPO`: the throwaway repository, `owner/name`;
 - `ADP_READONLY_TOKEN`: an installation token for that repository only, with Contents, Issues, Pull requests and Metadata set to Read, and nothing else;
-- `ADP_BIN`: the `adp` the run built from the commit under test.
+- `ADP_BIN`: the `adp` of the commit's test build, which the run downloaded and installed the throwaway repository's skills from.
 
 They get no token that can write. Without any of these, the test fails.
 
@@ -34,7 +34,7 @@ Each `gh` invocation backs off and retries when GitHub rate-limits it, as `cmd/a
 
 ## When they run
 
-`adp-remote.yml` runs them on every home-repository PR that changes `tools/adp/**`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`, and posts the check `adp-live` on the PR's head commit. On any other PR, `adp-live` is posted as passed, titled "Not needed". The check is meant to be required.
+`adp-remote.yml` runs them on every home-repository PR that changes `tools/adp/**`, `.github/workflows/adp-test.yml`, `.github/workflows/adp-remote.yml` or the root `mise.toml`, and posts the check `adp-live` on the PR's head commit. On any other PR, `adp-live` is posted as passed, titled "Not needed". The check is meant to be required.
 
 To run them on demand, from the home repository, for any of its commits:
 

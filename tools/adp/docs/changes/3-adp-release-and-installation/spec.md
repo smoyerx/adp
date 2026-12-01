@@ -73,7 +73,7 @@ The interview settled these points: the first release is `v0.1.0-rc.1`, and how 
 
 - **A release is cut when a change should be put to use,** typically after a change's closeout, or after a few small ones (the working method). A maintainer cuts it by pushing a release tag. Merging a PR cuts no release, and no prerelease.
 - **Pushing a release tag** to the home repository starts the release. It builds, from the tagged source and never with a pinned `adp`, an archive for each of Linux and macOS, on amd64 and arm64, named `adp_<version>_<os>_<arch>.tar.gz`, plus a checksums file, and attaches them to a draft release.
-- **The gate tests those exact artifacts.** The local tier runs on the tagged commit. The remote tier runs the live tests and the GitHub contract suite (#51's spec §2.6) in a throwaway repository set up with `adp install` from the draft's artifacts.
+- **The gate tests those exact artifacts.** The local tier runs on the tagged commit. The remote tier runs the live tests and the GitHub contract suite (#51's spec §2.6) in a throwaway repository set up with `adp install` from the draft's artifacts. Until #204, on the remote tests' speed and API use, decides otherwise, the gate runs the live tests only: the contract suite tests GitHub's own behavior, which a release doesn't change, and it failed `v0.1.0-rc.1`'s gate twice on GitHub's write limits. It still runs weekly and on PRs.
 - **The draft is published only if both tiers pass.** A failed run's draft is deleted. A tag with a suffix, such as `-rc.1`, is published as a prerelease, which GitHub's "Latest" and dependency-update tools skip by default.
 - **A stable release is a new build,** from its own tag, through the gate again, never a prerelease relabeled.
 - **A PR's test build is built the same way,** with a derived version (§2.1), and the remote tier installs it with `adp install` as a release run does. A test build never becomes a GitHub release, not even as a draft. It isn't a release candidate: a release candidate is a prerelease (§2.1).
@@ -194,7 +194,7 @@ The questions in §1 Open questions; the derived version's format; how the binar
 
 | Id | Given | Action | Expect | Checked by |
 |---|---|---|---|---|
-| R1 | A commit that passes both tiers | Push tag `v0.1.0-rc.1` | A draft with four archives, `adp_0.1.0-rc.1_<linux\|darwin>_<amd64\|arm64>.tar.gz`, and a checksums file; the remote tier installs them with `adp install` and runs the live and contract suites; then it's published, marked as a prerelease | Run |
+| R1 | A commit that passes both tiers | Push tag `v0.1.0-rc.1` | A draft with four archives, `adp_0.1.0-rc.1_<linux\|darwin>_<amd64\|arm64>.tar.gz`, and a checksums file; the remote tier installs them with `adp install` and runs the live suite (§2.2); then it's published, marked as a prerelease | Run |
 | R2 | A tag whose remote-tier run fails | The release run ends | No release published; the draft deleted | Run, shown once |
 | R3 | A home-repository PR that changes `tools/adp/` | The remote tier's run | It builds the test build as a release does, with a derived version, installs it with `adp install`, and creates no GitHub release or draft | Run |
 | R4 | An archive downloaded from R1 | Check it against the checksums file, unpack it, run `adp --version` | Matches; `0.1.0-rc.1` | Run |

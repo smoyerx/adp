@@ -4,19 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
+	"strings"
 	"time"
 )
 
-// RequestBudget is how many requests must be left on the runner App's
-// installation for a run to start (#51's spec §2.9).
-const RequestBudget = 1500
-
 // QueuePoll and MaxQueueWait are how often a run that can't start yet checks
-// again, and for how long, before it fails as an infrastructure failure.
+// again, and for how long in all, for quota and for the cap, before it
+// fails as an infrastructure failure (#204's design, Waiting for quota).
 const (
 	QueuePoll    = 30 * time.Second
-	MaxQueueWait = 30 * time.Minute
+	MaxQueueWait = 70 * time.Minute
 )
 
 func (r *Run) now() time.Time {
@@ -72,10 +71,22 @@ func (r *Run) repos(ctx context.Context, orgTok string) ([]Repo, error) {
 	}
 }
 
-// waitToStart waits, polling every QueuePoll for up to MaxQueueWait, until
-// at least RequestBudget requests are left on the runner App's installation
-// and the cap on concurrent runs has room (R7). The cap is soft: two runs
-// starting together may both see room.
+// need is the quota a run of the run's suites needs to start, of l: the
+// sum of their budgets' shares, from share, of l's limit.
+func (r *Run) need(l limit, share func(Budget) float64) int {
+	var f float64
+	for _, c := range r.Checks {
+		f += share(Budgets[c.Suite])
+	}
+	return int(math.Round(f * float64(l.Limit)))
+}
+
+// waitToStart waits until what's left of the runner App installation's
+// quota, REST and GraphQL, covers the run's budget, and the cap on
+// concurrent runs has room (R7, Q1). Short of quota, it says in each check
+// that it's waiting, and until when, and waits until the reset; for the
+// cap, it polls every QueuePoll. It waits at most MaxQueueWait in all. The
+// cap is soft: two runs starting together may both see room.
 func (r *Run) waitToStart(ctx context.Context) error {
 	orgTok, err := r.orgToken(ctx)
 	if err != nil {
@@ -83,33 +94,79 @@ func (r *Run) waitToStart(ctx context.Context) error {
 	}
 	r.orgTok = orgTok
 	start := r.now()
+	var said string
+	var forCap bool
 	for {
 		l, err := r.rateLimits(ctx, orgTok)
 		if err != nil {
 			return err
 		}
-		left := l.Core.Remaining
+		var short []string
+		var until time.Time
+		for _, q := range []struct {
+			name  string
+			l     limit
+			share func(Budget) float64
+		}{
+			{"REST", l.Core, func(b Budget) float64 { return b.Core }},
+			{"GraphQL", l.GraphQL, func(b Budget) float64 { return b.GraphQL }},
+		} {
+			if need := r.need(q.l, q.share); q.l.Remaining < need {
+				short = append(short, fmt.Sprintf("%d %s left, and the run needs %d", q.l.Remaining, q.name, need))
+				if reset := time.Unix(q.l.Reset, 0); reset.After(until) {
+					until = reset
+				}
+			}
+		}
 		var why string
-		if left < RequestBudget {
-			why = fmt.Sprintf("the rate-limit budget: %d requests left on the runner App's installation, and a run needs %d", left, RequestBudget)
+		wait := QueuePoll
+		if len(short) > 0 {
+			why = "quota: " + strings.Join(short, "; ") + ", on the runner App's installation"
+			msg := "Waiting for quota until " + until.UTC().Format("15:04:05 UTC")
+			if msg != said {
+				for _, c := range r.Checks {
+					r.updateCheck(ctx, c, map[string]any{"status": "in_progress",
+						"output": map[string]string{"title": msg, "summary": msg + ": " + why + "."}})
+				}
+				said = msg
+			}
+			r.waitedForQuota = until
+			if w := until.Sub(r.now()) + time.Second; w > wait {
+				wait = w
+			}
 		} else {
 			repos, err := r.repos(ctx, orgTok)
 			if err != nil {
 				return err
 			}
 			if !CapReached(repos, r.now()) {
+				r.waitedFor = waitedFor(r.waitedForQuota, forCap)
 				return nil
 			}
+			forCap = true
 			why = fmt.Sprintf("the cap on concurrent runs: %d runs are in progress in %s", MaxRuns, r.Config.Org)
 		}
-		if r.now().Sub(start) >= MaxQueueWait {
+		left := MaxQueueWait - r.now().Sub(start)
+		if left <= 0 {
 			return fmt.Errorf("waited %v for %s", MaxQueueWait, why)
 		}
 		r.logf("waiting for %s", why)
-		if err := r.sleep(ctx, QueuePoll); err != nil {
+		if err := r.sleep(ctx, min(wait, left)); err != nil {
 			return err
 		}
 	}
+}
+
+// waitedFor says what a run waited for before it started; "" for nothing.
+func waitedFor(quotaUntil time.Time, forCap bool) string {
+	var out []string
+	if !quotaUntil.IsZero() {
+		out = append(out, "for quota until "+quotaUntil.UTC().Format("15:04:05 UTC"))
+	}
+	if forCap {
+		out = append(out, "for the cap on concurrent runs")
+	}
+	return strings.Join(out, " and ")
 }
 
 // Sweep deletes every repository of the test organization that a failed or

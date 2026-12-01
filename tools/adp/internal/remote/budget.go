@@ -46,6 +46,10 @@ type Measure struct {
 	Time     time.Duration
 	TimeFrom string
 	Waited   time.Duration
+	// WaitedFor says what the run waited for before it started, such as
+	// "for quota until 12:20:00 UTC"; "" for nothing. The wait never counts
+	// against the suite's time.
+	WaitedFor string
 	// Core and GraphQL are the API calls of the suite's span; APIKnown is
 	// false when they couldn't be read, and APIUnknown then says why, when
 	// it isn't an error the run logged.
@@ -116,6 +120,9 @@ func (m Measure) Table() string {
 			fmt.Fprintf(&sb, ", less %s waiting to start", m.Waited.Round(time.Second))
 		}
 		sb.WriteString(".")
+	}
+	if m.WaitedFor != "" {
+		fmt.Fprintf(&sb, " The run waited to start %s.", m.WaitedFor)
 	}
 	if m.APIUnknown != "" {
 		fmt.Fprintf(&sb, " API calls not measured: %s.", m.APIUnknown)

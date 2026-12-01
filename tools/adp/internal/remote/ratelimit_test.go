@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// R6: the decision to back off, from a response's status and headers.
-func TestBackoff(t *testing.T) {
+// Q2, as #51's R6: the decision to back off, from a response's status and headers.
+func TestQ2Backoff(t *testing.T) {
 	h := func(kv ...string) http.Header {
 		out := http.Header{}
 		for i := 0; i < len(kv); i += 2 {
@@ -68,9 +68,9 @@ func newRetrier(s *fakeSleep, log io.Writer) *Retrier {
 	return &Retrier{Sleep: s.sleep, Now: func() time.Time { return now }, Log: log}
 }
 
-// R6: the round tripper backs off on a rate-limit response and retries,
+// Q2, as #51's R6: the round tripper backs off on a rate-limit response and retries,
 // with the same body.
-func TestRetryingTransport(t *testing.T) {
+func TestQ2RetryingTransport(t *testing.T) {
 	var mu sync.Mutex
 	var bodies []string
 	answers := []int{403, 200}
@@ -107,10 +107,10 @@ func TestRetryingTransport(t *testing.T) {
 	}
 }
 
-// R6: once the run's retry budget is spent, the rate-limit response is the
+// Q2, as #51's R6: once the run's retry budget is spent, the rate-limit response is the
 // answer, and the marker is logged; a 403 that isn't a rate limit is never
 // retried.
-func TestRetryingTransportGivesUp(t *testing.T) {
+func TestQ2RetryingTransportGivesUp(t *testing.T) {
 	for _, tt := range []struct {
 		name       string
 		retryAfter string
@@ -147,7 +147,7 @@ func TestRetryingTransportGivesUp(t *testing.T) {
 	}
 }
 
-// R6, for gh: its message says when GitHub rate-limited it.
+// Q2, as #51's R6, for gh: its message says when GitHub rate-limited it.
 func TestGHRateLimited(t *testing.T) {
 	for out, want := range map[string]bool{
 		"gh: API rate limit exceeded for installation ID 123. (HTTP 403)":                                 true,
@@ -164,9 +164,9 @@ func TestGHRateLimited(t *testing.T) {
 	}
 }
 
-// R6, for gh: a rate-limited gh is run again after a minute; past the
+// Q2, as #51's R6, for gh: a rate-limited gh is run again after a minute; past the
 // budget, the error carries the marker.
-func TestRetryGH(t *testing.T) {
+func TestQ2RetryGH(t *testing.T) {
 	s := &fakeSleep{}
 	r := newRetrier(s, io.Discard)
 	calls := 0

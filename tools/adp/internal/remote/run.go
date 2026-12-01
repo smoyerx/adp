@@ -161,7 +161,12 @@ type Run struct {
 	readTok  string // the Read-only token, minted only when live runs
 	orgTok   string // the Organization token, once minted to wait to start
 	waited   time.Duration
-	done     map[string]bool // the suites whose checks the run completed with their measures
+	// waitedFor says what the run waited for before it started, such as
+	// "for quota until 12:20:00 UTC"; "" for nothing. waitedForQuota is the
+	// last reset it waited for.
+	waitedFor      string
+	waitedForQuota time.Time
+	done           map[string]bool // the suites whose checks the run completed with their measures
 }
 
 // runs reports whether the run runs suite.
@@ -222,7 +227,7 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 	for _, c := range r.Checks {
 		r.updateCheck(ctx, c, map[string]any{"status": "in_progress"})
 	}
-	// 2. The rate-limit budget and the cap on concurrent runs. Time spent
+	// 2. Quota for the run's budget, and the cap on concurrent runs. Time spent
 	// waiting doesn't count against the run's budget.
 	waitStart := r.now()
 	if err := r.waitToStart(ctx); err != nil {
@@ -271,7 +276,7 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 		if !ok {
 			continue
 		}
-		m := Measure{Suite: suite}
+		m := Measure{Suite: suite, WaitedFor: r.waitedFor}
 		var start time.Time
 		if suite == "live" {
 			if start, m.TimeFrom, ok = r.liveStart(ctx, c); ok {

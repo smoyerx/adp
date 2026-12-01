@@ -14,7 +14,7 @@ import (
 // MaxRetryWait is the most a process of a run waits on rate limits, in
 // total, before the failure is an infrastructure failure (R6). Each process
 // keeps its own: adp-remote, and each suite's go test, which can't report
-// what it waited back to adp-remote. The runner job's 60-minute timeout
+// what it waited back to adp-remote. The runner job's 120-minute timeout
 // bounds the run as a whole.
 const MaxRetryWait = 15 * time.Minute
 

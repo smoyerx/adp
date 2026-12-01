@@ -34,7 +34,7 @@ func Marked(repo Repo) bool {
 }
 
 // AgeLimit is how long a throwaway repository may live before the sweep
-// deletes it. A run never outlasts its job's 60-minute timeout, so the sweep
+// deletes it. A run never outlasts its job's 120-minute timeout, so the sweep
 // never deletes a running run's repository.
 const AgeLimit = 6 * time.Hour
 

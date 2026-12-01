@@ -1,5 +1,15 @@
 # This repository's tool pins, for its workflows and maintainers (#3's
 # design, Releases). They're this repository's configuration, not ADP's:
 # tools/adp/go.mod pins Go, and mise runs no tasks.
+#
+# adp is the release this repository installs (#3's spec §2.7): the
+# committed skills in .agents/skills/ must be the ones `adp install` of this
+# version writes, so an upgrade moves this pin and reinstalls them in one
+# PR. The release is private, so mise needs a GitHub token to download it.
+# The alias keeps where ADP is published here, out of the workflows.
+[tool_alias]
+adp = "github:smoyerx/adp"
+
 [tools]
 goreleaser = "2.20.3"
+adp = "0.1.0-rc.1"

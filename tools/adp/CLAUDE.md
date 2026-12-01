@@ -1,6 +1,6 @@
 # Working on ADP
 
-Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/design.md` lists, in Location independence under The home repository's workflow, with `adp-release.yml` (#3's design, Releases); the root `mise.toml`; and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
+Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/design.md` lists, in Location independence under The home repository's workflow, with `adp-release.yml` (#3's design, Releases); and the root `mise.toml`. Run every command below from `tools/adp`.
 
 ## Where things are
 
@@ -15,12 +15,11 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 
 ```bash
 go vet ./... && go test ./...                        # offline; what adp-test.yml runs
-go install ./cmd/adp                                 # adp on PATH
-go run -buildvcs=true ./cmd/adp-bundle --out ../../.claude/skills   # install the skills here
 ```
 
-- `.claude/skills/adp-*` is generated and gitignored. Edit `skills/` and `references/` here, never the installed copy, then rebuild it.
-- A build that isn't from a release tag carries a version derived from git, `0.0.0-dev+<commit>`, with `.dirty` when the tree has uncommitted changes. Each skill's `--skill-version` must equal `adp`'s exactly, so run both install lines together, on the same commit. `go run` records no git information without `-buildvcs=true`.
+- **This repository uses ADP from a release, like any other** (#3's spec §2.7). The skills in the root `.agents/skills/adp-*/`, with their links in `.claude/skills/`, are what `adp install` of that release wrote, and the `adp` on PATH is the version the root `mise.toml` pins. Never build `adp` onto PATH, and never edit the installed skills: `adp-check` fails a PR whose skills differ from the release's. Edit `skills/` and `references/` here; the change reaches this repository's skills with the next release, as an upgrade PR (`docs/install.md`, Upgrading).
+- **To try an unreleased skill,** run the remote tier on the PR, which installs its test build in a throwaway repository, or install a local build into a scratch repository that has no installed skills, never this one: `go run -buildvcs=true ./cmd/adp install --claude <dir>`, with an `adp` built from the same commit on PATH only in that repository's shell. A local build's version sorts below every release, so `adp install` refuses it wherever a release's skills are installed, including a clone of this repository.
+- A build that isn't from a release tag carries a version derived from git, `0.0.0-dev+<commit>`, with `.dirty` when the tree has uncommitted changes. Each skill's `--skill-version` must equal `adp`'s exactly, so build both from the same commit. `go run` records no git information without `-buildvcs=true`.
 - `goreleaser release --snapshot --clean` builds a test build's archives into `dist/`, which is gitignored.
 - The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
 

@@ -4,7 +4,7 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 
 ## Where things are
 
-- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md` defines its terms.
+- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md` defines its terms. `docs/install.md` is the repository owner's documentation: getting `adp`, adopting, upgrading and CI.
 - `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/` and the glossary into each skill (ADR `32-copy-references-into-each-skill`).
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.

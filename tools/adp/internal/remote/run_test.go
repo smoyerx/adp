@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 // fakeCommands stands in for git, adp install and go test.
@@ -25,6 +26,7 @@ type fakeCommands struct {
 	suites  []string            // the suites run, in order
 	outcome Outcome
 	pushErr error
+	advance func(suite string) // called as each suite runs, such as to move a clock; nil for none
 }
 
 // pushedCommit is one Push, with its files' paths.
@@ -78,6 +80,9 @@ func (c *fakeCommands) Suite(_ context.Context, _, suite string, env []string) O
 	}
 	c.envs[suite] = env
 	c.suites = append(c.suites, suite)
+	if c.advance != nil {
+		c.advance(suite)
+	}
 	return c.outcome
 }
 
@@ -95,6 +100,12 @@ func throwawayRoutes(f *fakeGitHub) {
 	f.on("DELETE "+r, 204, "")
 	f.on("PATCH /repos/home-owner/home/check-runs/77", 200, `{}`)
 	f.on("PATCH /repos/home-owner/home/check-runs/88", 200, `{}`)
+	// What the run reads to measure itself against its budget.
+	started := time.Now().Add(-time.Minute).Format(time.RFC3339)
+	f.on("GET /repos/home-owner/home/check-runs/77", 200, map[string]any{"name": "adp-live", "started_at": started})
+	f.on("GET /repos/home-owner/home/check-runs/88", 200, map[string]any{"name": "adp-live", "started_at": started})
+	f.on("GET /repos/home-owner/home/actions/runs/555", 200, map[string]any{"id": 555, "run_started_at": started})
+	f.on("GET /repos/test-org/adp-runner/actions/runs", 200, map[string]any{"workflow_runs": []any{}})
 }
 
 // fixtureRoutes answers the writes the live tests' fixtures make.

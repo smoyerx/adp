@@ -72,20 +72,6 @@ func (r *Run) repos(ctx context.Context, orgTok string) ([]Repo, error) {
 	}
 }
 
-// remaining is how many requests are left on the runner App's installation
-// this hour. GET /rate_limit doesn't count against it.
-func (r *Run) remaining(ctx context.Context, orgTok string) (int, error) {
-	var got struct {
-		Resources struct {
-			Core struct{ Remaining int }
-		}
-	}
-	if err := r.API.Do(ctx, "token "+orgTok, http.MethodGet, "/rate_limit", nil, &got); err != nil {
-		return 0, fmt.Errorf("reading the runner App's rate limit: %w", err)
-	}
-	return got.Resources.Core.Remaining, nil
-}
-
 // waitToStart waits, polling every QueuePoll for up to MaxQueueWait, until
 // at least RequestBudget requests are left on the runner App's installation
 // and the cap on concurrent runs has room (R7). The cap is soft: two runs
@@ -95,12 +81,14 @@ func (r *Run) waitToStart(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	r.orgTok = orgTok
 	start := r.now()
 	for {
-		left, err := r.remaining(ctx, orgTok)
+		l, err := r.rateLimits(ctx, orgTok)
 		if err != nil {
 			return err
 		}
+		left := l.Core.Remaining
 		var why string
 		if left < RequestBudget {
 			why = fmt.Sprintf("the rate-limit budget: %d requests left on the runner App's installation, and a run needs %d", left, RequestBudget)

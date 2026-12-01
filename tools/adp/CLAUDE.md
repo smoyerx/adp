@@ -4,7 +4,7 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 
 ## Where things are
 
-- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md` defines its terms.
+- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md` defines its terms. `docs/install.md` is the repository owner's documentation: getting `adp`, adopting, upgrading and CI.
 - `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/` and the glossary into each skill (ADR `32-copy-references-into-each-skill`).
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.
@@ -35,7 +35,7 @@ git push origin v0.1.0-rc.1
 
 - **The tag is annotated,** and its message is the release's notes. For a Y bump, they say what changed and what a repository does about it.
 - **`adp-release.yml` runs the gate:** the local tier on the tagged commit, a draft built by GoReleaser, and the remote tier on the draft's archives, as the checks `adp-release-live` and `adp-release-contract`. When both pass, `adp-remote.yml` publishes the draft, as a prerelease for a tag with a suffix. `cmd/adp-remote/README.md` has the details.
-- **A failed gate deletes the draft and leaves the tag.** The version was never published, so tag it again on the fixed commit, after deleting the old tag (`git push origin :refs/tags/<tag>`, and `git tag -d <tag>`), or tag the next version.
+- **A failed gate deletes the draft and leaves the tag.** [A release that fails its gate](docs/install.md#a-release-that-fails-its-gate) says what to do next.
 
 ## ADP is built with ADP
 

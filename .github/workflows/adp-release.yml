@@ -1,0 +1,134 @@
+# Releases ADP from a tag (#3's design, Releases). A maintainer pushes a
+# tag vX.Y.Z or vX.Y.Z-rc.N; this workflow runs the local tier on the tagged
+# commit, builds the draft release with GoReleaser from the tagged source,
+# and starts the remote tier on the draft's own archives, with the checks
+# adp-release-live and adp-release-contract. Then it ends: adp-remote.yml's
+# release job publishes the draft when both checks pass, and deletes it
+# otherwise (ADR 3-gate-checks-publish-the-release). If a step here fails
+# after the draft exists, the cleanup job deletes the draft. Nothing here
+# deletes or moves a tag, and merging a PR starts nothing here.
+#
+# It names no repository: the draft goes to the repository it runs in, and
+# the remote tier uses that repository's configuration
+# (tools/adp/cmd/adp-remote/README.md).
+name: adp-release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions: {}
+
+jobs:
+  # Refuses a tag that isn't a release tag, before anything is built.
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$'; then
+            echo "\"$TAG\" isn't a release tag, vX.Y.Z or vX.Y.Z-rc.N: nothing is built"
+            exit 1
+          fi
+          echo "Releasing $TAG"
+
+  # The local tier, on the tagged commit.
+  test:
+    needs: tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/adp-test.yml
+
+  # The draft, built once, from the tagged source and never with a pinned
+  # adp. Its archives and checksums file are uploaded as this run's
+  # artifact adp-dist, which the remote tier installs.
+  build:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: tools/adp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # checkout can leave an annotated tag lightweight; the release notes
+      # are the annotated tag's message.
+      - name: Fetch the annotated tag
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" \
+            fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: tools/adp/go.mod
+          cache-dependency-path: tools/adp/go.sum
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+      - name: Build the draft
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: goreleaser release --clean
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: adp-dist
+          path: |
+            tools/adp/dist/*.tar.gz
+            tools/adp/dist/checksums.txt
+          if-no-files-found: error
+          retention-days: 1
+
+  # The remote tier on the draft's archives, from this run's adp-dist.
+  # GitHub checks every job of a called workflow against the permissions
+  # granted here, even the jobs its if skips, so this grants what each of
+  # adp-remote.yml's jobs declares. It's a ceiling: each job still gets
+  # only its own, and the dispatch job, the one that runs, reads.
+  gate:
+    needs: build
+    permissions:
+      contents: write
+      pull-requests: read
+      issues: write
+      checks: read
+    uses: ./.github/workflows/adp-remote.yml
+    with:
+      commit: ${{ github.sha }}
+      suites: live,contract
+      build_run: ${{ github.run_id }}
+      release: true
+    secrets:
+      ADP_DISPATCH_APP_KEY: ${{ secrets.ADP_DISPATCH_APP_KEY }}
+
+  # Deletes the tag's draft when a step failed after the draft may exist,
+  # so no draft is left that no gate will publish or delete.
+  cleanup:
+    needs: [build, gate]
+    if: >-
+      always() &&
+      (needs.build.result == 'failure' || needs.build.result == 'cancelled' ||
+       (needs.build.result == 'success' && needs.gate.result != 'success'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - name: Delete the draft
+        run: |
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq ".[] | select(.draft and .tag_name == \"$TAG\") | .id")
+          if [ -z "$ids" ]; then
+            echo "No draft for $TAG"
+            exit 0
+          fi
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+            echo "Deleted $TAG's draft, release $id. The tag is left as it is."
+          done

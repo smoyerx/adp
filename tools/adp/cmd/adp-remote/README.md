@@ -6,10 +6,12 @@
 home repository                         test organization
 ---------------                         -----------------
 adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
-  PRs, schedule, on demand                checks out the commit under test
+  PRs, schedule, on demand,               checks out the commit under test
+  the release gate
   builds the test build: adp-dist         go run ./cmd/adp-remote run ...
   creates the checks, queued                downloads adp-dist, installs it,
-  check_run job: opens the alert            creates adp-run-<id>, sets it up,
+  check_run jobs: opens the alert,          creates adp-run-<id>, sets it up,
+    publishes or deletes a draft
        <--------- completes the checks --   runs the suites, deletes it
 ```
 
@@ -29,6 +31,8 @@ It runs the contract suite (`internal/contract/README.md`):
 - **On demand,** as below.
 
 A PR that needs both gets one run, with the live tests first. PRs from forks get no run and no check.
+
+It runs **the release gate** when a release tag is pushed (#3's design, Releases). `.github/workflows/adp-release.yml` runs the local tier on the tagged commit, builds the draft release, uploads its archives and `checksums.txt` as its own run's `adp-dist`, and calls this workflow with both suites, `release`, and that run as `build_run`, so the gate installs the draft's own files and builds nothing. Its checks are named `adp-release-live` and `adp-release-contract`, so they're never confused with a PR's or a scheduled run's checks on the same commit. When one completes, this workflow's `release` job runs; once both have completed, it publishes each draft whose tag points at the commit if both passed, and deletes it otherwise (ADR `3-gate-checks-publish-the-release`). It never deletes or moves a tag. A release check that failed isn't run again with the command in its summary, which posts `adp-live` or `adp-contract` and gates nothing: its draft is already deleted, so the version is tagged again, as `tools/adp/CLAUDE.md`'s Cutting a release says.
 
 It runs **the sweep daily,** from the default branch's head, and on demand. The sweep deletes each repository in the organization that carries the mark (below) and was created more than 6 hours ago: those that a failed or interrupted run left behind. A run never outlasts its job's 60-minute timeout, so the sweep never deletes a running run's repository, and it never deletes a repository without the mark. It posts no check: its log is in the runner repository's Actions.
 

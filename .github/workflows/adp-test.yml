@@ -1,6 +1,8 @@
 # ADP's own CI: the adp CLI's tests, offline, on Linux. macOS is off for
 # now, since its minutes cost ten times Linux's in a private repository;
 # restore macos-latest to the matrix once the remote tier's tests settle.
+# adp-release.yml calls it too, on the tagged commit, so the local tier has
+# one definition (#3's design, Releases).
 name: adp-test
 
 on:
@@ -8,6 +10,7 @@ on:
     paths:
       - "tools/adp/**"
       - ".github/workflows/adp-test.yml"
+  workflow_call:
 
 permissions:
   contents: read

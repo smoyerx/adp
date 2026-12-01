@@ -17,11 +17,38 @@
 # - schedule, daily: the sweep, which deletes the marked repositories that
 #   failed or interrupted runs left behind. It posts no check.
 # - workflow_dispatch: the suites given, for the commit given, or sweep.
+# - workflow_call, from adp-release.yml: the release gate, both suites on
+#   the tagged commit, installing the release's own build from the calling
+#   run instead of building one, with checks named adp-release-<suite>.
 # - check_run completed: the alert job, when a contract run of the default
-#   branch's head fails.
+#   branch's head fails; the release job, when an adp-release-* check
+#   completes, which publishes or deletes the release's draft (ADR
+#   3-gate-checks-publish-the-release).
 name: adp-remote
 
 on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The commit to test
+        type: string
+        required: true
+      suites:
+        description: The suites to run, comma separated (contract, live)
+        type: string
+        required: true
+      build_run:
+        description: The run whose artifact adp-dist holds the build to install; this run builds none
+        type: string
+        required: true
+      release:
+        description: Name the checks adp-release-<suite>, the release gate's checks
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      ADP_DISPATCH_APP_KEY:
+        required: true
   workflow_dispatch:
     inputs:
       commit:
@@ -38,7 +65,8 @@ on:
     # The sweep. github.event.schedule tells it from the weekly run.
     - cron: "43 4 * * *"
   # Every completed check on this repository starts this workflow; for all
-  # but a failed adp-contract, both jobs are skipped, which uses no minutes.
+  # but a failed adp-contract or an adp-release-* check, every job is
+  # skipped, which uses no minutes.
   check_run:
     types: [completed]
 
@@ -58,6 +86,9 @@ jobs:
       RUNNER: ${{ vars.ADP_REMOTE_RUNNER }}
       INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
       INPUT_SUITES: ${{ inputs.suites || (github.event.schedule == '43 4 * * *' && 'sweep') || 'contract' }}
+      # Given only by workflow_call: the calling run holds the build.
+      BUILD_RUN: ${{ inputs.build_run }}
+      CHECK_PREFIX: ${{ inputs.release && 'adp-release-' || 'adp-' }}
     steps:
       - name: Check the inputs
         id: in
@@ -139,32 +170,38 @@ jobs:
           PR_SUITES: ${{ steps.pr.outputs.suites }}
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            echo "suites=$PR_SUITES" >> "$GITHUB_OUTPUT"
+            suites=$PR_SUITES
           else
-            echo "suites=$ALL" >> "$GITHUB_OUTPUT"
+            suites=$ALL
+          fi
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
+          # A run of suites builds the commit under test, unless its caller
+          # gave the run that holds the build.
+          if [ -n "$suites" ] && [ "$suites" != sweep ] && [ -z "$BUILD_RUN" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
           fi
       # The test build: GoReleaser's snapshot of the commit under test, with
       # the version its binaries derive from git. It comes before the checks
       # are created, so a failed build leaves no check queued. The runner
       # downloads the archives and the checksums file from this run.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        if: steps.run.outputs.build == 'true'
         with:
           ref: ${{ env.INPUT_COMMIT }}
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        if: steps.run.outputs.build == 'true'
         with:
           go-version-file: tools/adp/go.mod
           cache-dependency-path: tools/adp/go.sum
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
-        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        if: steps.run.outputs.build == 'true'
       - name: Build the test build
-        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        if: steps.run.outputs.build == 'true'
         working-directory: tools/adp
         run: goreleaser release --snapshot --clean
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.run.outputs.suites != '' && steps.run.outputs.suites != 'sweep'
+        if: steps.run.outputs.build == 'true'
         with:
           name: adp-dist
           path: |
@@ -191,7 +228,7 @@ jobs:
           runs=""
           for s in $SUITES; do
             id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
-              -f name="adp-$s" -f head_sha="$INPUT_COMMIT" -f status=queued --jq .id)
+              -f name="$CHECK_PREFIX$s" -f head_sha="$INPUT_COMMIT" -f status=queued --jq .id)
             runs="${runs:+$runs,}$s=$id"
           done
           echo "check_runs=$runs" >> "$GITHUB_OUTPUT"
@@ -206,9 +243,10 @@ jobs:
             gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f sweep=true
             echo "Dispatched $RUNNER's adp-runner to sweep, from $INPUT_COMMIT"
           else
+            build_run=${BUILD_RUN:-$GITHUB_RUN_ID}
             gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS" \
-              -f build_run="$GITHUB_RUN_ID"
-            echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS), with the build of run $GITHUB_RUN_ID"
+              -f build_run="$build_run"
+            echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS), with the build of run $build_run"
           fi
 
   # Alerts someone when a contract run of the default branch's head fails,
@@ -248,3 +286,67 @@ jobs:
           else
             gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
           fi
+
+  # The release gate's end (ADR 3-gate-checks-publish-the-release). When an
+  # adp-release-* check completes, and both release checks on its commit
+  # have completed, it publishes each draft whose tag points at the commit
+  # if both passed, and deletes it otherwise. While one is still open, it
+  # does nothing: the other's completion starts it again. It never deletes
+  # or moves a tag. Runs for one commit wait for each other, so two checks
+  # completing together can't both act on a draft.
+  release:
+    if: >-
+      github.event_name == 'check_run' &&
+      startsWith(github.event.check_run.name, 'adp-release-')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: adp-release-${{ github.event.check_run.head_sha }}
+      cancel-in-progress: false
+    permissions:
+      contents: write
+      checks: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.check_run.head_sha }}
+    steps:
+      - name: Publish or delete the draft
+        run: |
+          # The latest check of a name on the commit: its conclusion once
+          # completed, "open" before that, "none" if there is none.
+          result() {
+            gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/check-runs?check_name=$1&filter=latest" \
+              --jq '.check_runs | max_by(.id) |
+                if . == null then "none" elif .status != "completed" then "open" else .conclusion end'
+          }
+          live=$(result adp-release-live)
+          contract=$(result adp-release-contract)
+          echo "On $SHA: adp-release-live $live, adp-release-contract $contract"
+          for r in "$live" "$contract"; do
+            case "$r" in
+              open|none) echo "Not both completed: nothing to do yet"; exit 0 ;;
+            esac
+          done
+          if [ "$live" = success ] && [ "$contract" = success ]; then
+            action=publish
+          else
+            action=delete
+          fi
+          drafts=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft) | "\(.id) \(.tag_name)"')
+          found=""
+          while read -r id tag; do
+            [ -n "$id" ] || continue
+            # A draft whose tag doesn't exist, or points elsewhere, isn't this
+            # commit's.
+            at=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha 2>/dev/null) || continue
+            [ "$at" = "$SHA" ] || continue
+            found=1
+            if [ "$action" = publish ]; then
+              gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -F draft=false >/dev/null
+              echo "Published $tag: both release checks passed"
+            else
+              gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$id"
+              echo "Deleted $tag's draft: a release check didn't pass. The tag is left as it is."
+            fi
+          done <<< "$drafts"
+          [ -n "$found" ] || echo "No draft's tag points at $SHA"

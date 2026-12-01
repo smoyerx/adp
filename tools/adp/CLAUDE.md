@@ -1,6 +1,6 @@
 # Working on ADP
 
-Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/design.md` lists, in Location independence under The home repository's workflow, and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
+Everything ADP has lives in this directory. The only exceptions are the workflows in `.github/workflows/`, which `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/design.md` lists, in Location independence under The home repository's workflow, with `adp-release.yml` (#3's design, Releases); the root `mise.toml`; and one line in the root `.gitignore`, `/.claude/skills/adp-*/`, which only a repository that develops ADP needs (#32's design). Run every command below from `tools/adp`.
 
 ## Where things are
 
@@ -23,6 +23,19 @@ go run -buildvcs=true ./cmd/adp-bundle --out ../../.claude/skills   # install th
 - A build that isn't from a release tag carries a version derived from git, `0.0.0-dev+<commit>`, with `.dirty` when the tree has uncommitted changes. Each skill's `--skill-version` must equal `adp`'s exactly, so run both install lines together, on the same commit. `go run` records no git information without `-buildvcs=true`.
 - `goreleaser release --snapshot --clean` builds a test build's archives into `dist/`, which is gitignored.
 - The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
+
+## Cutting a release
+
+A maintainer cuts a release by pushing a release tag, `vX.Y.Z` or `vX.Y.Z-rc.N`, with the version chosen by #3's spec §2.1 (`docs/changes/3-adp-release-and-installation/spec.md`). Merging a PR cuts nothing.
+
+```bash
+git tag -a v0.1.0-rc.1 -m "<release notes>" <commit on the default branch>
+git push origin v0.1.0-rc.1
+```
+
+- **The tag is annotated,** and its message is the release's notes. For a Y bump, they say what changed and what a repository does about it.
+- **`adp-release.yml` runs the gate:** the local tier on the tagged commit, a draft built by GoReleaser, and the remote tier on the draft's archives, as the checks `adp-release-live` and `adp-release-contract`. When both pass, `adp-remote.yml` publishes the draft, as a prerelease for a tag with a suffix. `cmd/adp-remote/README.md` has the details.
+- **A failed gate deletes the draft and leaves the tag.** The version was never published, so tag it again on the fixed commit, after deleting the old tag (`git push origin :refs/tags/<tag>`, and `git tag -d <tag>`), or tag the next version.
 
 ## ADP is built with ADP
 

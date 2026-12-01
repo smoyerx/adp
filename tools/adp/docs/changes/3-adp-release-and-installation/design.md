@@ -42,9 +42,10 @@ Change ticket: #3. This design covers *how* the change delivers `spec.md`. Terms
     1. It refuses a tag that doesn't match `^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$`, before building anything.
     2. It runs the local tier on the tagged commit, by calling `adp-test.yml`, which gains a `workflow_call` trigger, so the local tier has one definition.
     3. It builds the draft with `goreleaser release --clean`, from the tagged source and never with the pinned `adp`, and uploads GoReleaser's `dist/` as the run's Actions artifact `adp-dist`, kept for a day.
-    4. It starts a remote run of both suites on the tagged commit, from the build in its own run, with the checks named `adp-release-live` and `adp-release-contract`, by calling `adp-remote.yml`'s dispatch, which gains a `workflow_call` trigger. Then it ends (ADR `3-gate-checks-publish-the-release`).
+    4. It starts a remote run of the live suite on the tagged commit, from the build in its own run, with the check named `adp-release-live`, by calling `adp-remote.yml`'s dispatch, which gains a `workflow_call` trigger. Then it ends (ADR `3-gate-checks-publish-the-release`).
     5. If a step fails after the draft exists, a final job deletes the draft.
-- **`adp-remote.yml` publishes or deletes the draft,** in a job started by `check_run: completed` for a check named `adp-release-*`. When both release checks on the commit have completed, it publishes each draft whose tag points at that commit if both passed, and deletes it otherwise. It never deletes or moves a tag.
+- **`adp-remote.yml` publishes or deletes the draft,** in a job started by `check_run: completed` for a check named `adp-release-*`. When `adp-release-live` on the commit has completed, it publishes each draft whose tag points at that commit if it passed, and deletes it otherwise. It never deletes or moves a tag.
+- **Until #204, the gate runs the live suite only** (spec §2.2). The release gate first ran both suites, with a second check, `adp-release-contract`, and published only when both passed, as ADR `3-gate-checks-publish-the-release` records. The contract suite failed `v0.1.0-rc.1`'s gate twice on GitHub's write limits, not on anything a release changes, so it was dropped from the gate. The ADR's mechanism is unchanged: the release workflow dispatches and ends, and the release check's completion publishes or deletes the draft. #204 decides which suites gate a release, and supersedes the ADR if it changes.
 - **A failed tag:** the workflow deletes only the draft. A version whose release was never published may be re-tagged on the fixed commit, or the maintainer tags the next version; `install.md` says so.
 - **Merging a PR cuts nothing:** only a tag push starts `adp-release.yml`.
 
@@ -111,6 +112,6 @@ How harnesses load the installed skills is a gap, named here and in `install.md`
 
 ### S7: This repository installs v0.1.0-rc.1
 
-- **Delivers:** `v0.1.0-rc.1` tagged and published through the gate; this repository installs it with `--claude` and commits the skills, pins `adp` in `mise.toml`, runs the pinned `adp` in `adp-check.yml`, and drops the `.gitignore` line and `tools/adp/CLAUDE.md`'s HEAD build; Markdown linting skips `.agents/skills/`; the by-hand harness check, recorded in the PR.
+- **Delivers:** the gate on the live suite only, until #204 (Releases); `v0.1.0-rc.1` tagged and published through the gate; this repository installs it with `--claude` and commits the skills, pins `adp` in `mise.toml`, runs the pinned `adp` in `adp-check.yml`, and drops the `.gitignore` line and `tools/adp/CLAUDE.md`'s HEAD build; Markdown linting skips `.agents/skills/`; the by-hand harness check, recorded in the PR.
 - **Acceptance:** rows R1 and R4 on the release, H1–H4, and H2 on this slice's own PR; acceptance criteria 3 and 4.
 - **Blocked by:** S4, S5, S6

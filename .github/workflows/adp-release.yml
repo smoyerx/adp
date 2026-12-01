@@ -85,11 +85,17 @@ jobs:
           retention-days: 1
 
   # The remote tier on the draft's archives, from this run's adp-dist.
+  # GitHub checks every job of a called workflow against the permissions
+  # granted here, even the jobs its if skips, so this grants what each of
+  # adp-remote.yml's jobs declares. It's a ceiling: each job still gets
+  # only its own, and the dispatch job, the one that runs, reads.
   gate:
     needs: build
     permissions:
-      contents: read
+      contents: write
       pull-requests: read
+      issues: write
+      checks: read
     uses: ./.github/workflows/adp-remote.yml
     with:
       commit: ${{ github.sha }}

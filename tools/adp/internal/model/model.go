@@ -22,6 +22,16 @@ type Repo struct {
 	HeadOID       string
 }
 
+// TreeEntry is one entry of a git tree that isn't a tree itself: a file,
+// a symbolic link or a submodule, with its path from the repository's
+// root, its mode as git gives it, such as "100644" or "120000", and its
+// object's hash. A symbolic link's object is the blob of its target.
+type TreeEntry struct {
+	Path string
+	Mode string
+	OID  string
+}
+
 // Issue is one issue as read from GitHub. Parent and SubIssues are issue
 // numbers; the issues they name are in the same Facts when they were read.
 type Issue struct {
@@ -89,6 +99,10 @@ type Facts struct {
 	// HeadPaths is every file path in a PR's head commit; read only by adp
 	// check, and only when the PR adds or changes an ADR file.
 	HeadPaths []string
+	// HeadSkills is every entry, as Source.HeadDirs gives it, under the
+	// installed skills' directories, .agents/skills/ and .claude/skills/,
+	// at a PR's head; read only by adp check.
+	HeadSkills []TreeEntry
 	// Viewer is the current user's login; read only by adp implement.
 	Viewer string
 	// Render is GitHub's render of a change's design.md; read only by adp
@@ -140,6 +154,11 @@ type Source interface {
 	// HeadTree lists every file path in pr's head commit, pr.HeadOID, from
 	// its head repository, pr.HeadRepo, which may be a fork.
 	HeadTree(ctx context.Context, repo Repo, pr PR) ([]string, error)
+	// HeadDirs lists every entry that isn't a tree under each of dirs,
+	// recursively, in pr's head commit, pr.HeadOID, from its head
+	// repository, which may be a fork, ordered by path. A dir that isn't a
+	// directory there gives no entries.
+	HeadDirs(ctx context.Context, repo Repo, pr PR, dirs []string) ([]TreeEntry, error)
 	// CurrentBranch gives the clone's current branch and its head commit;
 	// the branch is "" on a detached head. It reads only the local clone.
 	CurrentBranch(ctx context.Context) (branch, oid string, err error)

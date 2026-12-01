@@ -511,3 +511,24 @@ func TestViewer(t *testing.T) {
 		t.Errorf("err = %v, want the read error", err)
 	}
 }
+
+// HeadTreeOIDs resolves each directory at a PR's head to its tree, in one
+// query; a path that is no tree there, or isn't there, has none.
+func TestHeadTreeOIDs(t *testing.T) {
+	c := &fakeClient{t: t, responses: []fakeResponse{{match: "headRepository", data: `{"repository":{"pullRequest":{"headRepository":{` +
+		`"d0":{"__typename":"Tree","oid":"aaa1"},"d1":null,"d2":{"__typename":"Blob","oid":"bbb2"}}}}}`}}}
+	got, err := NewReader(c, "o", "r").HeadTreeOIDs(context.Background(), 40, "beef", []string{".agents/skills", ".claude/skills", "x"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{".agents/skills": "aaa1"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("HeadTreeOIDs = %v, want %v", got, want)
+	}
+	if len(c.queries) != 1 || strings.Contains(c.queries[0], ".agents") {
+		t.Errorf("want one query with the paths in variables: %q", c.queries)
+	}
+	c = &fakeClient{t: t, responses: []fakeResponse{{match: "headRepository", data: `{"repository":{"pullRequest":{"headRepository":null}}}`}}}
+	if _, err := NewReader(c, "o", "r").HeadTreeOIDs(context.Background(), 40, "beef", []string{"d"}); err == nil || !strings.Contains(err.Error(), "head repository is gone") {
+		t.Errorf("err = %v, want the head repository gone", err)
+	}
+}

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"adp/internal/bundle"
 	"adp/internal/grammar"
 	"adp/internal/model"
 )
@@ -32,9 +33,12 @@ func CheckedDesigns(pr model.PR) []string {
 // field, any closing-keyword phrase in its title or description (#32's
 // spec §2.7), and each design.md CheckedDesigns gives, read at the PR's head
 // into f.Files. f.NotIssues holds the number the field names, when that
-// isn't an issue. Each failure is a Finding with the code adp list reports
-// for the same shape; none means it passes.
-func Check(f *model.Facts, pr model.PR) []Finding {
+// isn't an issue. Then the installed skills, whatever the PR changes:
+// f.HeadSkills and the SKILL.md files SkillsToRead gives, against b, the
+// running adp's skills (#3's design). Each failure is a Finding with the
+// code adp list reports for the same shape, or a check failure's; none
+// means it passes.
+func Check(f *model.Facts, pr model.PR, b bundle.Bundle) []Finding {
 	out := []Finding{}
 	line := grammar.ParseTicketLine(pr.Body)
 	switch {
@@ -69,7 +73,7 @@ func Check(f *model.Facts, pr model.PR) []Finding {
 				Problems: problems, Message: fmt.Sprintf("%s isn't a valid ADR", a.Path)})
 		}
 	}
-	return out
+	return append(out, checkSkills(f, b)...)
 }
 
 // CheckedADR is an ADR file a PR adds, changes or renames, at its head.

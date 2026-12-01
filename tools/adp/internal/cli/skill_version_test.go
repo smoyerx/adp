@@ -58,6 +58,9 @@ func (r refusing) HeadContents(context.Context, model.Repo, int, string, []strin
 func (r refusing) HeadTree(context.Context, model.Repo, model.PR) ([]string, error) {
 	return nil, r.read("HeadTree")
 }
+func (r refusing) HeadDirs(context.Context, model.Repo, model.PR, []string) ([]model.TreeEntry, error) {
+	return nil, r.read("HeadDirs")
+}
 func (r refusing) CurrentBranch(context.Context) (string, string, error) {
 	return "", "", r.read("CurrentBranch")
 }

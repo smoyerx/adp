@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
+	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
 	"github.com/cli/go-gh/v2/pkg/auth"
@@ -118,6 +120,25 @@ func (s *source) HeadContents(ctx context.Context, _ model.Repo, pr int, oid str
 
 func (s *source) HeadTree(ctx context.Context, _ model.Repo, pr model.PR) ([]string, error) {
 	return github.HeadTree(ctx, s.api, pr.Number, pr.HeadRepo, pr.HeadOID)
+}
+
+func (s *source) HeadDirs(ctx context.Context, _ model.Repo, pr model.PR, dirs []string) ([]model.TreeEntry, error) {
+	oids, err := s.reader.HeadTreeOIDs(ctx, pr.Number, pr.HeadOID, dirs)
+	if err != nil {
+		return nil, err
+	}
+	out := []model.TreeEntry{}
+	for _, d := range dirs {
+		if oid, ok := oids[d]; ok {
+			entries, err := github.DirTree(ctx, s.api, pr.Number, pr.HeadRepo, d, oid)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, entries...)
+		}
+	}
+	slices.SortFunc(out, func(a, b model.TreeEntry) int { return strings.Compare(a.Path, b.Path) })
+	return out, nil
 }
 
 func (s *source) CurrentBranch(ctx context.Context) (string, string, error) {

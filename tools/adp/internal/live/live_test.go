@@ -123,7 +123,16 @@ func TestLive(t *testing.T) {
 	if pr == "" {
 		t.Fatal("the repository has no open PR, want the fixture PR")
 	}
-	adpRun(t, bin, clone, "check", pr)
+	// The run's first commit installed the build's skills, so the
+	// installed skills are what this adp expects (#3's design, The remote
+	// tier installs the build).
+	var failures []struct{ Code string }
+	decode(t, adpRun(t, bin, clone, "check", pr)["failures"], &failures)
+	for _, f := range failures {
+		if strings.HasPrefix(f.Code, "skills-") {
+			t.Errorf("adp check %s: failure %s, want none for the installed skills", pr, f.Code)
+		}
+	}
 
 	// W1 and #54's W7: every skill command without --apply, on each ticket
 	// above, and adp quickfix, adp capture, adp adr and adp spec with no

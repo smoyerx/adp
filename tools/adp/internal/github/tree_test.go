@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"adp/internal/model"
 )
 
 // testdata/tree.json is GitHub's answer to
@@ -55,5 +57,44 @@ func TestHeadTreeFails(t *testing.T) {
 				t.Errorf("HeadTree = %q, %v, want an error with %q", got, err, tt.want)
 			}
 		})
+	}
+}
+
+// DirTree lists a directory's tree recursively, by path from the
+// repository's root, keeping every entry that isn't a tree with its mode
+// and hash.
+func TestDirTree(t *testing.T) {
+	c := &restClient{body: `{"sha":"aaa1","tree":[` +
+		`{"path":"adp-x","mode":"040000","type":"tree","sha":"t1"},` +
+		`{"path":"adp-x/SKILL.md","mode":"100644","type":"blob","sha":"b1"},` +
+		`{"path":"adp-y","mode":"120000","type":"blob","sha":"b2"},` +
+		`{"path":"lib","mode":"160000","type":"commit","sha":"c3"}],"truncated":false}`}
+	got, err := DirTree(context.Background(), c, 40, "fork/shop", ".agents/skills", "aaa1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.method != "GET" || c.path != "repos/fork/shop/git/trees/aaa1?recursive=1" {
+		t.Errorf("sent %s %s", c.method, c.path)
+	}
+	want := []model.TreeEntry{
+		{Path: ".agents/skills/adp-x/SKILL.md", Mode: "100644", OID: "b1"},
+		{Path: ".agents/skills/adp-y", Mode: "120000", OID: "b2"},
+		{Path: ".agents/skills/lib", Mode: "160000", OID: "c3"},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("DirTree = %v, want %v", got, want)
+	}
+	for _, tt := range []struct {
+		name, repo string
+		client     *restClient
+		want       string
+	}{
+		{"truncated", "o/r", &restClient{body: `{"tree":[],"truncated":true}`}, "GitHub truncated the tree"},
+		{"request", "o/r", &restClient{err: errors.New("HTTP 404: Not Found")}, "HTTP 404"},
+		{"head repository gone", "", &restClient{}, "its head repository is gone"},
+	} {
+		if _, err := DirTree(context.Background(), tt.client, 40, tt.repo, "d", "aaa1"); err == nil || !strings.Contains(err.Error(), tt.want) {
+			t.Errorf("%s: err = %v, want %q", tt.name, err, tt.want)
+		}
 	}
 }

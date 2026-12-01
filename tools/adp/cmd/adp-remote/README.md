@@ -21,7 +21,7 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 
 `adp-remote.yml` runs the live tests (`internal/live/README.md`):
 
-- **On a PR that changes ADP,** `tools/adp/**`, the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, or the root `mise.toml`, which pins the GoReleaser that builds it, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **On a PR that changes ADP,** `tools/adp/**` other than its docs, `tools/adp/docs/`, except `docs/glossary.md`, which the build embeds, the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, or the root `mise.toml`, which pins the GoReleaser that builds it, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
 - **On demand,** as below.
 
 It runs the contract suite (`internal/contract/README.md`):

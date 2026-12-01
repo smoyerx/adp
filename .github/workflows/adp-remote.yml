@@ -9,8 +9,9 @@
 # tools/adp/cmd/adp-remote/README.md has the one-time setup.
 #
 # Triggers:
-# - pull_request: live if the PR changes ADP, the workflows that run its
-#   tests, or mise.toml, which pins the GoReleaser that builds it; and
+# - pull_request: live if the PR changes ADP, other than its docs except
+#   the glossary, the workflows that run its tests, or mise.toml, which
+#   pins the GoReleaser that builds it; and
 #   contract if it changes the contract suite. Each suite not run is posted
 #   as passed, "Not needed", so both checks are always posted.
 # - schedule, weekly: contract, on the default branch's head.
@@ -127,7 +128,11 @@ jobs:
         run: |
           files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
           run="" skip=""
-          if printf '%s\n' "$files" | grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$|mise\.toml$)'; then
+          # Of tools/adp/docs/, only the glossary reaches the build: bundle.go
+          # embeds it, and every skill copies it.
+          if printf '%s\n' "$files" | grep -Ev '^tools/adp/docs/' |
+               grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$|mise\.toml$)' ||
+             printf '%s\n' "$files" | grep -qx 'tools/adp/docs/glossary\.md'; then
             run="$run live"
           else
             skip="$skip live"
@@ -154,7 +159,7 @@ jobs:
           for s in $SKIP; do
             case "$s" in
               contract) paths='`tools/adp/internal/contract/**`' ;;
-              live) paths='`tools/adp/**`, `.github/workflows/adp-test.yml`, `.github/workflows/adp-remote.yml` or `mise.toml`' ;;
+              live) paths='`tools/adp/**` (of `tools/adp/docs/`, only `glossary.md`), `.github/workflows/adp-test.yml`, `.github/workflows/adp-remote.yml` or `mise.toml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \

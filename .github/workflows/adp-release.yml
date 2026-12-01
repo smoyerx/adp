@@ -73,6 +73,9 @@ jobs:
           go-version-file: tools/adp/go.mod
           cache-dependency-path: tools/adp/go.sum
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          # GoReleaser only: the draft is built from source, never the pinned adp.
+          install_args: goreleaser
       - name: Build the draft
         env:
           GITHUB_TOKEN: ${{ github.token }}

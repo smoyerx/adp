@@ -201,6 +201,9 @@ jobs:
           cache-dependency-path: tools/adp/go.sum
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         if: steps.run.outputs.build == 'true'
+        with:
+          # GoReleaser only: the build is from source, never the pinned adp.
+          install_args: goreleaser
       - name: Build the test build
         if: steps.run.outputs.build == 'true'
         working-directory: tools/adp

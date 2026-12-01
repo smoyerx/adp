@@ -1,7 +1,10 @@
 # The adp-check status check, run on every PR (adp.md §7 Packaging, §8).
-# It builds adp from the default branch, never from the PR, so a PR can't
-# change the checker that checks it; the PR's description and files are
-# read through the API.
+# It runs the adp that the PR's head pins in the root mise.toml, never a
+# build of ADP's source, so an upgrade PR, which moves the pin and
+# reinstalls the skills, passes in one step (#3's spec §2.5). A PR can
+# therefore change its own checker: a change to the pin is a review
+# question. Only mise.toml is checked out; the PR's description, files and
+# skills are read through the API.
 name: adp-check
 
 on:
@@ -12,24 +15,25 @@ permissions:
   contents: read
   pull-requests: read
   issues: read
+  # mise checks the release's artifact attestations before installing adp.
+  attestations: read
 
 jobs:
   adp-check:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: tools/adp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.repository.default_branch }}
-          sparse-checkout: tools/adp
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: mise.toml
+          sparse-checkout-cone-mode: false
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      # The pinned adp only, downloaded from this repository's release with
+      # the action's default token, the workflow's, which contents: read
+      # lets read it.
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          go-version-file: tools/adp/go.mod
-          cache-dependency-path: tools/adp/go.sum
-      - run: go build -o adp ./cmd/adp
-      - run: ./adp check
+          install_args: adp
+      - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}

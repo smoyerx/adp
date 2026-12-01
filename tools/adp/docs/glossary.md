@@ -70,7 +70,7 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Release** — A published version of ADP: the `adp` binaries for each supported platform, built from a release tag, each carrying the bundle at the tag's version. Published only through the release gate. *Avoid:* build, which may be a test build. Contrast *test build*. (#3's spec §2.1, §2.2)
 
-**Release gate** — The local and remote tiers run against a release's exact artifacts, from its draft; the release is published only if both pass. (#3's spec §2.2)
+**Release gate** — The local tier and the remote tier's live suite run against a release's exact artifacts, from its draft, and the contract suite's latest result on the default branch must have passed, with no open alert for it; the release is published only if all of these hold. (#3's spec §2.2, #204's spec §2.5)
 
 **Remote tier** — The tests that reach GitHub. Each run creates a throwaway repository in the test organization, sets it up, runs its suites there and deletes it. Contrast *local tier*. (#51's spec §2.2)
 

@@ -42,7 +42,14 @@ func (f *fakeGitHub) serve(w http.ResponseWriter, r *http.Request) {
 	body, _ := io.ReadAll(r.Body)
 	f.mu.Lock()
 	f.got = append(f.got, fakeRequest{r.Method, r.URL.Path, r.Header.Get("Authorization"), string(body)})
+	// A route with the request's query, such as "GET /path?a=1&b=2", is
+	// answered before the route of its path alone.
 	route := r.Method + " " + r.URL.Path
+	if r.URL.RawQuery != "" {
+		if _, ok := f.routes[route+"?"+r.URL.RawQuery]; ok {
+			route += "?" + r.URL.RawQuery
+		}
+	}
 	a, ok := f.routes[route]
 	if seq := f.seqs[route]; len(seq) > 0 {
 		a, ok = seq[0], true

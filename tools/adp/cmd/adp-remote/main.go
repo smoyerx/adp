@@ -15,7 +15,8 @@
 // which run records in the job's temp directory (completedFile). sweep,
 // which the daily schedule starts, deletes the marked repositories that
 // failed or interrupted runs left behind, once past the age limit. Every
-// GitHub call retries on rate limits (remote.Retrier).
+// GitHub call retries on rate limits (remote.Retrier). Each check's summary
+// gives its suite's time and API calls against its budget (remote.Budgets).
 // README.md has the one-time setup and the configuration.
 package main
 

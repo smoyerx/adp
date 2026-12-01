@@ -8,8 +8,10 @@ import (
 	"time"
 )
 
+// rateLimit is GET /rate_limit's answer with remaining core requests left
+// of 5,000, and no GraphQL points used.
 func rateLimit(remaining int) map[string]any {
-	return map[string]any{"resources": map[string]any{"core": map[string]any{"remaining": remaining}}}
+	return limitsJSON(5000-remaining, 0, now.Add(time.Hour))
 }
 
 // repoJSON is a repository as GET /orgs/{org}/repos lists it.

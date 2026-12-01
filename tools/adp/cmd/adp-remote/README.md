@@ -134,7 +134,7 @@ Before it creates anything, a run checks this configuration: every variable and 
 
 Before step 1, it waits until it may start: until at least 1,500 requests are left this hour on the runner App's installation, and fewer than 3 runs are in progress, counted as marked repositories younger than 6 hours. It checks every 30 seconds, and after 30 minutes the run is an infrastructure failure naming which it waited for. The cap is soft: two runs starting together may both see room.
 
-It then completes each check and deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check the run didn't complete as an infrastructure failure, which covers a timeout and a cancelled run. The run records each check it completes in a file in the job's temp directory, and `finish` skips those, since GitHub's read of a check just completed can still say it's open.
+It completes each suite's check as soon as the suite ends, with its time and API calls against its budget (Run budgets, below), then deletes the repository. The runner job's last step, `adp-remote finish`, always runs: it deletes the run's repository if it's still there and carries the mark, and completes any check the run didn't complete as an infrastructure failure, which covers a timeout and a cancelled run. The run records each check it completes in a file in the job's temp directory, and `finish` skips those, since GitHub's read of a check just completed can still say it's open.
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 
@@ -148,3 +148,19 @@ A run keeps within GitHub's rate limits (#51's spec §2.9):
 - **It keeps its fixtures small,** and creates them once per run.
 - **Every request backs off and retries** when GitHub rate-limits it: `adp-remote`'s own, and each `gh` invocation and client request of the suites. On a 403 or 429 with `retry-after`, it waits that long. With `x-ratelimit-remaining: 0`, it waits until `x-ratelimit-reset`. A 429 with neither waits a minute, and so does a `gh` invocation whose message says it was rate-limited, since `gh` gives no headers. A 403 with neither is a permission error, never retried.
 - **Each process waits at most 15 minutes in all:** `adp-remote`, and each suite's `go test`, which can't report its waits back to `adp-remote`. The job's 60-minute timeout bounds the run. Past that, the failure is an infrastructure failure, not a test failure, even when a test failed because of it: the suite logs `adp-remote: rate limit outlasted the retry budget`, and the run maps that line to an infrastructure failure. Run it again later.
+
+## Run budgets
+
+Every kind of run has a budget of time and API calls (#204's spec §2.2). A budget is a design target, never a gate: a check passes or fails on its tests alone, or is an infrastructure failure, as above, whatever its measures. This table is the one place the numbers are stated:
+
+| Suite | Time | API calls, of each hourly quota |
+|---|---|---|
+| Live: a PR's, scheduled or on-demand run, and a release run | at most 3 minutes | at most 5% |
+| Contract | at most 10 minutes | at most 25% |
+
+A run with both suites has both budgets, one for each suite. Each check's summary gives its suite's measures in a table against the budget, and a check that went over adds ", over budget" to its title, such as "Passed, over budget". `internal/remote/budget.go` holds the same numbers in code.
+
+- **Time.** A live suite is timed from its home run's start, which includes building the test build, to the completion of its check. A release run is timed from its check's creation instead, since the release's local tier and draft come before it. A contract suite is timed by its `go test` on the runner. Time spent waiting to start isn't counted.
+- **API calls** are shares of the runner App installation's hourly quotas, REST and GraphQL each. The run reads `GET /rate_limit`, which costs nothing, before and after each suite, and takes the difference in what's used. The first suite's span starts before the run's setup, so the setup counts against it.
+- **Not the suite's alone.** When the hourly window reset during the suite, or another run in the runner repository overlapped it, the API calls weren't the suite's alone, and the summary says so. Then an API overrun doesn't count, though a time overrun still does.
+- **A measure that can't be read** is given as not measured. It never fails a run.

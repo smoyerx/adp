@@ -159,6 +159,9 @@ type Run struct {
 	first    fs.FS  // the first commit's files: FirstCommit's, and the build's skills and links
 	setupTok string
 	readTok  string // the Read-only token, minted only when live runs
+	orgTok   string // the Organization token, once minted to wait to start
+	waited   time.Duration
+	done     map[string]bool // the suites whose checks the run completed with their measures
 }
 
 // runs reports whether the run runs suite.
@@ -168,7 +171,8 @@ func (r *Run) runs(suite string) bool {
 
 func (r *Run) logf(format string, args ...any) { fmt.Fprintf(r.Log, format+"\n", args...) }
 
-// Do runs the run's steps in order, completes each check and deletes the
+// Do runs the run's steps in order, completes each check, with its suite's
+// measures against its budget once the suite ends, and deletes the
 // repository, pass or fail. It gives the run's outcome: the worst of the
 // suites'.
 func (r *Run) Do(ctx context.Context) Outcome {
@@ -176,8 +180,10 @@ func (r *Run) Do(ctx context.Context) Outcome {
 	worst := Outcome{Kind: Passed}
 	for _, c := range r.Checks {
 		o := outcomes[c.Suite]
-		r.logf("%s: %s", c.Suite, title(o))
-		r.complete(ctx, c, o)
+		if !r.done[c.Suite] {
+			r.logf("%s: %s", c.Suite, title(o))
+			r.complete(ctx, c, o, nil)
+		}
 		if o.Kind > worst.Kind {
 			worst = o
 		}
@@ -216,10 +222,16 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 	for _, c := range r.Checks {
 		r.updateCheck(ctx, c, map[string]any{"status": "in_progress"})
 	}
-	// 2. The rate-limit budget and the cap on concurrent runs.
+	// 2. The rate-limit budget and the cap on concurrent runs. Time spent
+	// waiting doesn't count against the run's budget.
+	waitStart := r.now()
 	if err := r.waitToStart(ctx); err != nil {
 		return all(Infra("%v", err))
 	}
+	r.waited = r.now().Sub(waitStart)
+	// The first suite's API calls are measured from here, so the run's
+	// setup counts against it.
+	before := r.snapshot(ctx)
 
 	// 3. The build under test, and its skills, before anything is created
 	// (#3's design, The remote tier installs the build).
@@ -251,15 +263,52 @@ func (r *Run) do(ctx context.Context) map[string]Outcome {
 	if err := r.setUp(ctx); err != nil {
 		return all(Infra("setting up %s/%s: %v", r.Config.Org, r.repo, err))
 	}
-	// 6. The suites.
+	// 6. The suites, each measured against its budget, and its check
+	// completed as soon as it ends.
 	out := map[string]Outcome{}
 	for _, suite := range suiteOrder {
-		if r.runs(suite) {
-			r.logf("running the %s suite", suite)
-			out[suite] = r.Cmd.Suite(ctx, r.Dir, suite, r.suiteEnv(suite, bin))
+		c, ok := r.check(suite)
+		if !ok {
+			continue
 		}
+		m := Measure{Suite: suite}
+		var start time.Time
+		if suite == "live" {
+			if start, m.TimeFrom, ok = r.liveStart(ctx, c); ok {
+				m.Waited = r.waited
+			}
+		}
+		r.logf("running the %s suite", suite)
+		t0 := r.now()
+		out[suite] = r.Cmd.Suite(ctx, r.Dir, suite, r.suiteEnv(suite, bin))
+		end := r.now()
+		if suite != "live" {
+			start, m.TimeFrom = t0, "on the runner, by its go test"
+		}
+		if m.TimeFrom != "" {
+			m.Time = end.Sub(start) - m.Waited
+		}
+		after := r.snapshot(ctx)
+		r.apiMeasure(ctx, &m, before, after)
+		before = after
+		r.logf("%s: %s; %s", suite, title(out[suite]), m)
+		r.complete(ctx, c, out[suite], &m)
+		if r.done == nil {
+			r.done = map[string]bool{}
+		}
+		r.done[suite] = true
 	}
 	return out
+}
+
+// check is the run's check of suite, if it runs it.
+func (r *Run) check(suite string) (Check, bool) {
+	for _, c := range r.Checks {
+		if c.Suite == suite {
+			return c, true
+		}
+	}
+	return Check{}, false
 }
 
 func suiteNames() []string {
@@ -490,11 +539,22 @@ func Rerun(commit, suite string) string {
 	return fmt.Sprintf("gh workflow run adp-remote.yml -f commit=%s -f suites=%s", commit, suite)
 }
 
-func (r *Run) complete(ctx context.Context, c Check, o Outcome) {
+// complete completes c with o, and with m, its suite's measure against its
+// budget, unless nil. Going over budget adds OverBudget to the title, and
+// never changes the conclusion.
+func (r *Run) complete(ctx context.Context, c Check, o Outcome, m *Measure) {
 	conclusion, title, summary := CheckResult(o, Rerun(r.Commit, c.Suite))
-	if len(title) > 255 {
-		title = title[:255]
+	suffix := ""
+	if m != nil {
+		summary += "\n\n" + m.Table()
+		if len(m.Over()) > 0 {
+			suffix = OverBudget
+		}
 	}
+	if len(title)+len(suffix) > 255 {
+		title = title[:255-len(suffix)]
+	}
+	title += suffix
 	if err := r.updateCheck(ctx, c, map[string]any{"status": "completed", "conclusion": conclusion,
 		"output": map[string]string{"title": title, "summary": summary}}); err != nil || c.ID == 0 {
 		return
@@ -546,7 +606,7 @@ func (r *Run) recorded() map[int64]bool {
 // configuration allows, logging what it can't complete.
 func (r *Run) CompleteAll(ctx context.Context, o Outcome) {
 	for _, c := range r.Checks {
-		r.complete(ctx, c, o)
+		r.complete(ctx, c, o, nil)
 	}
 }
 
@@ -598,7 +658,7 @@ func (r *Run) Finish(ctx context.Context) error {
 			continue
 		}
 		if got.Status != "completed" {
-			r.complete(ctx, chk, Infra("the run ended before it completed this check, such as by its job's timeout or a cancel"))
+			r.complete(ctx, chk, Infra("the run ended before it completed this check, such as by its job's timeout or a cancel"), nil)
 		}
 	}
 	return errors.Join(errs...)

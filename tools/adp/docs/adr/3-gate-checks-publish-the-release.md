@@ -1,6 +1,6 @@
 ---
-status: accepted
-superseded_by: null
+status: superseded
+superseded_by: ADR-204-release-gate-reads-contract-result
 ---
 # Publish a release when its gate checks complete
 

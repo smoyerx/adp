@@ -132,15 +132,32 @@ func TestRunAPIOverrunAlone(t *testing.T) {
 	}
 }
 
-// A window that resets during the suite makes the measure not its alone.
+// A window that resets during the suite leaves its API calls unknown: they
+// aren't given, and an overrun can't count.
 func TestRunAPIWindowReset(t *testing.T) {
 	f := newFakeGitHub(t)
 	r, _ := budgetRun(t, f, now, time.Minute)
-	f.onSeq("GET /rate_limit", 200, limitsJSON(0, 4000, now.Add(time.Minute)), limitsJSON(0, 4000, now.Add(time.Minute)),
+	f.onSeq("GET /rate_limit", 200, limitsJSON(0, 4000, now.Add(30*time.Second)), limitsJSON(0, 4000, now.Add(30*time.Second)),
 		limitsJSON(10, 600, now.Add(time.Hour)))
 	r.Do(ctx)
 	_, title, summary := checkOutput(t, f)
-	if title != "Passed" || !strings.Contains(summary, "reset") {
+	for _, want := range []string{"| GraphQL | not measured | 5% |", "the hourly window reset during the suite"} {
+		if title != "Passed" || !strings.Contains(summary, want) {
+			t.Errorf("title %q, summary lacks %q:\n%s", title, want, summary)
+		}
+	}
+}
+
+// A reset time that moves while the window doesn't reset, as GitHub gives
+// for a window with nothing used yet, doesn't make the calls unknown.
+func TestRunAPIResetMovesWithoutResetting(t *testing.T) {
+	f := newFakeGitHub(t)
+	r, _ := budgetRun(t, f, now, time.Minute)
+	f.onSeq("GET /rate_limit", 200, limitsJSON(0, 0, now.Add(time.Hour)), limitsJSON(0, 0, now.Add(time.Hour)),
+		limitsJSON(10, 600, now.Add(time.Hour+time.Minute)))
+	r.Do(ctx)
+	_, title, summary := checkOutput(t, f)
+	if title != "Passed, over budget" || !strings.Contains(summary, "| GraphQL | 600 of 5000 (12.0%) | 5% |") {
 		t.Errorf("title %q, summary:\n%s", title, summary)
 	}
 }

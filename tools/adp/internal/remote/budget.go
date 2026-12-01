@@ -47,9 +47,11 @@ type Measure struct {
 	TimeFrom string
 	Waited   time.Duration
 	// Core and GraphQL are the API calls of the suite's span; APIKnown is
-	// false when they couldn't be read.
+	// false when they couldn't be read, and APIUnknown then says why, when
+	// it isn't an error the run logged.
 	Core, GraphQL Share
 	APIKnown      bool
+	APIUnknown    string
 	// NotAlone says why the API calls aren't the suite's alone, such as
 	// another run that overlapped it; "" when they are. Only an API overrun
 	// that is the suite's alone counts.
@@ -114,6 +116,9 @@ func (m Measure) Table() string {
 			fmt.Fprintf(&sb, ", less %s waiting to start", m.Waited.Round(time.Second))
 		}
 		sb.WriteString(".")
+	}
+	if m.APIUnknown != "" {
+		fmt.Fprintf(&sb, " API calls not measured: %s.", m.APIUnknown)
 	}
 	if m.APIKnown {
 		sb.WriteString(" API calls are of the runner App installation's hourly quotas, from before the run's setup for its first suite.")
@@ -184,13 +189,17 @@ func (r *Run) apiMeasure(ctx context.Context, m *Measure, before, after *limits)
 	if before == nil || after == nil {
 		return
 	}
+	// A window resets at its reset time. Before it does, GitHub may move a
+	// window's reset time, such as when nothing has been used in it, so
+	// that alone isn't a reset.
+	reset := func(b, a limit) bool { return a.Used < b.Used || !after.At.Before(time.Unix(b.Reset, 0)) }
+	if reset(before.Core, after.Core) || reset(before.GraphQL, after.GraphQL) {
+		m.APIUnknown = "the hourly window reset during the suite"
+		return
+	}
 	m.APIKnown = true
 	m.Core = Share{after.Core.Used - before.Core.Used, after.Core.Limit}
 	m.GraphQL = Share{after.GraphQL.Used - before.GraphQL.Used, after.GraphQL.Limit}
-	if after.Core.Reset != before.Core.Reset || after.GraphQL.Reset != before.GraphQL.Reset || m.Core.Used < 0 || m.GraphQL.Used < 0 {
-		m.NotAlone = "the hourly window reset during the suite"
-		return
-	}
 	m.NotAlone = r.overlapping(ctx, before.At, after.At)
 }
 

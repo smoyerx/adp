@@ -33,7 +33,7 @@ The setup-go cache never hits a PR's first push: a PR can read only its own cach
 
 `adp-remote`'s own setup sends about 30 REST requests. Three or four PR runs and a release run in one hour exhaust the GraphQL quota, as they did to `v0.1.0-rc.1`'s gate.
 
-**A contract run** takes about 6 minutes of tests, run one after another, and about 6.5 minutes on the runner. Most of it waits on GitHub: `TestCheckRerunsOnEdited` (88 s) and `TestRulesetGatesOnLatestRun` (63 s) wait for the stub `adp-check` after each edit; the cross-reference and closing-keyword tests wait 15 to 35 s each for the timeline. When GitHub rate-limits it, a single test has taken 461 s and 675 s, retrying each minute. Its API calls were never recorded: S1's PR adds them here, from an on-demand run of both suites before any cut.
+**A contract run** takes about 6 minutes of tests, run one after another, and about 6.5 minutes on the runner. Most of it waits on GitHub: `TestCheckRerunsOnEdited` (88 s) and `TestRulesetGatesOnLatestRun` (63 s) wait for the stub `adp-check` after each edit; the cross-reference and closing-keyword tests wait 15 to 35 s each for the timeline. When GitHub rate-limits it, a single test has taken 461 s and 675 s, retrying each minute. Its API calls were never recorded until S1's PR measured them, in an on-demand run of both suites on its head, `c6c7d37`, before any cut, on 2026-12-01: the contract suite took 8 min 0 s on the runner, with 123 REST requests (2.5% of 5,000) and 151 GraphQL points (3.0%), its calls the suite's alone.
 
 ### Measuring a run against its budget
 

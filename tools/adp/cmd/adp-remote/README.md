@@ -126,7 +126,7 @@ Before it creates anything, a run checks this configuration: every variable and 
 
 ## What a run sets up
 
-`adp-remote.yml` first builds the commit under test as a test build, with `goreleaser release --snapshot --clean` and the GoReleaser the root `mise.toml` pins, and uploads its archives and `checksums.txt` as its run's artifact `adp-dist`, kept for a day. It passes that run's id to the runner as `build_run` (ADR `3-remote-tier-gets-builds-as-workflow-artifacts`).
+`adp-remote.yml` first builds the commit under test as a test build, with `goreleaser release --snapshot --clean` and the GoReleaser the root `mise.toml` pins, and uploads its archives and `checksums.txt` as its run's artifact `adp-dist`, kept for a day. It passes that run's id to the runner as `build_run` (ADR `3-remote-tier-gets-builds-as-workflow-artifacts`). It restores Go's module and build caches from the newest cache for its OS and Go version, such as the weekly run's on the default branch, so a PR's first push doesn't build cold, and saves its own, keyed by its commit.
 
 `adp-remote run`, in this order:
 

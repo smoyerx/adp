@@ -40,9 +40,9 @@ const pageSize = 100
 // IssuesPerQuery is how many issues one query reads by number. GitHub
 // refuses a query that could return more than 500,000 nodes, and each
 // number, with its own and its parent's sub-issues and their labels and
-// assignees, could return 2 × (1+100+10+100×111) = 22,422, so a batch
-// could return 448,440 (design.md, The GitHub reader, Paging). The contract
-// suite sends a batch of this size.
+// assignees, could return 2 × (1+100+10+20×111) = 4,662, so a batch could
+// return 93,240 (#1's design, The GitHub reader, Paging, with #204's pages
+// of SubIssuesPerPage). The contract suite sends a batch of this size.
 const IssuesPerQuery = 20
 
 func (r *Reader) vars() map[string]any {
@@ -131,7 +131,14 @@ const issueFields = `fragment issueFields on Issue {
   assignees(first: 10) { nodes { login } }
 }`
 
-const subIssuesConn = `subIssues(first: 100) { pageInfo { hasNextPage endCursor } nodes { ...issueFields } }`
+// SubIssuesPerPage is how many sub-issues one page reads. GitHub charges a
+// query by the most nodes its pages could return, so a page of 20, not
+// 100, cuts what reading a change costs, and a change with more slices
+// costs one more query per 20 (#204's design, A PR's live run within its
+// budget).
+const SubIssuesPerPage = 20
+
+var subIssuesConn = fmt.Sprintf(`subIssues(first: %d) { pageInfo { hasNextPage endCursor } nodes { ...issueFields } }`, SubIssuesPerPage)
 
 type pageInfo struct {
 	HasNextPage bool
@@ -228,8 +235,9 @@ func (r *Reader) byNumber(ctx context.Context, numbers []int, b *builder) ([]mod
 
 // LabeledPerPage is how many open issues one page of the list by label
 // reads. Each, with its labels and assignees and its sub-issues', could
-// return 1+100+10+100×111 = 11,211 nodes, so a page of 448,440 stays under
-// GitHub's limit of 500,000 (design.md, The GitHub reader, Paging). GitHub
+// return 1+100+10+20×111 = 2,331 nodes, so a page of 93,240 stays under
+// GitHub's limit of 500,000 (#1's design, The GitHub reader, Paging, with
+// #204's pages of SubIssuesPerPage). GitHub
 // caps an issue at 10 assignees, so they need no paging. The contract suite sends a page
 // of this size.
 const LabeledPerPage = 40
@@ -335,10 +343,10 @@ func (r *Reader) followPages(ctx context.Context, b *builder) error {
 	for len(b.pendingSubs) > 0 {
 		p := b.pendingSubs[0]
 		b.pendingSubs = b.pendingSubs[1:]
-		const q = `query($id: ID!, $after: String!) {
-  node(id: $id) { ... on Issue { subIssues(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { ...issueFields } } } }
+		q := fmt.Sprintf(`query($id: ID!, $after: String!) {
+  node(id: $id) { ... on Issue { subIssues(first: %d, after: $after) { pageInfo { hasNextPage endCursor } nodes { ...issueFields } } } }
 }
-` + issueFields
+`, SubIssuesPerPage) + issueFields
 		var resp struct {
 			Node struct{ SubIssues subIssueConn }
 		}

@@ -62,6 +62,27 @@ func node(id string, n int, body, labelConn string) string {
 
 func itoa(n int) string { b, _ := json.Marshal(n); return string(b) }
 
+// subIssuePages checks that every page of sub-issues the reader asked for,
+// by label, by number or as a follow-up, is SubIssuesPerPage long: a
+// smaller page costs fewer GraphQL points (#204's design, A PR's live run
+// within its budget).
+func subIssuePages(t *testing.T, queries []string) {
+	t.Helper()
+	want := fmt.Sprintf("subIssues(first: %d", SubIssuesPerPage)
+	seen := false
+	for _, q := range queries {
+		if n := strings.Count(q, "subIssues("); n > 0 {
+			seen = true
+			if strings.Count(q, want) != n {
+				t.Errorf("a page of sub-issues isn't %d long: %s", SubIssuesPerPage, q)
+			}
+		}
+	}
+	if !seen {
+		t.Error("the reader asked for no sub-issues")
+	}
+}
+
 func TestIssuesWithPaging(t *testing.T) {
 	c := &fakeClient{t: t, responses: []fakeResponse{
 		{match: "i8: issueOrPullRequest", data: `{"repository":{"i8":{"__typename":"Issue",` +
@@ -88,6 +109,7 @@ func TestIssuesWithPaging(t *testing.T) {
 		}
 		t.Errorf("Issues didn't build the expected facts")
 	}
+	subIssuePages(t, c.queries)
 }
 
 func TestIssuesNotAnIssue(t *testing.T) {
@@ -310,6 +332,7 @@ func TestOverviewWithPaging(t *testing.T) {
 			t.Errorf("a page by label isn't %d issues: %s", LabeledPerPage, q)
 		}
 	}
+	subIssuePages(t, c.queries)
 }
 
 // A request that fails partway fails the whole read (E3).

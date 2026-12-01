@@ -70,7 +70,7 @@ Every kind of run has a budget, a design target of time and of API calls:
 
 | Run | Time | API calls, of each hourly quota |
 |---|---|---|
-| A PR's live run, and a release run | at most 3 minutes, from the home workflow's start to the `adp-live` or `adp-release-live` check's completion | at most 5% |
+| A PR's live run, and a release run | at most 3 minutes, from the home workflow's start to the `adp-live` check's completion, or from the `adp-release-live` check's creation to its completion | at most 5% |
 | A contract run | at most 10 minutes, on the runner | at most 25% |
 
 - **The API-call shares** are of the runner App installation's hourly quota, REST and GraphQL each. So about 20 PR runs fit in an hour alongside a contract run, and a contract run is rare: weekly, on a PR that changes the suite, or on demand.

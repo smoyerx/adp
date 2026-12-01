@@ -76,6 +76,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status. (Needs attention; #32's spec §2.3)
 
+**Run budget** — The time and API calls a kind of remote-tier run is designed to stay within, such as a PR's live run. A design target, never a gate: a run over budget passes or fails on its tests alone, and on the default branch it raises an alert. *Avoid:* limit and quota, which are GitHub's. (#204's spec §2.2)
+
 **Runner repository** — The repository in the test organization where every remote-tier run executes, holding the tier's write credentials. It is never marked, and never deleted by the tier. It is configuration, never named in ADP's code. Contrast *home repository* and *throwaway repository*. (#51's design)
 
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*. (CLI spec §3)

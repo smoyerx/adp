@@ -1,6 +1,6 @@
 # Live tests
 
-The live tests run every `adp` command on live GitHub, against a remote run's throwaway repository (spec §3.9 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, §3.7 of `tools/adp/docs/changes/32-adp-skill-bundle-and-ticket-handling-skills/spec.md`, and §3.6 of `tools/adp/docs/changes/54-adp-skills-for-specs-designs-adrs-and-tickets/spec.md`). They're in the remote tier, and run only in a remote run (`cmd/adp-remote/README.md`).
+The live tests run every `adp` command on live GitHub, against a remote run's throwaway repository (spec §3.9 of `tools/adp/docs/changes/1-adp-cli-read-only-status-queries/spec.md`, §3.7 of `tools/adp/docs/changes/32-adp-skill-bundle-and-ticket-handling-skills/spec.md`, and §3.6 of `tools/adp/docs/changes/54-adp-skills-for-specs-designs-adrs-and-tickets/spec.md`). They're in the remote tier, and run only in a remote run: on PRs that change ADP, weekly on the default branch, in the release gate, and on demand (`cmd/adp-remote/README.md`, When it runs).
 
 - **E6, W1 and #54's W7.** Every command answers with a token that can only read: the read commands, and the skill commands (`adp quickfix`, `adp capture`, `adp implement`, `adp closeout`, `adp abandon`, `adp adr`, `adp spec`, `adp design`, `adp tickets`) without `--apply`, which print their write plans.
 - **W2.** With that token, `adp implement 2 --apply`, naming exactly its write plan's writes, fails with `write-failed`, saying GitHub refused the write, and #2's labels and assignees are unchanged.

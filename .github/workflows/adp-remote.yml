@@ -14,7 +14,8 @@
 #   pins the GoReleaser that builds it; and
 #   contract if it changes the contract suite. Each suite not run is posted
 #   as passed, "Not needed", so both checks are always posted.
-# - schedule, weekly: contract, on the default branch's head.
+# - schedule, weekly: live and contract, in one run, on the default
+#   branch's head.
 # - schedule, daily: the sweep, which deletes the marked repositories that
 #   failed or interrupted runs left behind. It posts no check.
 # - workflow_dispatch: the suites given, for the commit given, or sweep.
@@ -22,7 +23,9 @@
 #   the tagged commit, installing the release's own build from the calling
 #   run instead of building one, with checks named adp-release-<suite>.
 # - check_run completed: the alert job, when a contract run of the default
-#   branch's head fails; the release job, when an adp-release-* check
+#   branch's head fails, or when a remote run's check of the default
+#   branch's head, or a release run's, completes over its run budget; the
+#   release job, when an adp-release-* check
 #   completes, which publishes or deletes the release's draft (ADR
 #   204-release-gate-reads-contract-result).
 name: adp-remote
@@ -66,8 +69,8 @@ on:
     # The sweep. github.event.schedule tells it from the weekly run.
     - cron: "43 4 * * *"
   # Every completed check on this repository starts this workflow; for all
-  # but a failed adp-contract or an adp-release-* check, every job is
-  # skipped, which uses no minutes.
+  # but a failed adp-contract, a remote run's check over budget or an
+  # adp-release-* check, every job is skipped, which uses no minutes.
   check_run:
     types: [completed]
 
@@ -86,7 +89,7 @@ jobs:
     env:
       RUNNER: ${{ vars.ADP_REMOTE_RUNNER }}
       INPUT_COMMIT: ${{ inputs.commit || github.event.pull_request.head.sha || github.sha }}
-      INPUT_SUITES: ${{ inputs.suites || (github.event.schedule == '43 4 * * *' && 'sweep') || 'contract' }}
+      INPUT_SUITES: ${{ inputs.suites || (github.event.schedule == '43 4 * * *' && 'sweep') || 'live,contract' }}
       # Given only by workflow_call: the calling run holds the build.
       BUILD_RUN: ${{ inputs.build_run }}
       CHECK_PREFIX: ${{ inputs.release && 'adp-release-' || 'adp-' }}
@@ -282,15 +285,23 @@ jobs:
           fi
 
   # Alerts someone when a contract run of the default branch's head fails,
-  # as a scheduled run does, by a test failure or an infrastructure failure.
-  # It compares the check's commit with the default branch's head when the
-  # check completes, so a merge during the run means no alert. It uses this
-  # workflow's own token: the dispatch App has no access to issues.
+  # as a scheduled run does, by a test failure or an infrastructure failure;
+  # and, separately, when a remote run's check of the default branch's head,
+  # or a release run's, completes over its run budget, its title ending in
+  # ", over budget" (#204's design, The over-budget alert). Each compares
+  # the check's commit with the default branch's head when the check
+  # completes, so a merge during the run means no alert; a release run's
+  # overrun alerts whatever the head. It uses this workflow's own token:
+  # the dispatch App has no access to issues.
   alert:
     if: >-
-      github.event_name == 'check_run' &&
-      github.event.check_run.name == 'adp-contract' &&
-      github.event.check_run.conclusion == 'failure'
+      github.event_name == 'check_run' && (
+        (github.event.check_run.name == 'adp-contract' &&
+         github.event.check_run.conclusion == 'failure') ||
+        ((github.event.check_run.name == 'adp-live' ||
+          github.event.check_run.name == 'adp-contract' ||
+          github.event.check_run.name == 'adp-release-live') &&
+         endsWith(github.event.check_run.output.title, ', over budget')))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -303,6 +314,9 @@ jobs:
       TITLE: Scheduled contract run failed
     steps:
       - name: Open or comment on the alert issue
+        if: >-
+          github.event.check_run.name == 'adp-contract' &&
+          github.event.check_run.conclusion == 'failure'
         run: |
           head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$DEFAULT" --jq .sha)
           if [ "$SHA" != "$head" ]; then
@@ -318,6 +332,24 @@ jobs:
           else
             gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
           fi
+      # The over-budget alert: adp-remote alert reads the event, and opens
+      # or comments on "<check> over its run budget". It runs from the
+      # default branch, the commit a check_run event's run checks out.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: endsWith(github.event.check_run.output.title, ', over budget')
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        if: endsWith(github.event.check_run.output.title, ', over budget')
+        with:
+          go-version-file: tools/adp/go.mod
+          cache: false
+      - name: Open or comment on the over-budget issue
+        if: endsWith(github.event.check_run.output.title, ', over budget')
+        working-directory: tools/adp
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: go run ./cmd/adp-remote alert
 
   # The release gate's end (ADR 204-release-gate-reads-contract-result).
   # When adp-release-live on a commit has completed, it publishes each draft

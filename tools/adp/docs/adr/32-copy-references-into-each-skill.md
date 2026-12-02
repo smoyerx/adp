@@ -1,6 +1,6 @@
 ---
-status: accepted
-superseded_by: null
+status: superseded
+superseded_by: ADR-209-copy-references-and-vocabulary-into-each-skill
 ---
 # Build self-contained skills by copying the shared references into each
 

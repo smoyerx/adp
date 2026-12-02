@@ -6,6 +6,8 @@ Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each te
 
 **ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed. (Issue kinds)
 
+**ADP's vocabulary** — The glossary's terms that what ships uses: the skills, the shared references and the `adp` CLI's output. The bundle carries only these, as each skill's `references/glossary.md`; every other term is for developing ADP only. *Avoid:* project glossary, which is the whole scope glossary.
+
 **ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any scope. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited. (Naming, ADR template, Frontmatter)
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, `implement`'s plan and review; never a gate. (Interviewing)

@@ -24,7 +24,7 @@ A request that names no number and isn't about ADRs gets the overview. `<N>` may
 
 ## 2. Run it and read the answer
 
-Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). Look up terms in [`references/glossary.md`](references/glossary.md). On an `error`, follow [Errors](references/cli.md#errors).
+Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). On an `error`, follow [Errors](references/cli.md#errors).
 
 ## 3. Present it
 

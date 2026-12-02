@@ -47,8 +47,118 @@ func sharedFiles(t *testing.T) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	files["references/glossary.md"] = glossary
+	vocabulary, err := bundle.Vocabulary(glossary)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files["references/glossary.md"] = vocabulary
 	return files
+}
+
+// glossarySections splits the source glossary at its two section headings,
+// returning the entries of each, one paragraph each, in order.
+func glossarySections(t *testing.T) (vocabulary, developing []string) {
+	t.Helper()
+	data, err := fs.ReadFile(adp.Source, "docs/glossary.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := string(data)
+	i := strings.Index(s, "\n## ADP's vocabulary\n")
+	j := strings.Index(s, "\n## For developing ADP\n")
+	if i < 0 || j < i {
+		t.Fatal("docs/glossary.md doesn't have its two sections in order")
+	}
+	entries := func(section string) []string {
+		var out []string
+		for _, p := range strings.Split(section, "\n\n") {
+			if p = strings.TrimSpace(p); strings.HasPrefix(p, "**") {
+				out = append(out, p)
+			}
+		}
+		return out
+	}
+	vocabulary, developing = entries(s[i:j]), entries(s[j:])
+	if len(vocabulary) == 0 || len(developing) == 0 {
+		t.Fatalf("docs/glossary.md has %d vocabulary entries and %d for developing ADP; want some of each", len(vocabulary), len(developing))
+	}
+	return vocabulary, developing
+}
+
+// B11: every built references/glossary.md holds every vocabulary entry, byte
+// for byte once stamped, and no entry for developing ADP only (#209's spec
+// §3.1).
+func TestB11VocabularyOnly(t *testing.T) {
+	vocabulary, developing := glossarySections(t)
+	out := buildReal(t)
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(out, e.Name(), "references", "glossary.md"))
+		if err != nil {
+			t.Errorf("%s: %v", e.Name(), err)
+			continue
+		}
+		got := string(data)
+		for _, v := range vocabulary {
+			v = strings.ReplaceAll(v, "{{adp-version}}", adp.Version())
+			if !strings.Contains(got, v+"\n") {
+				t.Errorf("%s/references/glossary.md lacks the entry %.60q", e.Name(), v)
+			}
+		}
+		for _, d := range developing {
+			term := d[:strings.Index(d[2:], "**")+4]
+			if strings.Contains(got, "\n"+term) {
+				t.Errorf("%s/references/glossary.md has %s, which is for developing ADP only", e.Name(), term)
+			}
+		}
+	}
+}
+
+// B13: a glossary entry the build can't place, one before the first section,
+// fails the build, naming the term, and writes nothing (#209's spec §3.1).
+func TestB13UnplacedEntry(t *testing.T) {
+	src := fixture(goodSkill)
+	src["docs/glossary.md"] = &fstest.MapFile{Data: []byte("# Glossary\n\n**Stray term** — Placed nowhere.\n\n" + string(fixtureGlossary()[len("# Glossary\n\n"):]))}
+	out := t.TempDir()
+	_, err := build(src, "9.9.9", out)
+	if err == nil || !strings.Contains(err.Error(), "Stray term") {
+		t.Fatalf("error %v, want one naming Stray term", err)
+	}
+	if entries, _ := os.ReadDir(out); len(entries) != 0 {
+		t.Errorf("wrote %d entries", len(entries))
+	}
+}
+
+// B14: each built references/glossary.md opens as ADP's vocabulary, naming no
+// tools/adp path and no ADP issue before its first entry (#209's spec §3.1).
+func TestB14VocabularyOpening(t *testing.T) {
+	out := buildReal(t)
+	issue := regexp.MustCompile(`#\d`)
+	entries, err := os.ReadDir(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		data, err := os.ReadFile(filepath.Join(out, e.Name(), "references", "glossary.md"))
+		if err != nil {
+			t.Errorf("%s: %v", e.Name(), err)
+			continue
+		}
+		s := string(data)
+		if !strings.HasPrefix(s, "# ADP's vocabulary\n") {
+			t.Errorf("%s/references/glossary.md starts %.40q, want # ADP's vocabulary", e.Name(), s)
+		}
+		opening := s
+		if i := strings.Index(s, "\n**"); i >= 0 {
+			opening = s[:i]
+		}
+		if strings.Contains(opening, "tools/adp") || issue.MatchString(opening) {
+			t.Errorf("%s/references/glossary.md's opening names a tools/adp path or an ADP issue:\n%s", e.Name(), opening)
+		}
+	}
 }
 
 // B1: one directory per skill, each with SKILL.md and a references/ holding
@@ -289,9 +399,11 @@ func fixture(skill string) fstest.MapFS {
 // file uses it.
 func fixtureGlossary() []byte {
 	var b strings.Builder
+	b.WriteString("# Glossary\n\n## ADP's vocabulary\n\n")
 	for _, w := range nonCodes {
 		b.WriteString("`" + w + "`\n")
 	}
+	b.WriteString("\n## For developing ADP\n")
 	return []byte(b.String())
 }
 
@@ -514,7 +626,7 @@ func TestCitedCodeSpans(t *testing.T) {
 	src := fstest.MapFS{
 		"skills/adp-x/SKILL.md": {Data: []byte(goodSkill + "\nRun `adp-x`, see `103-spec` and `--skill-version`.\n\n```text\nnot-a-code\n```\n\nIt gives `pr-refused`, or `made-up-code`.\n")},
 		"references/cli.md":     {Data: []byte("Spans like `idempotency-via-request-hash`.\n")},
-		"docs/glossary.md":      {Data: []byte("glossary\n")},
+		"docs/glossary.md":      {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
 	}
 	errs := checkCodes(src, []string{"pr-refused"}, []string{"idempotency-via-request-hash"})
 	want := "skills/adp-x/SKILL.md:15: `made-up-code` isn't a code the CLI gives. Fix it, or if it isn't a code, add it to adp-bundle's non-code list"

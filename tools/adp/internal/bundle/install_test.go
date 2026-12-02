@@ -21,7 +21,7 @@ func skillSrc(name string) string {
 func source(names ...string) fstest.MapFS {
 	src := fstest.MapFS{
 		"references/cli.md": {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
-		"docs/glossary.md":  {Data: []byte("# Glossary\n")},
+		"docs/glossary.md":  {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
 	}
 	for _, n := range names {
 		src["skills/"+n+"/SKILL.md"] = &fstest.MapFile{Data: []byte(skillSrc(n))}

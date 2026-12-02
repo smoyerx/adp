@@ -6,6 +6,7 @@
 //	adp-remote finish --commit <sha> --check-runs live=<id>,contract=<id>
 //	adp-remote sweep
 //	adp-remote gate --commit <sha>
+//	adp-remote alert
 //
 // run downloads the build of adp that the home repository's run
 // --build-run made, installs its skills, creates the run's throwaway
@@ -20,7 +21,11 @@
 // posts the release's adp-release-contract check on the tagged commit: the
 // contract suite's latest result on the default branch, and any open
 // alert issue (remote.Gate). It reads only GITHUB_REPOSITORY,
-// GITHUB_TOKEN and GITHUB_API_URL, never the runner's configuration. Every
+// GITHUB_TOKEN and GITHUB_API_URL, never the runner's configuration. alert,
+// which adp-remote.yml's alert job runs in the home repository with its own
+// token when a remote run's check completes over budget, opens or comments
+// on that check's over-budget issue (remote.Alert), reading the event from
+// GITHUB_EVENT_PATH and the same variables as gate. Every
 // GitHub call retries on rate limits (remote.Retrier). Each check's summary
 // gives its suite's time and API calls against its budget (remote.Budgets).
 // README.md has the one-time setup and the configuration.
@@ -46,7 +51,7 @@ func main() {
 }
 
 func usage() int {
-	fmt.Fprintln(os.Stderr, "usage: adp-remote run --commit <sha> --build-run <id> --check-runs <suite>=<id>[,...]\n       adp-remote finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep\n       adp-remote gate --commit <sha>")
+	fmt.Fprintln(os.Stderr, "usage: adp-remote run --commit <sha> --build-run <id> --check-runs <suite>=<id>[,...]\n       adp-remote finish --commit <sha> --check-runs <suite>=<id>[,...]\n       adp-remote sweep\n       adp-remote gate --commit <sha>\n       adp-remote alert")
 	return 2
 }
 
@@ -73,6 +78,12 @@ func completedFile() string {
 func run(args []string) int {
 	if len(args) > 0 && args[0] == "gate" {
 		return gate(args[1:])
+	}
+	if len(args) > 0 && args[0] == "alert" {
+		if len(args) > 1 {
+			return usage()
+		}
+		return alert()
 	}
 	if len(args) == 0 || (args[0] != "run" && args[0] != "finish" && args[0] != "sweep") {
 		return usage()
@@ -143,6 +154,45 @@ func run(args []string) int {
 	return 0
 }
 
+// homeAPI gives the home repository, its API and its token's auth, from
+// the workflow's environment, as gate and alert read it.
+func homeAPI(cmd string) (repo, auth string, api *remote.API, ok bool) {
+	repo, token := os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_TOKEN")
+	if repo == "" || token == "" {
+		fmt.Fprintf(os.Stderr, "adp-remote %s: GITHUB_REPOSITORY and GITHUB_TOKEN must be set\n", cmd)
+		return "", "", nil, false
+	}
+	apiURL := os.Getenv("GITHUB_API_URL")
+	if apiURL == "" {
+		apiURL = "https://api.github.com"
+	}
+	return repo, "token " + token, &remote.API{BaseURL: apiURL, HTTP: &http.Client{Transport: transport()}}, true
+}
+
+// alert raises the over-budget alert for the check_run event the workflow
+// was started by, if it calls for one.
+func alert() int {
+	repo, auth, api, ok := homeAPI("alert")
+	if !ok {
+		return 1
+	}
+	data, err := os.ReadFile(os.Getenv("GITHUB_EVENT_PATH"))
+	if err == nil {
+		var ev remote.AlertEvent
+		if ev, err = remote.ParseAlertEvent(data); err == nil {
+			ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+			defer stop()
+			var did string
+			if did, err = remote.Alert(ctx, api, auth, repo, ev); err == nil {
+				fmt.Println(did)
+				return 0
+			}
+		}
+	}
+	fmt.Fprintln(os.Stderr, "adp-remote alert:", err)
+	return 1
+}
+
 // gate posts the release's contract verdict on --commit, and fails when
 // the verdict did, so the release workflow builds nothing.
 func gate(args []string) int {
@@ -151,21 +201,15 @@ func gate(args []string) int {
 	if err := fl.Parse(args); err != nil || fl.NArg() > 0 || *commit == "" {
 		return usage()
 	}
-	repo, token := os.Getenv("GITHUB_REPOSITORY"), os.Getenv("GITHUB_TOKEN")
-	if repo == "" || token == "" {
-		fmt.Fprintln(os.Stderr, "adp-remote gate: GITHUB_REPOSITORY and GITHUB_TOKEN must be set")
+	repo, auth, api, ok := homeAPI("gate")
+	if !ok {
 		return 1
-	}
-	apiURL := os.Getenv("GITHUB_API_URL")
-	if apiURL == "" {
-		apiURL = "https://api.github.com"
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	api := &remote.API{BaseURL: apiURL, HTTP: &http.Client{Transport: transport()}}
-	v := remote.Gate(ctx, api, "token "+token, repo)
+	v := remote.Gate(ctx, api, auth, repo)
 	fmt.Printf("%s: %s\n\n%s\n", remote.GateCheck, v.Title, v.Summary)
-	if err := remote.PostGate(ctx, api, "token "+token, repo, *commit, v); err != nil {
+	if err := remote.PostGate(ctx, api, auth, repo, *commit, v); err != nil {
 		fmt.Fprintln(os.Stderr, "adp-remote gate:", err)
 		return 1
 	}

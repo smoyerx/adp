@@ -10,7 +10,7 @@ adp-remote.yml  --workflow_dispatch-->  runner repository: adp-runner.yml
   the release gate
   builds the test build: adp-dist         go run ./cmd/adp-remote run ...
   creates the checks, queued                downloads adp-dist, installs it,
-  check_run jobs: opens the alert,          creates adp-run-<id>, sets it up,
+  check_run jobs: opens the alerts,         creates adp-run-<id>, sets it up,
     publishes or deletes a draft
        <--------- completes the checks --   runs the suites, deletes it
 ```
@@ -19,15 +19,19 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 
 ## When it runs
 
-`adp-remote.yml` runs the live tests (`internal/live/README.md`):
+`adp-remote.yml` runs the live tests (`internal/live/README.md`) and the contract suite (`internal/contract/README.md`):
 
-- **On a PR that changes ADP,** `tools/adp/**` other than its docs, `tools/adp/docs/`, except `docs/glossary.md`, which the build embeds, the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`, or the root `mise.toml`, which pins the GoReleaser that builds it, for the PR's head commit. Its check, `adp-live`, is meant to be required: the home repository's ruleset may require it, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
-- **On demand,** as below.
+| Run | Suites | Gates |
+|---|---|---|
+| A PR that changes ADP | Live | Merging: `adp-live` is meant to be required |
+| A PR that changes the contract suite | Contract, too, after the live suite | Nothing: `adp-contract` is informational |
+| Weekly, on Mondays, on the default branch's head | Live and contract | Nothing; a failed contract run, or a run over budget, alerts (below) |
+| A release tag | Live, on the draft's artifacts | The release (below) |
+| On demand | As asked | Nothing |
 
-It runs the contract suite (`internal/contract/README.md`):
-
-- **On a PR that changes the suite,** `tools/adp/internal/contract/**`, for the PR's head commit. Its result is informational, never meant to be required. On every other PR, `adp-contract` is posted as passed, titled "Not needed".
-- **Weekly,** on Mondays, for the default branch's head.
+- **A PR changes ADP** when it changes `tools/adp/**` other than its docs, `tools/adp/docs/`, except `docs/glossary.md`, which the build embeds; the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`; or the root `mise.toml`, which pins the GoReleaser that builds it. The run is for the PR's head commit. The home repository's ruleset may require `adp-live`, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **A PR changes the contract suite** when it changes `tools/adp/internal/contract/**`. On every other PR, `adp-contract` is posted as passed, titled "Not needed".
+- **The weekly run** is the default branch's regular check of both suites, and of their run budgets.
 - **On demand,** as below.
 
 A PR that needs both gets one run, with the live tests first. PRs from forks get no run and no check.
@@ -44,6 +48,8 @@ The release never runs the contract suite. `.github/workflows/adp-release.yml` f
 It runs **the sweep daily,** from the default branch's head, and on demand. The sweep deletes each repository in the organization that carries the mark (below) and was created more than 6 hours ago: those that a failed or interrupted run left behind. A run never outlasts its job's 120-minute timeout, so the sweep never deletes a running run's repository, and it never deletes a repository without the mark. It posts no check: its log is in the runner repository's Actions.
 
 **The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. If that issue is already open, it comments on it instead. Close it once the cause is fixed. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
+
+**The over-budget alert.** When a check of a run for the default branch's head, `adp-live` or `adp-contract`, or a release run's `adp-release-live`, completes over its run budget (Run budgets, below), the workflow runs `adp-remote alert`. It opens an issue in the home repository titled "\<check\> over its run budget", such as "adp-contract over its run budget", giving the run, the suite, its measures and the budget. If that issue is already open, it comments on it instead. A PR's run, or any run whose commit is no longer the default branch's head when its check completes, raises no alert: its check's summary notes the overrun, and that's all. A release run alerts whatever the head. Close the issue once the creep is dealt with, or the budget is changed. It's separate from "Scheduled contract run failed", and never blocks a release.
 
 ## Running on demand
 
@@ -165,7 +171,7 @@ Every kind of run has a budget of time and API calls (#204's spec §2.2). A budg
 | Live: a PR's, scheduled or on-demand run, and a release run | at most 3 minutes | at most 5% |
 | Contract | at most 10 minutes | at most 25% |
 
-A run with both suites has both budgets, one for each suite. Each check's summary gives its suite's measures in a table against the budget, and a check that went over adds ", over budget" to its title, such as "Passed, over budget". `internal/remote/budget.go` holds the same numbers in code.
+A run with both suites has both budgets, one for each suite. Each check's summary gives its suite's measures in a table against the budget, and a check that went over adds ", over budget" to its title, such as "Passed, over budget", which raises the over-budget alert for a run of the default branch's head or a release run (When it runs, above). `internal/remote/budget.go` holds the same numbers in code.
 
 - **Time.** A live suite is timed from its home run's start, which includes building the test build, to the completion of its check. A release run is timed from its check's creation instead, since the release's local tier and draft come before it. A contract suite is timed by its `go test` on the runner. Time spent waiting to start, for quota or for the cap, isn't counted.
 - **API calls** are shares of the runner App installation's hourly quotas, REST and GraphQL each. The run reads `GET /rate_limit`, which costs nothing, before and after each suite, and takes the difference in what's used. The first suite's span starts before the run's setup, so the setup counts against it.

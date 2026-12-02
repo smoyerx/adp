@@ -47,9 +47,10 @@ func (s Skill) Paths() []string {
 }
 
 // Build builds every skill in src's skills/ at version: each skill's own
-// files, a copy of every file in the shared references/, and
-// docs/glossary.md as references/glossary.md (ADR
-// 32-copy-references-into-each-skill), with every {{adp-version}} stamped.
+// files, a copy of every file in the shared references/, and ADP's
+// vocabulary from docs/glossary.md as references/glossary.md (ADR
+// 209-copy-references-and-vocabulary-into-each-skill), with every
+// {{adp-version}} stamped.
 // Each skill is validated before and after stamping.
 func Build(src fs.FS, version string) (Bundle, error) {
 	entries, err := fs.ReadDir(src, "skills")
@@ -89,8 +90,9 @@ func Build(src fs.FS, version string) (Bundle, error) {
 
 // Assemble puts one skill together in memory, unstamped, at its built paths
 // under <name>/: the skill's own files, every file in the shared references/,
-// and docs/glossary.md as references/glossary.md. A skill file at a shared
-// path is an error (ADR 32-copy-references-into-each-skill).
+// and ADP's vocabulary from docs/glossary.md, by Vocabulary, as
+// references/glossary.md. A skill file at a shared path is an error (ADR
+// 209-copy-references-and-vocabulary-into-each-skill).
 func Assemble(src fs.FS, name string) (fstest.MapFS, error) {
 	files := fstest.MapFS{}
 	add := func(from, to string) error {
@@ -118,9 +120,19 @@ func Assemble(src fs.FS, name string) (fstest.MapFS, error) {
 	if err := walk("references", "references"); err != nil {
 		return nil, err
 	}
-	if err := add("docs/glossary.md", path.Join(name, "references", "glossary.md")); err != nil {
+	to := path.Join(name, "references", "glossary.md")
+	if _, ok := files[to]; ok {
+		return nil, fmt.Errorf("skills/%s has its own references/glossary.md, which the build writes", name)
+	}
+	glossary, err := fs.ReadFile(src, "docs/glossary.md")
+	if err != nil {
 		return nil, err
 	}
+	vocabulary, err := Vocabulary(glossary)
+	if err != nil {
+		return nil, fmt.Errorf("docs/glossary.md: %w", err)
+	}
+	files[to] = &fstest.MapFile{Data: vocabulary, Mode: 0o644}
 	return files, nil
 }
 

@@ -1,13 +1,8 @@
 # Agentic Development Protocol
 
-This repo is for designing, developing, and documenting the Agentic Development Protocol (ADP).
+This repository develops the Agentic Development Protocol (ADP), a workflow in which agents do development work through GitHub issues and PRs, and humans approve each step. ADP is a set of Agent Skills, named `adp-*`, and the `adp` CLI they run. Everything ADP has lives in `tools/adp`, and this repository uses ADP for its own work.
 
-- ADP is a structured methodology for guiding autonomous agents through complex development tasks.
-- ADP uses GitHub Issues and Pull Requests (PRs) for traceability, coordination, collaboration and human oversight.
-- ADP is a minimalistic monorepo-native workflow for medium sized development teams.
-- ADP is implemented as a collection of Agent Skills.
-
-The high-level specification for the initial version of ADP is documented in tools/adp/docs/adp.md.
+In ADP's terms, `tools/adp/docs/adp.md` is this repository's founding document.
 
 ## References
 

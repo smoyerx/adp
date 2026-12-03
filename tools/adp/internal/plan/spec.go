@@ -59,13 +59,15 @@ func SpecDocs(paths []string, scope string) (string, error) {
 // Spec is adp spec's write plan for issue n, or for no issue when n is 0
 // (#54's spec §2.4). title is --title, given only with no issue; docs is
 // <docs>, from SpecDocs, or "" when it isn't known: with no issue and no
-// --scope. f.Paths must be read whenever docs isn't "". The evidence is nil
-// when the input isn't taken.
-func Spec(f *model.Facts, n int, title, docs string) WritePlan {
+// --scope. scoped is whether --scope was given: only then is a missing
+// <docs> a warning, since with none the scope isn't settled yet. f.Paths
+// must be read whenever docs isn't "". The evidence is nil when the input
+// isn't taken.
+func Spec(f *model.Facts, n int, title, docs string, scoped bool) WritePlan {
 	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
 	take := func(ev *SpecEvidence) {
 		p.Spec = ev
-		if docs != "" && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, docs) }) {
+		if scoped && docs != "" && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, docs) }) {
 			p.Warnings = append(p.Warnings, Warning{Code: WarningDocsMissing,
 				Message: fmt.Sprintf("%s doesn't exist on the default branch yet", docs), Assignees: []string{}, PRs: []int{}})
 		}

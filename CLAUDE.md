@@ -1,6 +1,6 @@
 # Agentic Development Protocol
 
-@README.md
+This repository develops the Agentic Development Protocol (ADP), a workflow in which agents do development work through GitHub issues and PRs, and humans approve each step. ADP is a set of Agent Skills, named `adp-*`, and the `adp` CLI they run. Everything ADP has lives in `tools/adp`, and this repository uses ADP for its own work.
 
 In ADP's terms, `tools/adp/docs/adp.md` is this repository's founding document.
 

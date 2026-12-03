@@ -82,7 +82,7 @@ The output is ready to paste into a PR's body:
 - **Each misrouted run:** its prompt, its expected skill and the skill it chose, or the call it made instead.
 - **What it ran on:** the harness and its version, the model, the competing set and the number of skills loaded, and the runs per prompt.
 
-The PR's reviewer reads it, guided by this rule: the must-fire and near-miss rates don't drop, and the must-stay-quiet rate stays at 0. With a few runs per prompt, one run can move a rate by chance. So the reviewer judges whether a drop is real, from the misrouted runs, and can ask for a rerun. The runner flags nothing.
+The PR's reviewer reads it, guided by this rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With a few runs per prompt, one run can move a rate by chance. So the reviewer judges whether a drop is real, from the misrouted runs, and can ask for a rerun. The runner flags nothing.
 
 ### 2.6 The reminder
 
@@ -142,7 +142,7 @@ Each row is an automated test in the local tier, named by its id, run offline ag
 
 1. Every row in §3 is a passing automated test in the local tier, named by its id.
 2. The prompt set has must-fire prompts for every adp-* skill, including requests an agent could do with `gh` alone, near-miss prompts for each overlap in §1, and a must-stay-quiet group.
-3. A full comparison of the default branch's skills against themselves, on the default competing set, has been run with Claude Code, and its output is in the body of the PR that delivers the runner.
+3. A full comparison of the default branch's skills against themselves, on the default competing set, has been run with Claude Code, and its output is in the body of the PR that delivers the prompt set.
 4. `tools/adp/CLAUDE.md` has the reminder, as §2.6 says.
 5. Nothing of the benchmark is in the bundle, a test tier or a GitHub workflow.
 6. The glossary has *Routing benchmark*, as §2.7 says.

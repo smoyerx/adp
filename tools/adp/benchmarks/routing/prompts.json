@@ -1,0 +1,18 @@
+[
+  {"query": "we're not doing #88 after all, the vendor dropped that API. can you shut that work down?", "should_trigger": true, "group": "must-fire", "expected": "adp-abandon"},
+  {"query": "for #120 we settled on keeping the cache in-process instead of redis. write that decision up properly", "should_trigger": true, "group": "must-fire", "expected": "adp-adr"},
+  {"query": "the release script sometimes double-tags if you run it twice fast. file that somewhere so we don't forget, I'm not touching it today", "should_trigger": true, "group": "must-fire", "expected": "adp-capture"},
+  {"query": "#57 merged, wrap it up", "should_trigger": true, "group": "must-fire", "expected": "adp-closeout"},
+  {"query": "the spec for #140 merged this morning, let's work out how we'd actually build it", "should_trigger": true, "group": "must-fire", "expected": "adp-design"},
+  {"query": "let's build #42", "should_trigger": true, "group": "must-fire", "expected": "adp-implement"},
+  {"query": "what's in flight right now? anything blocked or waiting on me?", "should_trigger": true, "group": "must-fire", "expected": "adp-list"},
+  {"query": "ok I'm happy with this branch, open a PR for it", "should_trigger": true, "group": "must-fire", "expected": "adp-pr"},
+  {"query": "the help text for the list command says 'recieve'. track that as a small fix and I'll knock it out", "should_trigger": true, "group": "must-fire", "expected": "adp-quickfix"},
+  {"query": "I want retries with backoff in the GitHub client, the rate limits keep biting us. can we start that as a proper change?", "should_trigger": true, "group": "must-fire", "expected": "adp-spec"},
+  {"query": "design for #150 is merged, go ahead and file its slice tickets", "should_trigger": true, "group": "must-fire", "expected": "adp-tickets"},
+  {"query": "jot this flaky test down so we don't lose it", "should_trigger": true, "group": "near-miss", "expected": "adp-capture", "among": ["adp-capture", "adp-quickfix", "adp-spec"]},
+  {"query": "we just agreed to drop Windows support for the installer. there's no ticket for it, but record the decision", "should_trigger": true, "group": "near-miss", "expected": "adp-quickfix", "among": ["adp-adr", "adp-quickfix"]},
+  {"query": "issue #61 is just a one-line typo in the README. pick it up and fix it", "should_trigger": true, "group": "near-miss", "expected": "adp-implement", "among": ["adp-implement", "adp-quickfix", "adp-spec"]},
+  {"query": "why does git say my branch has diverged?", "should_trigger": false, "group": "must-stay-quiet", "expected": null},
+  {"query": "add *.log to the .gitignore", "should_trigger": false, "group": "must-stay-quiet", "expected": null}
+]

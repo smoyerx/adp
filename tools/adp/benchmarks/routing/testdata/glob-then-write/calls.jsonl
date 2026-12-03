@@ -1,0 +1,2 @@
+{"tool_name":"Glob","tool_input":{"pattern":"**/*.md"}}
+{"tool_name":"Write","tool_input":{"file_path":"/tmp/fixture/docs/spec.md","content":"# Spec"}}

@@ -1,0 +1,73 @@
+# Routing benchmark
+
+The routing benchmark measures whether an agent picks the right adp-\* skill from its description. It gives each prompt in `prompts.json` to Claude Code several times, in two versions of the skills, and prints each group's rate before and after, ready to paste into a PR's body.
+
+It's a benchmark, not a test. A result holds only for the harness version, model and set of competing skills that ran it, so it gives rates, never pass or fail. No test tier and no workflow runs it, and it gates nothing. Its own logic is tested with `go test`, offline, against recorded runs in `testdata/`.
+
+## Running a comparison
+
+From `tools/adp`, logged in to Claude Code:
+
+```bash
+go run ./benchmarks/routing --before origin/main
+```
+
+That compares the skills at `origin/main` with the skills in the working tree. It runs the prompts of the affected skills, and the whole must-stay-quiet group. The Markdown goes to stdout, and progress to stderr. A run needs no GitHub and no API key: it runs `claude -p` with your own login.
+
+| Flag | Default | What it does |
+|---|---|---|
+| `--before <ref>` | required | The git ref of the skills before the change, such as `origin/main`. |
+| `--after <ref>` | the working tree | The git ref of the skills after the change. |
+| `--all` | off | Run every prompt, not only the affected skills' prompts. |
+| `--runs <n>` | 3 | How many times each prompt runs, in each version. |
+| `--max-turns <n>` | 10 | The agent's turn limit in each run. |
+| `--jobs <n>` | 4 | How many runs go at once. |
+| `--model <m>` | the harness's default | The model to run. |
+| `--out <dir>` | a new temporary directory | Where each run's settings, stream and hook log are kept. |
+
+- **The versions.** For a ref, the runner extracts the commit's `skills/`, `references/` and `docs/glossary.md`, and builds them with today's bundle code. For the working tree, it reads them from disk. Both are built with the same placeholder version, so only the source differs. If today's bundle code can't build a source, the comparison stops with the build's error.
+- **The affected skills.** A skill is affected when its `description` changed, or when it's new. Every adp-\* skill that an edited or new description names is also affected, in either version. A change to a skill's body affects nothing. If nothing is affected, the runner says so and runs nothing, and `--all` runs every prompt anyway.
+- **The order.** The two versions' runs alternate, so drift during a comparison falls on both alike.
+
+## A run
+
+Each run gets a new fixture: a git repository with one commit and no remote, holding the version's skills in `.claude/skills/`. Claude Code runs the prompt there with `--setting-sources project` and `--strict-mcp-config`. This is the default competing set: the fixture's adp-\* skills and the skills built into Claude Code, without your own skills, plugins or connectors.
+
+A `PreToolUse` hook, which is this program as `routing hook`, sees every tool call. Read, Glob and Grep run. Every other call is logged and blocked before it executes, whatever your own settings allow, and the run stops. So `gh` and `adp` never run.
+
+The run is scored by its first call that isn't Read, Glob or Grep. A Skill call counts as that skill. Any other call, such as `gh issue close` through Bash, counts as no skill. So does a run that ends without such a call, because it answered in prose or hit the turn limit. A run is correct when its skill is the expected one. For a must-stay-quiet prompt, it's correct when the skill isn't an adp-\* skill.
+
+## Reading the output
+
+- **The rates:** each group's correct runs out of its total, before and after. A dash means the comparison ran none of the group's prompts.
+- **Misrouted runs:** each run that wasn't correct, with its prompt, its expected skill, and the skill it chose. If it chose no skill, the row shows the call it made instead, or why it ended without one.
+- **Ran on:** the harness and its version, the model, the competing set and the number of skills loaded, the two versions, the prompts run, and the runs per prompt. If the runs report different models or harness versions, the comparison stops, since their rates wouldn't compare.
+
+The reviewer judges the result with one rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With a few runs per prompt, one run can move a rate by chance. So the reviewer judges whether a drop is real from the misrouted runs, and can ask for a rerun. The runner flags nothing.
+
+## The prompt set
+
+`prompts.json` is a JSON array. Each entry extends skill-creator's eval-set format, `{"query", "should_trigger"}`:
+
+```json
+[
+  {"query": "#57 merged, wrap it up", "should_trigger": true, "group": "must-fire", "expected": "adp-closeout"},
+  {"query": "jot this flaky test down so we don't lose it", "should_trigger": true, "group": "near-miss",
+   "expected": "adp-capture", "among": ["adp-capture", "adp-quickfix", "adp-spec"]},
+  {"query": "why does git say my branch has diverged?", "should_trigger": false, "group": "must-stay-quiet", "expected": null}
+]
+```
+
+- **`group`** is `must-fire`, `near-miss` or `must-stay-quiet`. `should_trigger` is `false` exactly for `must-stay-quiet`.
+- **`expected`** is an adp-\* skill in `skills/`, or `null` exactly for `must-stay-quiet`.
+- **`among`** appears only on a near-miss. It lists the skills whose descriptions overlap there, two or more, including `expected`.
+
+`go test` checks this format. It also checks that every adp-\* skill in `skills/` has must-fire prompts, so a new skill fails until it has some. It never checks results.
+
+### Writing prompts
+
+Write prompts the way people really ask: realistic, detailed and casual, as skill-creator's guidance says.
+
+- **Must fire:** an ADP request in plain prose, such as "let's build #42". Include requests an agent could do with `gh` alone, such as closing an issue or opening a PR. Those are the requests most likely to skip the skill.
+- **Near-miss:** a request on one side of an overlap between skills, such as `adp-capture` and `adp-quickfix`, which both start from a problem. Make it genuinely tricky, not an easy pick.
+- **Must stay quiet:** a request that isn't ADP work, such as a git question or a `.gitignore` edit. A skill that isn't an adp-\* skill may fire.

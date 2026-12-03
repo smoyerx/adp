@@ -1,0 +1,140 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+
+	"adp/internal/bundle"
+)
+
+// claudeAgent runs one prompt with Claude Code, in a new fixture, and keeps
+// the run's settings, stream and hook log in its own directory under out.
+type claudeAgent struct {
+	out string // the run logs' directory
+	exe string // this program, which serves as the hook
+}
+
+func (a claudeAgent) Run(ctx context.Context, spec RunSpec) (Recorded, error) {
+	runDir := filepath.Join(a.out, fmt.Sprintf("%s-p%02d-r%d", spec.Version.Label, spec.Index+1, spec.Run))
+	if err := os.MkdirAll(runDir, 0o755); err != nil {
+		return Recorded{}, err
+	}
+	calls := filepath.Join(runDir, "calls.jsonl")
+	if err := os.WriteFile(calls, nil, 0o644); err != nil {
+		return Recorded{}, err
+	}
+	settings, err := hookSettings(a.exe, calls)
+	if err != nil {
+		return Recorded{}, err
+	}
+	settingsPath := filepath.Join(runDir, "settings.json")
+	if err := os.WriteFile(settingsPath, settings, 0o644); err != nil {
+		return Recorded{}, err
+	}
+
+	fixture, err := os.MkdirTemp("", "adp-routing-fixture-")
+	if err != nil {
+		return Recorded{}, err
+	}
+	defer os.RemoveAll(fixture)
+	if err := makeFixture(fixture, spec.Version.Skills); err != nil {
+		return Recorded{}, fmt.Errorf("fixture: %w", err)
+	}
+
+	streamPath := filepath.Join(runDir, "stream.jsonl")
+	stream, err := os.Create(streamPath)
+	if err != nil {
+		return Recorded{}, err
+	}
+	cmd := exec.CommandContext(ctx, "claude", claudeArgs(spec, settingsPath)...)
+	cmd.Dir = fixture
+	var stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = stream, &stderr
+	runErr := cmd.Run()
+	if err := stream.Close(); err != nil {
+		return Recorded{}, err
+	}
+	if err := os.WriteFile(filepath.Join(runDir, "stderr.txt"), stderr.Bytes(), 0o644); err != nil {
+		return Recorded{}, err
+	}
+	rec := Recorded{}
+	if rec.Stream, err = os.ReadFile(streamPath); err != nil {
+		return Recorded{}, err
+	}
+	if rec.Calls, err = os.ReadFile(calls); err != nil {
+		return Recorded{}, err
+	}
+	// A run stopped at the turn limit exits non-zero, but has a result.
+	if runErr != nil && !bytes.Contains(rec.Stream, []byte(`"type":"result"`)) {
+		return Recorded{}, fmt.Errorf("claude: %v: %s (logs in %s)", runErr, strings.TrimSpace(stderr.String()), runDir)
+	}
+	return rec, nil
+}
+
+// claudeArgs is the command line of one run, on the default competing set.
+func claudeArgs(spec RunSpec, settings string) []string {
+	args := []string{"-p", spec.Prompt.Query, "--output-format", "stream-json", "--verbose",
+		"--max-turns", strconv.Itoa(spec.MaxTurns), "--no-session-persistence",
+		"--settings", settings, "--setting-sources", "project", "--strict-mcp-config"}
+	if spec.Model != "" {
+		args = append(args, "--model", spec.Model)
+	}
+	return args
+}
+
+// hookSettings sets this program as a PreToolUse hook matching every tool.
+func hookSettings(exe, logPath string) ([]byte, error) {
+	command := shellQuote(exe) + " hook --log " + shellQuote(logPath)
+	return json.MarshalIndent(map[string]any{
+		"hooks": map[string]any{
+			"PreToolUse": []any{map[string]any{
+				"matcher": "*",
+				"hooks":   []any{map[string]any{"type": "command", "command": command}},
+			}},
+		},
+	}, "", "  ")
+}
+
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
+}
+
+// makeFixture makes a run's fixture in dir: a git repository with one
+// commit of a one-line README.md, and no remote, holding the skills in
+// .claude/skills/. Every fixture's commit is the same.
+func makeFixture(dir string, skills []bundle.Skill) error {
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Project\n"), 0o644); err != nil {
+		return err
+	}
+	env := append(os.Environ(),
+		"GIT_AUTHOR_NAME=fixture", "GIT_AUTHOR_EMAIL=fixture@example.com", "GIT_AUTHOR_DATE=2026-01-01T00:00:00Z",
+		"GIT_COMMITTER_NAME=fixture", "GIT_COMMITTER_EMAIL=fixture@example.com", "GIT_COMMITTER_DATE=2026-01-01T00:00:00Z")
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"add", "README.md"},
+		{"-c", "commit.gpgsign=false", "commit", "-q", "-m", "Start the project"},
+	} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir, cmd.Env = dir, env
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("git %s: %v: %s", strings.Join(args, " "), err, out)
+		}
+	}
+	out := filepath.Join(dir, ".claude", "skills")
+	if err := os.MkdirAll(out, 0o755); err != nil {
+		return err
+	}
+	for _, s := range skills {
+		if err := bundle.WriteSkill(out, s); err != nil {
+			return err
+		}
+	}
+	return nil
+}

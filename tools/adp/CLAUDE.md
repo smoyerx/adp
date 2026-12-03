@@ -10,6 +10,7 @@ Everything ADP has lives in this directory. The only exceptions are the workflow
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
+- `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier. `benchmarks/routing/README.md` runs the routing benchmark.
 
 ## Build, test, install
 
@@ -48,4 +49,5 @@ git push origin v0.1.0-rc.1
 - **Keep ADP location-independent.** ADP will move to another repository, so moving it must stay a subtree move. Point out anything that would tie it to this repository.
 - **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.
 - **Lint Markdown.** After adding or editing Markdown files, run `npx --yes markdownlint-cli2 <files>` from the repository root, which uses the repository's config, and fix what it reports.
+- **Run the routing benchmark when a description changes.** When a PR changes the `description` of an adp-\* skill, or adds an adp-\* skill, run the routing benchmark with Claude Code, as `benchmarks/routing/README.md` says, and give its output in the PR's body. If it isn't run, such as when you use another harness, say so in the PR's body, so that a maintainer with Claude Code can run it before the PR merges.
 - **Tests.** The contract suite covers GitHub's own behavior only, not ADP commands. By v1 every test is automated, so name any by-hand step as a gap and say why. The long-term strategy is #51.

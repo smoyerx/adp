@@ -11,16 +11,7 @@ The high-level specification for the initial version of ADP is documented in too
 
 ## References
 
-A goal of ADP is to draw on the best ideas embodied in existing Spec-Driven Development (SDD) and related projects; several such projects are cloned here for reference and inspiration.
-
-```text
-references/agent-skills: Addy Osmani's repository of engineering skills for AI coding agents
-references/aidlc-workflows: AWS's AI-DLC (AI-Driven Development Lifecycle) repository
-references/OpenSpec: OpenSpec repository
-references/skills: Matt Pocock's repository of engineering skills for AI coding agents
-references/spec-kit: GitHub Spec Kit repository
-references/codex_exec_plans.md: Codex Execution Plans (ExecPlans) template for authoring design and task documents for coding agents to follow
-```
+`references/` is gitignored. It may hold local clones of other Spec-Driven Development (SDD) toolkits, such as Spec Kit and OpenSpec, kept for reference while developing ADP. Not every developer has them, so committed documents never cite a path in it: cite an outside source by its URL at a commit instead.
 
 ## Conventions in this repository
 

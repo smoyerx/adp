@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"adp/internal/model"
@@ -34,6 +35,11 @@ func with40(f *fake) {
 	f.facts.Issues[40].Title = "Card refunds"
 }
 
+// noRootDocs drops the root docs/ from the default branch's tree.
+func noRootDocs(f *fake) {
+	f.facts.Paths = slices.DeleteFunc(f.facts.Paths, func(p string) bool { return strings.HasPrefix(p, "docs/") })
+}
+
 // withBody30 gives #30 a body, for its evidence.
 func withBody30(f *fake) { f.facts.Issues[30].Body = "Customers can't get refunds." }
 
@@ -56,6 +62,8 @@ var specRows = []row{
 		writeWant{target: "null", writes: []string{"create an issue labeled adp:change"}, evidence: "null|null|null|null|null"}),
 	writeRow("SP3", withBody30, []string{"spec", "30"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/", text: []string{"docs/changes/30-refund-flow/", "Refund flow"}}),
+	writeRow("SP3/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
 	writeRow("SP3/open-pr", and(withBody30, func(f *fake) { f.openPR(40, "ADP-Ticket: #30") }), []string{"spec", "30"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, findings: []string{"pr-names-outside-adp"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
 	writeRow("SP4", with40, []string{"spec", "40"},
@@ -94,6 +102,8 @@ var specRows = []row{
 	{id: "SP12/no-issue", args: []string{"spec", "--scope", "no/such"}, errMsg: `--scope "no/such" isn't a directory on the default branch`},
 	writeRow("SP13", withBody30, []string{"spec", "30", "--scope", "."},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
+	writeRow("SP13/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30", "--scope", "."},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"docs-missing"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
 	writeRow("SP13/no-issue", nil, []string{"spec", "--title", "Card refunds", "--scope", "."},
 		writeWant{target: "null", writes: []string{"create an issue labeled adp:change"}, evidence: "null|null|card-refunds|docs/|null"}),
 	writeRow("SP14", nil, []string{"spec", "--apply", "--create", "--title", "Card refunds", "--body-file", "F"},

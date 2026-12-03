@@ -30,6 +30,7 @@ closed issue.
 
 --scope <path> is the change's scope, a directory on the default branch; the change folder
 goes in <path>/docs/changes/. With no --scope, or --scope ., it goes in docs/changes/.
+Only a --scope given, . included, warns docs-missing when its docs/ doesn't exist yet.
 
 With --apply, it makes the write a human confirmed:
   adp spec --apply --create --title <title> --body-file <file>
@@ -141,7 +142,7 @@ func specPlan(ctx context.Context, src model.Source, n int, title, scope string,
 		}
 		facts = &model.Facts{Repo: repo}
 		if !hasScope {
-			return plan.Spec(facts, 0, title, ""), nil
+			return plan.Spec(facts, 0, title, "", false), nil
 		}
 		if facts.Paths, err = src.Tree(ctx, repo); err != nil {
 			return plan.WritePlan{}, err
@@ -156,7 +157,7 @@ func specPlan(ctx context.Context, src model.Source, n int, title, scope string,
 	if err != nil {
 		return plan.WritePlan{}, err
 	}
-	return plan.Spec(facts, n, title, docs), nil
+	return plan.Spec(facts, n, title, docs, hasScope), nil
 }
 
 // applySpec works the write plan out again, checks the named write against

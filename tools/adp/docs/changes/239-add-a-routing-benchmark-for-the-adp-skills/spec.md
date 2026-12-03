@@ -6,7 +6,7 @@
 
 An agent picks an adp-* skill from its description alone. Nothing measures whether it picks the right one, so a description edit or a new skill can't show whether routing got better or worse. Two kinds of misroute matter:
 
-- **The agent skips every skill** and does the work itself, because it looks easy: `gh pr create` for "open a PR for this", `gh issue close` for "#57 merged, close it", or a spec written straight into a change folder. These misroutes bypass the CLI's guards. They also happen in practice: Osmani's evals (`references/agent-skills/evals/README.md`) found a commit-message skill fired 0 of 3 times, until its description said it applies even when the task seems easy.
+- **The agent skips every skill** and does the work itself, because it looks easy: `gh pr create` for "open a PR for this", `gh issue close` for "#57 merged, close it", or a spec written straight into a change folder. These misroutes bypass the CLI's guards. They also happen in practice: Osmani's evals ([`evals/README.md` in addyosmani/agent-skills, at `301b02b`](https://github.com/addyosmani/agent-skills/blob/301b02b12bff98e4688e6984af6556802322bbde/evals/README.md)) found a commit-message skill fired 0 of 3 times, until its description said it applies even when the task seems easy.
 - **The agent picks the wrong ADP skill** where descriptions overlap:
     - `adp-spec`, `adp-quickfix` and `adp-implement` each take an existing issue outside ADP.
     - `adp-spec`, `adp-quickfix` and `adp-capture` each start from an idea or a problem.
@@ -64,7 +64,7 @@ One run is one prompt, given once to the agent in a fixture:
 Every skill loaded in the harness competes with the adp-* skills, so a run controls the set.
 
 - **The default set** is the harness's own skills, before a user adds any. In Claude Code, `--setting-sources project` gives the fixture's adp-* skills plus the skills built into Claude Code, without the user's own or synced skills. `--strict-mcp-config` also leaves out the account's MCP connectors. A hook passed with `--settings` still applies.
-- **Other sets:** a run can add a fixed set of competitors, such as skills from `references/`, or use the developer's own setup. Its results compare only with runs on the same set.
+- **Other sets:** a run can add a fixed set of competitors, such as skills from other SDD toolkits, each pinned by its repository and commit so that runs on the set repeat. Or it can use the developer's own setup. Its results compare only with runs on the same set.
 - No set certifies routing for adopters, whose loaded skills differ.
 
 ### 2.4 A benchmark comparison

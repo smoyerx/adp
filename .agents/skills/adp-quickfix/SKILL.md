@@ -2,7 +2,7 @@
 name: adp-quickfix
 description: Starts small, single-ticket work on ADP's fast path. It checks that the work is one ticket's worth with no decision that deserves an ADR, then, after the developer confirms, creates a quickfix ticket or adopts an existing issue by labeling it adp:quickfix, through the adp CLI. With --adr, the work is one decision with no code, which it then records as an ADR in one PR naming the ticket. Use it when someone wants to file or track a small fix, chore or improvement as a quickfix, to turn an existing issue into one, or to record a decision that has no ticket yet as an ADR. To write an issue down for later without ADP tracking it, use adp-capture; when a request could be either, it asks.
 metadata:
-  adp-version: "0.1.0-rc.1"
+  adp-version: "0.1.0-rc.2"
 ---
 
 # adp-quickfix
@@ -11,11 +11,11 @@ Puts small work on the fast path: one quickfix ticket, its PRs, then `adp-closeo
 
 **With `--adr`,** the work is one decision with no code: the skill takes the ticket the same way, then records the decision as an ADR named for it, in one PR. Use `--adr` when you're asked for it, or to record a decision as a quickfix ADR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.1**.
+This skill requires the `adp` CLI at version **0.1.0-rc.2**.
 
 ## 1. Check the input
 
-Run `adp quickfix --json --skill-version 0.1.0-rc.1` for new work, or `adp quickfix <N> --json --skill-version 0.1.0-rc.1` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp quickfix --json --skill-version 0.1.0-rc.2` for new work, or `adp quickfix <N> --json --skill-version 0.1.0-rc.2` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`, with no `writes`:** report each finding with its hint, following [Reporting](references/cli.md#reporting), and stop.
@@ -41,12 +41,12 @@ Follow [`references/writes.md`](references/writes.md).
 - **Creating a ticket:** draft a short title that stands on its own, and a body following [`issue-bodies.md`](references/issue-bodies.md). Show both, with the write, and ask the developer to confirm them or edit them. Once they confirm, run:
 
     ```bash
-    adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.1 <<'EOF'
+    adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.2 <<'EOF'
     <body>
     EOF
     ```
 
-- **Adopting #N:** show the write, "add adp:quickfix to #N", and ask the developer to confirm it. Once they confirm, run `adp quickfix <N> --apply --adopt --json --skill-version 0.1.0-rc.1`. The issue's title and body stay as they are.
+- **Adopting #N:** show the write, "add adp:quickfix to #N", and ask the developer to confirm it. Once they confirm, run `adp quickfix <N> --apply --adopt --json --skill-version 0.1.0-rc.2`. The issue's title and body stay as they are.
 
 On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
 

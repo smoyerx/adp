@@ -2,7 +2,7 @@
 name: adp-capture
 description: Writes an issue down for later without starting ADP work on it. It drafts a standalone title and a body in ADP's shared shape from the conversation, such as a brainstorm, an observation or a failure, shows them, and, after the developer confirms, files the issue with no ADP label through the adp CLI. With --text, it gives the draft as text to file by hand instead. Use it when someone wants to file, log, capture or write down an issue, bug, idea or incident for later. To track small work as ADP work now, use adp-quickfix; when a request could be either, it asks.
 metadata:
-  adp-version: "0.1.0-rc.1"
+  adp-version: "0.1.0-rc.2"
 ---
 
 # adp-capture
@@ -11,7 +11,7 @@ Writes an issue down for later, such as the outcome of a brainstorm, or an obser
 
 **With `--text`,** the skill gives the draft as text for the developer to file by hand, such as with the project's own issue template, and files nothing. Use `--text` when you're asked for it, or when the developer asks for the draft as text.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.1**.
+This skill requires the `adp` CLI at version **0.1.0-rc.2**.
 
 ## 1. Check what's wanted
 
@@ -28,7 +28,7 @@ Give the title and the body as text, ready to paste. Say plainly that nothing wa
 
 ## 4. Run the write plan
 
-Run `adp capture --json --skill-version 0.1.0-rc.1`, following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp capture --json --skill-version 0.1.0-rc.2`, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`issue-templates`:** name the warning with its message and hint, following [Reporting](references/cli.md#reporting), and ask whether to continue. If the developer doesn't, give the draft as text, as in step 3, and stop. Nothing was filed.
@@ -39,7 +39,7 @@ Run `adp capture --json --skill-version 0.1.0-rc.1`, following [Calling the CLI]
 Follow [`references/writes.md`](references/writes.md). Show the write, "create an issue with no label", with the title and the body, and ask the developer to confirm them or edit them. Once they confirm, run:
 
 ```bash
-adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.1 <<'EOF'
+adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.2 <<'EOF'
 <body>
 EOF
 ```

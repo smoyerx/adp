@@ -2,18 +2,18 @@
 name: adp-closeout
 description: Closes finished ADP work. Given a change ticket or a quickfix ticket, it lists the tickets that are Ready to close, with the PRs that name each, has the developer deselect any whose work isn't complete, confirms the change's acceptance criteria before closing the change, then closes everything confirmed in one run of the adp CLI. Use it when someone wants to close out, finish or wrap up a change, a quickfix or the slices of a change, or asks to close tickets whose PRs have merged.
 metadata:
-  adp-version: "0.1.0-rc.1"
+  adp-version: "0.1.0-rc.2"
 ---
 
 # adp-closeout
 
 Closes finished work: the slice tickets of a change, then the change itself once nothing is left, or a quickfix ticket. Nothing in ADP closes a ticket when a PR merges, because no PR can know it's the last one. Closing is this deliberate, re-runnable step instead. The skill writes to GitHub only through `adp closeout --apply`, after the developer confirms.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.1**.
+This skill requires the `adp` CLI at version **0.1.0-rc.2**.
 
 ## 1. Check the input
 
-It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json --skill-version 0.1.0-rc.1` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json --skill-version 0.1.0-rc.2` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`:** report each finding with its hint, following [Reporting](references/cli.md#reporting). A finding anywhere in a change or quickfix stops `closeout` closing anything in it, so the write plan has no writes. Stop.
@@ -35,14 +35,14 @@ Slices can each pass and still leave a gap between them, so the change as a whol
 - **`acceptance_criteria.found` is true:** show its `text`, from `acceptance_criteria.path` at the write plan's `commit`.
 - **It's false:** say that the spec has no Acceptance criteria section, and that the change will be checked against the spec as a whole. Name `acceptance_criteria.path` and the `commit`, so the developer can read it, such as with `git show <commit>:<path>`.
 
-Show the closing comment, the `comment` write's `body`, which will be posted on the change ticket. Ask whether the change meets the criteria. If it doesn't, the change ticket stays open. Keep the developer's answer for step 5.
+Show the closing comment, the `comment` write's `body`, which will be posted on the change ticket, following [Confirm](references/writes.md#2-confirm). Ask whether the change meets the criteria. If it doesn't, the change ticket stays open. Keep the developer's answer for step 5.
 
 ## 4. Apply
 
 Follow [`references/writes.md`](references/writes.md). Run one apply with what was confirmed:
 
 ```bash
-adp closeout <N> --apply --close <N>[,<N>…] [--close-change] --json --skill-version 0.1.0-rc.1
+adp closeout <N> --apply --close <N>[,<N>…] [--close-change] --json --skill-version 0.1.0-rc.2
 ```
 
 - `--close` lists the slice or quickfix tickets that weren't deselected. Leave it out if every one was deselected.

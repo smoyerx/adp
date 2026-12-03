@@ -20,7 +20,7 @@ An empty `writes` means there is nothing to confirm and nothing to apply. Say wh
 
 ## 2. Confirm
 
-Show the developer every write, along with any text the write will post, such as a new issue's title and body. The skill drafts that text for `adp quickfix`, `adp spec` and `adp capture`; `adp tickets`' write plan gives each new ticket's `title` and `body` itself. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
+Show the developer every write, along with any text the write will post, such as a new issue's title and body. The skill drafts that text for `adp quickfix`, `adp spec` and `adp capture`; `adp tickets`' write plan gives each new ticket's `title` and `body` itself. The developer must be able to read that text where they confirm it. A question asked as a dialog or prompt can hide what came before it, so put the text in the question itself, such as in a dialog's preview. When it won't fit there, as with several tickets' bodies, show it in plain text and ask the question in plain text after it, with no dialog. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
 
 Ask only what the skill's instructions say to ask. Don't add writes of your own, and don't drop any. Only `adp closeout` lets the developer deselect writes. Every other command applies its write plan whole.
 

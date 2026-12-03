@@ -2,8 +2,6 @@
 
 ## 1. Intent
 
-Change ticket: #239. This spec covers *what* the change delivers. How it's built is in `design.md`. Terms are defined in `tools/adp/docs/glossary.md`. The benchmark's shape was worked out on #90, Rebalance the adp-* skills' descriptions and bodies, in its body's item 2 and its comments of 2026-11-20 and 2026-12-03. This spec restates what it needs, so it stands on its own.
-
 ### Problem
 
 An agent picks an adp-* skill from its description alone. Nothing measures whether it picks the right one, so a description edit or a new skill can't show whether routing got better or worse. Two kinds of misroute matter:
@@ -14,7 +12,7 @@ An agent picks an adp-* skill from its description alone. Nothing measures wheth
     - `adp-spec`, `adp-quickfix` and `adp-capture` each start from an idea or a problem.
     - `adp-adr` and `adp-quickfix --adr` each record a decision.
 
-Ticket #90 rebalances the descriptions, and needs a way to show that the rebalance hasn't cost reach.
+Ticket #90, Rebalance the adp-\* skills' descriptions and bodies, needs a way to show that its rebalance hasn't cost reach. The benchmark's shape was worked out there, in its earlier body and its comments of 2026-11-20 and 2026-12-03.
 
 ### Proposed outcome
 

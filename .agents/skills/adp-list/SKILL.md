@@ -2,29 +2,29 @@
 name: adp-list
 description: Shows ADP status from the adp CLI, read-only. Gives the open work (change and quickfix tickets with their statuses, and everything that needs attention), one issue's kind and status with its evidence, the open changes with their folders, or the ADRs. Use it when someone asks what's in progress, the status of a ticket or change, which slice tickets are ready to start or close, what needs attention, or which ADRs exist.
 metadata:
-  adp-version: "0.1.0-rc.1"
+  adp-version: "0.1.0-rc.2"
 ---
 
 # adp-list
 
 Answers ADP status questions with `adp list`, and presents the answer. Read-only: it never writes to GitHub, never edits a file, and never runs a command that does.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.1**.
+This skill requires the `adp` CLI at version **0.1.0-rc.2**.
 
 ## 1. Pick the form
 
 | Asked about | Run |
 |---|---|
-| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.1` |
-| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.1` |
-| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.1` |
-| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.1` (`.` is the root `docs/adr/`) |
+| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.2` |
+| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.2` |
+| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.2` |
+| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.2` (`.` is the root `docs/adr/`) |
 
 A request that names no number and isn't about ADRs gets the overview. `<N>` may have a leading `#`.
 
 ## 2. Run it and read the answer
 
-Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). Look up terms in [`references/glossary.md`](references/glossary.md). On an `error`, follow [Errors](references/cli.md#errors).
+Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). On an `error`, follow [Errors](references/cli.md#errors).
 
 ## 3. Present it
 

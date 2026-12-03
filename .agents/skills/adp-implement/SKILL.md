@@ -2,18 +2,18 @@
 name: adp-implement
 description: Builds one ADP ticket, a slice of a change or a quickfix, from an approved implementation plan. It checks the ticket through the adp CLI, reads the spec and design at the default branch's commit, plans the work for the developer to approve, assigns the developer, builds test-first, and opens the PR through adp pr. Use it when someone wants to implement, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
 metadata:
-  adp-version: "0.1.0-rc.1"
+  adp-version: "0.1.0-rc.2"
 ---
 
 # adp-implement
 
 Builds one ticket: a slice ticket of a change, or a quickfix ticket, or an open issue outside ADP that it takes as a quickfix. The skill writes to GitHub only through `adp implement --apply`, after the developer approves the implementation plan, and opens PRs only through `adp pr`.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.1**.
+This skill requires the `adp` CLI at version **0.1.0-rc.2**.
 
 ## 1. Check the input
 
-Run `adp implement <N> --json --skill-version 0.1.0-rc.1` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp implement <N> --json --skill-version 0.1.0-rc.2` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.
@@ -49,7 +49,7 @@ If the developer asks for changes, revise the plan and ask again. If they declin
 Once the plan is approved, the first step, before any code, is the apply run, following [`references/writes.md`](references/writes.md):
 
 ```bash
-adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.1
+adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.2
 ```
 
 Add `--label` exactly when the write plan's writes include adding adp:quickfix. Skip the apply when there are no writes.

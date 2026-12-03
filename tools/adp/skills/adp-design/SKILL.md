@@ -42,7 +42,7 @@ Follow [the `design` interview](references/interviewing.md#design) in `interview
 
 ## 5. Write `design.md`
 
-Write `<folder>design.md`, in that folder and nowhere else. It's the *how*, for engineers, with no frontmatter, in three sections:
+Write `<folder>design.md`, in that folder and nowhere else. It's the *how*, for engineers, with no frontmatter. It opens with the title `# Design: <title>`, with the change ticket's title, and a short paragraph that sums up the approach for a reviewer to read first. Then three sections:
 
 - **Design:** the implementation decisions: the modules touched, the interfaces, and any schema and API changes. Name each ADR from step 4 where its decision applies, such as `ADR-<N>-<slug>`.
 - **Test seams:** where the change is tested, preferring existing seams and the highest seam possible; ideally one.

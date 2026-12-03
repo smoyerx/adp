@@ -35,7 +35,7 @@ Slices can each pass and still leave a gap between them, so the change as a whol
 - **`acceptance_criteria.found` is true:** show its `text`, from `acceptance_criteria.path` at the write plan's `commit`.
 - **It's false:** say that the spec has no Acceptance criteria section, and that the change will be checked against the spec as a whole. Name `acceptance_criteria.path` and the `commit`, so the developer can read it, such as with `git show <commit>:<path>`.
 
-Show the closing comment, the `comment` write's `body`, which will be posted on the change ticket. Ask whether the change meets the criteria. If it doesn't, the change ticket stays open. Keep the developer's answer for step 5.
+Show the closing comment, the `comment` write's `body`, which will be posted on the change ticket, following [Confirm](references/writes.md#2-confirm). Ask whether the change meets the criteria. If it doesn't, the change ticket stays open. Keep the developer's answer for step 5.
 
 ## 4. Apply
 

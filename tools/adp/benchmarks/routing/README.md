@@ -19,8 +19,8 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 | `--before <ref>` | required | The git ref of the skills before the change, such as `origin/main`. |
 | `--after <ref>` | the working tree | The git ref of the skills after the change. |
 | `--all` | off | Run every prompt, not only the affected skills' prompts. |
-| `--runs <n>` | 3 | How many times each prompt runs, in each version. |
-| `--max-turns <n>` | 10 | The agent's turn limit in each run. |
+| `--runs <n>` | 1 | How many times each prompt runs, in each version. |
+| `--max-turns <n>` | 4 | The agent's turn limit in each run. A run that is still only reading after 4 turns has misrouted anyway. |
 | `--jobs <n>` | 4 | How many runs go at once. |
 | `--model <m>` | the harness's default | The model to run. |
 | `--out <dir>` | a new temporary directory | Where each run's settings, stream and hook log are kept. |
@@ -28,6 +28,7 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 - **The versions.** For a ref, the runner extracts the commit's `skills/`, `references/` and `docs/glossary.md`, and builds them with today's bundle code. For the working tree, it reads them from disk. Both are built with the same placeholder version, so only the source differs. If today's bundle code can't build a source, the comparison stops with the build's error.
 - **The affected skills.** A skill is affected when its `description` changed, or when it's new. Every adp-\* skill that an edited or new description names is also affected, in either version. A change to a skill's body affects nothing. If nothing is affected, the runner says so and runs nothing, and `--all` runs every prompt anyway.
 - **The order.** The two versions' runs alternate, so drift during a comparison falls on both alike.
+- **Your usage limits.** Every run uses your Claude Code login, so a comparison counts against your usage limits by its number of runs: prompts × `--runs` × 2, which it says before it starts. If a run hits your usage limit, the comparison stops: it says how many runs finished, and prints no rates, since the limit's message isn't the agent's answer. Run it again once the limit resets.
 
 ## A run
 
@@ -43,7 +44,7 @@ The run is scored by its first call that isn't Read, Glob or Grep. A Skill call 
 - **Misrouted runs:** each run that wasn't correct, with its prompt, its expected skill, and the skill it chose. If it chose no skill, the row shows the call it made instead, or why it ended without one.
 - **Ran on:** the harness and its version, the model, the competing set and the number of skills loaded, the two versions, the prompts run, and the runs per prompt. If the runs report different models or harness versions, the comparison stops, since their rates wouldn't compare.
 
-The reviewer judges the result with one rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With a few runs per prompt, one run can move a rate by chance. So the reviewer judges whether a drop is real from the misrouted runs, and can ask for a rerun. The runner flags nothing.
+The reviewer judges the result with one rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With one run per prompt, or a few, one run can move a rate by chance. So the reviewer judges whether a drop is real from the misrouted runs, and can ask for a rerun, such as with `--runs 3`. The runner flags nothing.
 
 ## The prompt set
 

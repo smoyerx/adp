@@ -96,3 +96,65 @@ func TestClaudeArgsOwnSetup(t *testing.T) {
 		t.Errorf("args\n%v\nwant\n%v", args, want)
 	}
 }
+
+func TestFixturePath(t *testing.T) {
+	if got, want := fixturePath("/root", 2), filepath.Join("/root", "project-2"); got != want {
+		t.Errorf("fixturePath %q, want %q", got, want)
+	}
+}
+
+func TestProjectStateDir(t *testing.T) {
+	got := projectStateDir("/c", "/tmp/routing-fixtures/project-1")
+	if want := filepath.Join("/c", "projects", "-tmp-routing-fixtures-project-1"); got != want {
+		t.Errorf("projectStateDir %q, want %q", got, want)
+	}
+	if got := projectStateDir("/c", "/a/b.c_d e"); got != filepath.Join("/c", "projects", "-a-b-c-d-e") {
+		t.Errorf("projectStateDir %q, want every character that isn't a letter or digit as -", got)
+	}
+}
+
+func TestResetFixture(t *testing.T) {
+	root, config := t.TempDir(), t.TempDir()
+	fixture := fixturePath(root, 1)
+	state := projectStateDir(config, fixture)
+	for _, dir := range []string{fixture, filepath.Join(state, "memory")} {
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(fixture, "stray.txt"), []byte("left over"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "memory", "MEMORY.md"), []byte("- a memory"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := resetFixture(fixture, state, []bundle.Skill{skill("adp-list", "Shows status.")}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(fixture, "stray.txt")); !os.IsNotExist(err) {
+		t.Errorf("stray.txt survived the reset: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(fixture, ".claude", "skills", "adp-list", "SKILL.md")); err != nil {
+		t.Error(err)
+	}
+	if _, err := os.Stat(state); !os.IsNotExist(err) {
+		t.Errorf("the per-project state survived the reset: %v", err)
+	}
+}
+
+func TestLockFixtures(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "fixtures")
+	unlock, err := lockFixtures(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lockFixtures(root); err == nil || !strings.Contains(err.Error(), "another comparison") {
+		t.Errorf("second lock: %v, want the other-comparison hint", err)
+	}
+	unlock()
+	unlock2, err := lockFixtures(root)
+	if err != nil {
+		t.Fatalf("lock after unlock: %v", err)
+	}
+	unlock2()
+}

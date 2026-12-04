@@ -175,9 +175,23 @@ func run(ctx context.Context, f flags) error {
 	if out, err = filepath.Abs(out); err != nil {
 		return err
 	}
+	config, err := claudeConfigDir()
+	if err != nil {
+		return err
+	}
+	fixtures := filepath.Join(os.TempDir(), "routing-fixtures")
+	unlock, err := lockFixtures(fixtures)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	// The harness keys its per-project state by the real path.
+	if fixtures, err = filepath.EvalSymlinks(fixtures); err != nil {
+		return err
+	}
 	fmt.Fprintf(os.Stderr, "Running %d prompts, %d times each in 2 versions: %d runs. Logs in %s\n",
 		len(sel.Prompts), opts.Runs, len(sel.Prompts)*opts.Runs*2, out)
-	c, err := compare(ctx, claudeAgent{out: out, exe: exe, own: opts.Set.Own, competitors: competitors}, opts, before, after, sel)
+	c, err := compare(ctx, claudeAgent{out: out, fixtures: fixtures, config: config, exe: exe, own: opts.Set.Own, competitors: competitors}, opts, before, after, sel)
 	if err != nil {
 		return err
 	}

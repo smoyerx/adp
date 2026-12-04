@@ -86,6 +86,8 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **ADP's vocabulary** — The glossary's terms that what ships uses: the skills, the shared references and the `adp` CLI's output. The bundle carries only these, as each skill's `references/glossary.md`; every other term is for developing ADP only. *Avoid:* project glossary, which is the whole scope glossary.
 
+**Boundary line** — A sentence in an adp-* skill's description that sends a request near its edge to another skill, such as "To write an issue down for later without ADP tracking it, use adp-capture". The only text in a description aimed at near-misses. *Avoid:* redirect, which a skill's body does at run time.
+
 **Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI, which carries it and writes it into a repository with `adp install`. *Avoid:* plugin, which is one harness's packaging.
 
 **GitHub contract suite** — The tests that check, against live GitHub, every GitHub and `gh` behavior ADP relies on. They run in the remote tier, and write only to a throwaway repository. Contrast *scenario table*.

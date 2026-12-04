@@ -16,7 +16,7 @@ Nothing kept descriptions in this shape, either. No convention says what a descr
 - **Rebalanced descriptions:** each adp-\* description says what the skill produces in one clause, then when to use it, in the words people use, then its boundary lines. It may come out shorter or longer. Its length is a side effect.
 - **Reasons where they pay:** a short reason on each rule an agent is likely to bend, not on every rule.
 - **A lasting convention** for descriptions, in `tools/adp/CLAUDE.md`.
-- **Evidence that routing held:** a routing benchmark comparison, before and after, in the PR that changes the descriptions.
+- **Evidence that routing held:** the routing benchmark's rates after the change, in the PR that changes the descriptions, compared with the known rates before it.
 
 ### Affected users and systems
 
@@ -28,7 +28,7 @@ Nothing kept descriptions in this shape, either. No convention says what a descr
 
 - **Harness neutrality.** skill-creator's guidance is written for Claude, but the text must work in any harness. ADP takes the guidance's description shape as its own convention. It doesn't ask developers to review descriptions against skill-creator, since that works only for a developer using Claude.
 - **Skills stay model-invoked,** as decided in #85, Evaluate an adp-pr utility skill. So the descriptions keep their trigger role.
-- **Each rule lives in one place.** A reason in a skill points to the rationale in `docs/adp.md` or an ADR, or restates it briefly. It doesn't become a second source.
+- **Each rule lives in one place.** A reason in a skill briefly restates the rationale in `docs/adp.md` or an ADR, and adds nothing to it. It doesn't point to them: they don't ship with a release, so an agent in another repository can't read them.
 - **Outcomes, not process.** Where a rule an agent would bend is a step of process, the fix is to state the outcome it's for, which carries its own reason, rather than to justify the step.
 - **Simplicity.** Reasons only where they pay. A description stays within the 1,024 characters that `adp-bundle` allows.
 
@@ -53,7 +53,7 @@ A skill's behavior doesn't change because of its description. Each description s
 A rule gets a reason when an agent is likely to bend it and its reason isn't obvious from the rule itself. The design lists the rules that pass this test.
 
 - **The reason is short,** a clause or a sentence beside the rule.
-- **It points to its source,** `docs/adp.md` or an ADR, or restates it briefly, and says nothing the source doesn't.
+- **It stands in the skill.** It restates its rationale from `docs/adp.md` or an ADR, briefly, and says nothing the rationale doesn't. It never points to anything that doesn't ship with a release, such as `docs/adp.md` or an ADR.
 - **A process rule becomes an outcome** instead of gaining a reason, where the outcome says the same with less.
 
 Rules that don't pass the test stay as they are. A body isn't rewritten for style.
@@ -64,7 +64,11 @@ Rules that don't pass the test stay as they are. A body isn't rewritten for styl
 
 ### 2.4 The routing benchmark
 
-The PR that changes the descriptions runs the routing benchmark with Claude Code, as `tools/adp/benchmarks/routing/README.md` says, and gives its output in its body. It isn't deferred, since checking the rebalance is part of this change. It's judged by the README's rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct.
+The PR that changes the descriptions runs the routing benchmark with Claude Code, as `tools/adp/benchmarks/routing/README.md` says, and gives its output in its body. It isn't deferred, since checking the rebalance is part of this change.
+
+The before rates are known: a recent run of the default branch's skills had every run correct, in every group. So the comparison runs with `--after-only`, on the same harness version, model and competing set as that run, as the README requires for comparing with an earlier run's before rates. If any of these has changed, the before version runs again too.
+
+It's judged by the README's rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With every before run correct, that means every after run is correct, or the reviewer judges each misrouted run not a real drop.
 
 ### 2.5 Glossary
 
@@ -79,12 +83,12 @@ A term for developing ADP, *Boundary line*, added in this spec PR.
 
 ### 2.7 Left to `design.md`
 
-The rules that get reasons, and each reason's wording; each description's wording; whether the prompt set changes, and if so how the comparison stays fair; the benchmark's options, such as `--all` and `--runs`; the convention's wording; and the slices.
+The rules that get reasons, and each reason's wording; each description's wording; whether the prompt set changes, and if so how the comparison stays fair; the benchmark's other options, such as `--all` and `--runs`; the convention's wording; and the slices.
 
 ## 3. Acceptance criteria
 
 1. Every adp-\* skill's description has the three parts of §2.1, in order, and keeps each boundary line, checked by review.
 2. Each rule the design lists has its reason or its outcome, as §2.2 says, and no reason says anything its source doesn't, checked by review.
-3. The body of the PR that changes the descriptions has a routing benchmark comparison, before and after, run with Claude Code. It meets the README's rule, or the reviewer has judged each drop not real from the misrouted runs.
+3. The body of the PR that changes the descriptions has a routing benchmark run with Claude Code and `--after-only`, compared with the known before rates, as §2.4 says. Every run is correct, or the reviewer has judged each misrouted run not a real drop.
 4. `tools/adp/CLAUDE.md` has the convention, as §2.3 says.
 5. The glossary has *Boundary line*, as §2.5 says.

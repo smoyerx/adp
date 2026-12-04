@@ -1,19 +1,19 @@
 ---
 name: adp-implement
-description: Builds one ADP ticket, a slice of a change or a quickfix, from an approved implementation plan. It checks the ticket through the adp CLI, reads the spec and design at the default branch's commit, plans the work for the developer to approve, assigns the developer, builds test-first, and opens the PR through adp pr. Use it when someone wants to implement, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
+description: Builds one ADP ticket, a slice of a change or a quickfix, with tests, from an implementation plan the developer approves, and opens its PR. Use it when someone wants to implement, build, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
 metadata:
-  adp-version: "0.1.0-rc.2"
+  adp-version: "0.1.0-rc.3"
 ---
 
 # adp-implement
 
-Builds one ticket: a slice ticket of a change, or a quickfix ticket, or an open issue outside ADP that it takes as a quickfix. The skill writes to GitHub only through `adp implement --apply`, after the developer approves the implementation plan, and opens PRs only through `adp pr`.
+Builds one ticket: a slice ticket of a change, or a quickfix ticket, or an open issue outside ADP that it takes as a quickfix. The skill writes to GitHub only through `adp implement --apply`, after the developer approves the implementation plan, and opens PRs only through `adp pr`. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.2**.
+This skill requires the `adp` CLI at version **0.1.0-rc.3**.
 
 ## 1. Check the input
 
-Run `adp implement <N> --json --skill-version 0.1.0-rc.2` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp implement <N> --json --skill-version 0.1.0-rc.3` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.
@@ -33,10 +33,10 @@ Follow [`references/reading.md`](references/reading.md), with the write plan's `
 
 ## 3. Plan the implementation
 
-Work out the implementation plan, show it to the developer, and stop until they approve it. Write no code and run no apply before then. If the harness has a plan mode, use it. Otherwise show the plan in the conversation and wait for the developer's answer. The plan says what the work builds, where, and in what order, test-first at the design's seams.
+Work out the implementation plan, show it to the developer, and stop until they approve it. Write no code and run no apply before then: agents draft, and the developer decides before anything is built or written. If the harness has a plan mode, use it. Otherwise show the plan in the conversation and wait for the developer's answer. The plan says what the work builds, and where.
 
 - **The writes.** The plan lists the write plan's writes in plain words: "assign you to #N", and also "add adp:quickfix to #N" for an issue outside ADP. Approving the plan confirms these writes. Don't add writes, and don't drop any.
-- **Gaps in a slice's spec, design or founding documents.** Check each row of the slice's Acceptance against what the slice delivers. If the plan shows the slice is wrong, such as a row that needs a later slice, a slice too big for one session, a missing dependency or a new slice that's needed, or that the spec or a founding document doesn't hold for this work, propose the amendment as part of the plan. It's a spec or design amendment PR naming the change ticket, such as moving the row to that slice or naming the part this slice covers, and it carries any change to a founding document. The slice's PR never amends a founding document.
+- **Gaps in a slice's spec, design or founding documents.** Check each row of the slice's Acceptance against what the slice delivers. If the plan shows the slice is wrong, such as a row that needs a later slice, a slice too big for one session, a missing dependency or a new slice that's needed, or that the spec or a founding document doesn't hold for this work, propose the amendment as part of the plan. It's a spec or design amendment PR naming the change ticket, such as moving the row to that slice or naming the part this slice covers, and it carries any change to a founding document. The slice's PR never amends a founding document, so that each change to one is reviewed on its own, in a spec or design PR that names it.
 - **A decision on a slice.** If the plan shows a decision that passes the ADR tests and that the merged design doesn't cover, propose recording it with `adp-adr` on the change ticket, `change.ticket`, in its own PR. The developer runs `adp-adr`; this skill adds no write for it.
 - **Gaps on a quickfix ticket.** It has no spec or design. For a gap in a founding document, propose a quickfix of its own, which the developer starts with `adp-quickfix`; this skill adds no write for it. If the work now needs a decision worth an ADR, or a spec, propose the full flow instead: `adp-abandon` on the ticket, then `adp-spec`. Then stop.
 - **An amendment that changes what the slice builds.** Let the developer choose: build now, with the slice's PR saying to merge the amendment first; or open the amendment, stop until it merges, and run `adp-implement` again.
@@ -49,7 +49,7 @@ If the developer asks for changes, revise the plan and ask again. If they declin
 Once the plan is approved, the first step, before any code, is the apply run, following [`references/writes.md`](references/writes.md):
 
 ```bash
-adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.2
+adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.3
 ```
 
 Add `--label` exactly when the write plan's writes include adding adp:quickfix. Skip the apply when there are no writes.
@@ -61,7 +61,7 @@ On exit 0, report each write made.
 
 ## 5. Build
 
-Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, test-first, at the design's seams. Run each new test and see it fail before writing the code that makes it pass.
+Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, in whatever order suits the work. When it's done, tests at the design's test seams check the slice's Acceptance, and each spec Scenario row it covers that the spec checks by a test. A quickfix that fixes a bug includes a test that reproduces the bug and fails without the fix.
 
 If the plan includes a spec or design amendment, open it first, before the ticket's branch, as its own PR that names the change ticket (`adp pr --ticket <change.ticket>`, following step 6). Its description names each change to a founding document, and why. Its branch and the ticket's don't follow [Use the current branch, or start one](references/branches.md#1-use-the-current-branch-or-start-one):
 

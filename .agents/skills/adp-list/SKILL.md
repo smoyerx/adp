@@ -1,24 +1,24 @@
 ---
 name: adp-list
-description: Shows ADP status from the adp CLI, read-only. Gives the open work (change and quickfix tickets with their statuses, and everything that needs attention), one issue's kind and status with its evidence, the open changes with their folders, or the ADRs. Use it when someone asks what's in progress, the status of a ticket or change, which slice tickets are ready to start or close, what needs attention, or which ADRs exist.
+description: "Shows ADP status, read-only: the open work and what needs attention, one issue's kind and status with its evidence, the open changes with their folders, or the ADRs. Use it when someone asks what's in progress, where a ticket or change stands, what's ready to start or close, what needs attention, or which ADRs exist, even when gh issue list looks enough."
 metadata:
-  adp-version: "0.1.0-rc.2"
+  adp-version: "0.1.0-rc.3"
 ---
 
 # adp-list
 
 Answers ADP status questions with `adp list`, and presents the answer. Read-only: it never writes to GitHub, never edits a file, and never runs a command that does.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.2**.
+This skill requires the `adp` CLI at version **0.1.0-rc.3**.
 
 ## 1. Pick the form
 
 | Asked about | Run |
 |---|---|
-| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.2` |
-| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.2` |
-| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.2` |
-| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.2` (`.` is the root `docs/adr/`) |
+| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.3` |
+| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.3` |
+| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.3` |
+| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.3` (`.` is the root `docs/adr/`) |
 
 A request that names no number and isn't about ADRs gets the overview. `<N>` may have a leading `#`.
 
@@ -28,7 +28,7 @@ Run the form, following [Calling the CLI](references/cli.md#calling-the-cli). On
 
 ## 3. Present it
 
-Present the CLI's answer as it gives it, following [Reporting](references/cli.md#reporting). Don't add statuses, findings or fixes of your own.
+Present the CLI's answer as it gives it, following [Reporting](references/cli.md#reporting). Don't add statuses, findings or fixes of your own: the CLI is the one place ADP status is worked out, and the other skills act on its answer, so a status of your own could disagree with what they do.
 
 - **`adp list <N>`:** the issue's kind and state, its status with the evidence (blockers, open and merged PRs), and the findings. For a change ticket, also its change folder, each slice (id, title, ticket, status, or dropped with its reason) and its ADRs. For a slice ticket, also its change and the change's status. For a quickfix ticket, also its ADRs. If `status` is null, say why: the issue is outside ADP, it has no kind, or a finding takes the status away, which the findings show.
 - **`adp list`:** each open change ticket with its folder, status and slices; each open quickfix ticket with its status; then every finding.

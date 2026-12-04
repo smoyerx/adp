@@ -181,9 +181,13 @@ func TestParseFlags(t *testing.T) {
 	if f, err := parseFlags([]string{"--before", "x", "--competitors", "set.json"}); err != nil || f.competitors != "set.json" {
 		t.Errorf("flags %+v, err %v", f, err)
 	}
+	if f, err := parseFlags([]string{"--before", "x", "--after-only"}); err != nil || !f.afterOnly {
+		t.Errorf("flags %+v, err %v", f, err)
+	}
 	for _, args := range [][]string{
 		{"--before", "x", "--own-setup", "--competitors", "set.json"},
 		{"--own-setup"},
+		{"--after-only"},
 		{"--before", "x", "--runs", "0"},
 		{"--before", "x", "extra"},
 	} {

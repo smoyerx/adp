@@ -188,3 +188,38 @@ func TestRunsGetTheirOwnSlot(t *testing.T) {
 		t.Errorf("slots used %v, want 1 to 3", agent.used)
 	}
 }
+
+func TestAfterOnlyRunsOnlyAfter(t *testing.T) {
+	var order []string
+	agent := recordedAgent{t, func(s RunSpec) string {
+		order = append(order, s.Version.Label)
+		if s.Index == 0 && s.Run == 1 {
+			return "bash-gh-close"
+		}
+		return "skill-closeout"
+	}}
+	before, after := testVersion("before"), testVersion("after")
+	before.Desc = "`origin/main` (9d37a37543dd)"
+	c, err := compare(context.Background(), agent, Options{Runs: 2, Jobs: 1, MaxTurns: 4, AfterOnly: true},
+		before, after, Selection{Prompts: []Prompt{base, quiet}, Total: 2, All: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(order, " "); got != "after after after after" {
+		t.Errorf("order %q, want only the after version", got)
+	}
+	md := Markdown(c)
+	for _, want := range []string{
+		"| Must fire | — | 1/2 |",
+		"| After | Must fire |",
+		"; 5 skills loaded after\n",
+		"- **Versions:** before `origin/main` (9d37a37543dd), not run; after after\n",
+	} {
+		if !strings.Contains(md, want) {
+			t.Errorf("output lacks %q:\n%s", want, md)
+		}
+	}
+	if strings.Contains(md, "\n| Before |") {
+		t.Errorf("a run listed under before:\n%s", md)
+	}
+}

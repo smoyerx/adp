@@ -73,12 +73,18 @@ func sourceAt(dir, commit string) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
-	args := []string{"archive", "--format=tar", commit, "--"}
+	var paths []string
 	for _, p := range sourcePaths {
-		args = append(args, prefix+p)
+		paths = append(paths, prefix+p)
 	}
-	cmd := exec.Command("git", args...)
-	cmd.Dir = top
+	return archive(top, commit, prefix, paths)
+}
+
+// archive reads the files under paths at commit in the repository at dir,
+// with git archive, each named without prefix.
+func archive(dir, commit, prefix string, paths []string) (fstest.MapFS, error) {
+	cmd := exec.Command("git", append([]string{"archive", "--format=tar", commit, "--"}, paths...)...)
+	cmd.Dir = dir
 	var out, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &stderr
 	if err := cmd.Run(); err != nil {

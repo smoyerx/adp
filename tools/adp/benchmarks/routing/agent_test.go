@@ -15,7 +15,7 @@ func TestFixture(t *testing.T) {
 	skills := []bundle.Skill{skill("adp-list", "Shows status."), skill("adp-pr", "Opens a PR.")}
 	a, b := t.TempDir(), t.TempDir()
 	for _, dir := range []string{a, b} {
-		if err := makeFixture(dir, skills); err != nil {
+		if err := makeFixture(dir, skills, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -63,14 +63,36 @@ func TestHookSettings(t *testing.T) {
 }
 
 func TestClaudeArgs(t *testing.T) {
-	args := claudeArgs(RunSpec{Prompt: base, MaxTurns: 7, Model: "claude-opus-5-5"}, "/run/settings.json")
+	args := claudeArgs(RunSpec{Prompt: base, MaxTurns: 7, Model: "claude-opus-5-5"}, "/run/settings.json", false)
 	want := []string{"-p", base.Query, "--output-format", "stream-json", "--verbose", "--max-turns", "7",
 		"--no-session-persistence", "--settings", "/run/settings.json", "--setting-sources", "project",
 		"--strict-mcp-config", "--model", "claude-opus-5-5"}
 	if !slices.Equal(args, want) {
 		t.Errorf("args\n%v\nwant\n%v", args, want)
 	}
-	if args := claudeArgs(RunSpec{Prompt: base, MaxTurns: 7}, "s"); slices.Contains(args, "--model") {
+	if args := claudeArgs(RunSpec{Prompt: base, MaxTurns: 7}, "s", false); slices.Contains(args, "--model") {
 		t.Errorf("args %v pass --model with none given", strings.Join(args, " "))
+	}
+}
+
+func TestFixtureCompetitors(t *testing.T) {
+	dir := t.TempDir()
+	competitor := bundle.Skill{Name: "plan", Files: map[string][]byte{"SKILL.md": []byte("x"), "references/how.md": []byte("y")}}
+	if err := makeFixture(dir, []bundle.Skill{skill("adp-list", "Shows status.")}, []bundle.Skill{competitor}); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"adp-list/SKILL.md", "plan/SKILL.md", "plan/references/how.md"} {
+		if _, err := os.Stat(filepath.Join(dir, ".claude", "skills", filepath.FromSlash(p))); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestClaudeArgsOwnSetup(t *testing.T) {
+	args := claudeArgs(RunSpec{Prompt: base, MaxTurns: 7}, "/run/settings.json", true)
+	want := []string{"-p", base.Query, "--output-format", "stream-json", "--verbose", "--max-turns", "7",
+		"--no-session-persistence", "--settings", "/run/settings.json"}
+	if !slices.Equal(args, want) {
+		t.Errorf("args\n%v\nwant\n%v", args, want)
 	}
 }

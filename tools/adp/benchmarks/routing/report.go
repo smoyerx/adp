@@ -59,8 +59,8 @@ func Markdown(c *Comparison) string {
 	b.WriteString("\n#### Ran on\n\n")
 	fmt.Fprintf(&b, "- **Harness:** Claude Code %s\n", c.Harness)
 	fmt.Fprintf(&b, "- **Model:** %s\n", c.Model)
-	fmt.Fprintf(&b, "- **Competing set:** default, `--setting-sources project` and `--strict-mcp-config`; %s skills loaded before, %s after\n",
-		loaded(c, c.Before), loaded(c, c.After))
+	fmt.Fprintf(&b, "- **Competing set:** %s; %s skills loaded before, %s after\n",
+		c.Options.Set.describe(), loaded(c, c.Before), loaded(c, c.After))
 	fmt.Fprintf(&b, "- **Versions:** before %s, after %s\n", c.Before.Desc, c.After.Desc)
 	sel := c.Selection
 	if sel.All {

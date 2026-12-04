@@ -27,6 +27,9 @@ type Options struct {
 	Model    string // the model, or "" for the harness's default
 	Set      CompetingSet
 	Progress io.Writer
+	// AfterOnly runs only the after version, for when the before rates
+	// are already known. The before version still picks the prompts.
+	AfterOnly bool
 }
 
 // Selection is the prompts a comparison runs.
@@ -73,15 +76,20 @@ type Comparison struct {
 }
 
 // compare runs each selected prompt opts.Runs times in each version, with
-// the two versions' runs alternating, opts.Jobs at once, and scores each
+// the two versions' runs alternating, or in the after version only with
+// opts.AfterOnly, opts.Jobs at once, and scores each
 // run. It stops if the runs report different models or harness versions.
 // When a run hits the harness's usage limit, it starts no more runs, waits
 // for those under way, and scores nothing.
 func compare(ctx context.Context, agent Agent, opts Options, before, after *Version, sel Selection) (*Comparison, error) {
+	versions := []*Version{before, after}
+	if opts.AfterOnly {
+		versions = versions[1:]
+	}
 	var specs []RunSpec
 	for run := 1; run <= opts.Runs; run++ {
 		for i, p := range sel.Prompts {
-			for _, v := range []*Version{before, after} {
+			for _, v := range versions {
 				specs = append(specs, RunSpec{Version: v, Prompt: p, Index: i, Run: run, MaxTurns: opts.MaxTurns, Model: opts.Model})
 			}
 		}

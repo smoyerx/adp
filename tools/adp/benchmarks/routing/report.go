@@ -59,9 +59,14 @@ func Markdown(c *Comparison) string {
 	b.WriteString("\n#### Ran on\n\n")
 	fmt.Fprintf(&b, "- **Harness:** Claude Code %s\n", c.Harness)
 	fmt.Fprintf(&b, "- **Model:** %s\n", c.Model)
-	fmt.Fprintf(&b, "- **Competing set:** %s; %s skills loaded before, %s after\n",
-		c.Options.Set.describe(), loaded(c, c.Before), loaded(c, c.After))
-	fmt.Fprintf(&b, "- **Versions:** before %s, after %s\n", c.Before.Desc, c.After.Desc)
+	if c.Options.AfterOnly {
+		fmt.Fprintf(&b, "- **Competing set:** %s; %s skills loaded after\n", c.Options.Set.describe(), loaded(c, c.After))
+		fmt.Fprintf(&b, "- **Versions:** before %s, not run; after %s\n", c.Before.Desc, c.After.Desc)
+	} else {
+		fmt.Fprintf(&b, "- **Competing set:** %s; %s skills loaded before, %s after\n",
+			c.Options.Set.describe(), loaded(c, c.Before), loaded(c, c.After))
+		fmt.Fprintf(&b, "- **Versions:** before %s, after %s\n", c.Before.Desc, c.After.Desc)
+	}
 	sel := c.Selection
 	if sel.All {
 		fmt.Fprintf(&b, "- **Prompts:** all: %d of %d\n", len(sel.Prompts), sel.Total)

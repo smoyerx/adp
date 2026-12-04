@@ -4,7 +4,7 @@
 //
 //	go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 1]
 //	    [--max-turns 4] [--jobs 4] [--model <m>] [--out <dir>]
-//	    [--own-setup | --competitors <file>]
+//	    [--own-setup | --competitors <file>] [--after-only]
 //
 // It prints Markdown, ready to paste into a PR's body. README.md says how to
 // run it and how to read its output. The same program, as "routing hook",
@@ -62,6 +62,7 @@ type flags struct {
 	out           string
 	ownSetup      bool
 	competitors   string
+	afterOnly     bool
 }
 
 // parseFlags parses a comparison's flags. On an error, it has printed the
@@ -79,6 +80,7 @@ func parseFlags(args []string) (flags, error) {
 	fs.StringVar(&f.out, "out", "", "the directory to keep the run logs in; a new temporary directory when omitted")
 	fs.BoolVar(&f.ownSetup, "own-setup", false, "run on your own setup: your own skills, plugins and connectors load")
 	fs.StringVar(&f.competitors, "competitors", "", "a competing-set file: pinned skills to add to the default set")
+	fs.BoolVar(&f.afterOnly, "after-only", false, "run only the after version, when the before rates are already known; --before still picks the prompts")
 	if err := fs.Parse(args); err != nil {
 		return flags{}, err
 	}
@@ -102,7 +104,7 @@ func parseFlags(args []string) (flags, error) {
 
 func run(ctx context.Context, f flags) error {
 	opts := Options{Runs: f.runs, Jobs: f.jobs, MaxTurns: f.maxTurns, Model: f.model, Progress: os.Stderr,
-		Set: CompetingSet{Own: f.ownSetup}}
+		Set: CompetingSet{Own: f.ownSetup}, AfterOnly: f.afterOnly}
 	out := f.out
 	dir, err := os.Getwd()
 	if err != nil {
@@ -189,8 +191,13 @@ func run(ctx context.Context, f flags) error {
 	if fixtures, err = filepath.EvalSymlinks(fixtures); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "Running %d prompts, %d times each in 2 versions: %d runs. Logs in %s\n",
-		len(sel.Prompts), opts.Runs, len(sel.Prompts)*opts.Runs*2, out)
+	versions := "2 versions"
+	n := len(sel.Prompts) * opts.Runs * 2
+	if opts.AfterOnly {
+		versions, n = "the after version only", n/2
+	}
+	fmt.Fprintf(os.Stderr, "Running %d prompts, %d times each in %s: %d runs. Logs in %s\n",
+		len(sel.Prompts), opts.Runs, versions, n, out)
 	c, err := compare(ctx, claudeAgent{out: out, fixtures: fixtures, config: config, exe: exe, own: opts.Set.Own, competitors: competitors}, opts, before, after, sel)
 	if err != nil {
 		return err

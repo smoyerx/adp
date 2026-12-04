@@ -26,11 +26,12 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 | `--out <dir>` | a new temporary directory | Where each run's settings, stream and hook log are kept. |
 | `--own-setup` | off | Run on your own setup, as [Other competing sets](#other-competing-sets) says. |
 | `--competitors <file>` | none | Add a pinned set of skills, as [Other competing sets](#other-competing-sets) says. Not with `--own-setup`. |
+| `--after-only` | off | Run only the after version, when you already have the before rates, such as on a rerun after editing a description. `--before` still picks the prompts. |
 
 - **The versions.** For a ref, the runner extracts the commit's `skills/`, `references/` and `docs/glossary.md`, and builds them with today's bundle code. For the working tree, it reads them from disk. Both are built with the same placeholder version, so only the source differs. If today's bundle code can't build a source, the comparison stops with the build's error.
 - **The affected skills.** A skill is affected when its `description` changed, or when it's new. Every adp-\* skill that an edited or new description names is also affected, in either version. A change to a skill's body affects nothing. If nothing is affected, the runner says so and runs nothing, and `--all` runs every prompt anyway.
 - **The order.** The two versions' runs alternate, so drift during a comparison falls on both alike.
-- **Your usage limits.** Every run uses your Claude Code login, so a comparison counts against your usage limits by its number of runs: prompts × `--runs` × 2, which it says before it starts. If a run hits your usage limit, the comparison stops: it says how many runs finished, and prints no rates, since the limit's message isn't the agent's answer. Run it again once the limit resets.
+- **Your usage limits.** Every run uses your Claude Code login, so a comparison counts against your usage limits by its number of runs: prompts × `--runs` × 2, or × 1 with `--after-only`, which it says before it starts. If a run hits your usage limit, the comparison stops: it says how many runs finished, and prints no rates, since the limit's message isn't the agent's answer. Run it again once the limit resets.
 
 ## A run
 
@@ -67,6 +68,7 @@ The runner fetches each source's commit once, with `git fetch --depth 1`, into a
 ## Reading the output
 
 - **The rates:** each group's correct runs out of its total, before and after. A dash means the comparison ran none of the group's prompts.
+- **With `--after-only`,** every Before rate is a dash, and "Ran on" says the before version wasn't run. Compare the After rates with the before rates of an earlier run only if both ran on the same harness version, model and competing set.
 - **Misrouted runs:** each run that wasn't correct, with its prompt, its expected skill, and the skill it chose. If it chose no skill, the row shows the call it made instead, or why it ended without one.
 - **Ran on:** the harness and its version, the model, the competing set and the number of skills loaded, the two versions, the prompts run, and the runs per prompt. If the runs report different models or harness versions, the comparison stops, since their rates wouldn't compare.
 

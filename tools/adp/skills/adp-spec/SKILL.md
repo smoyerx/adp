@@ -7,7 +7,7 @@ metadata:
 
 # adp-spec
 
-Starts a change on ADP's full flow: a change ticket labeled `adp:change`, then `spec.md` in its change folder, in one PR naming the ticket. The skill takes no issue, an open issue outside ADP, or an open change ticket that is still Specifying. It writes to GitHub only through `adp spec --apply`, after the developer confirms the write, and opens the PR only through `adp pr`.
+Starts a change on ADP's full flow: a change ticket labeled `adp:change`, then `spec.md` in its change folder, in one PR naming the ticket. The skill takes no issue, an open issue outside ADP, or an open change ticket that is still Specifying. It writes to GitHub only through `adp spec --apply`, after the developer confirms the write, and opens the PR only through `adp pr`. The apply run works the write plan out again from current state, and writes only if it still holds.
 
 Nothing is written to the tracker before step 3's confirmation. So work that turns out to fit the fast path never leaves a change ticket behind to abandon.
 

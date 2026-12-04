@@ -7,7 +7,7 @@ metadata:
 
 # adp-quickfix
 
-Puts small work on the fast path: one quickfix ticket, its PRs, then `adp-closeout`. The skill creates a ticket labeled `adp:quickfix`, or adopts an open issue outside ADP by adding the label. It writes to GitHub only through `adp quickfix --apply`, and only after the developer confirms the write.
+Puts small work on the fast path: one quickfix ticket, its PRs, then `adp-closeout`. The skill creates a ticket labeled `adp:quickfix`, or adopts an open issue outside ADP by adding the label. It writes to GitHub only through `adp quickfix --apply`, and only after the developer confirms the write. The apply run works the write plan out again from current state, and writes only if it still holds.
 
 **With `--adr`,** the work is one decision with no code: the skill takes the ticket the same way, then records the decision as an ADR named for it, in one PR. Use `--adr` when you're asked for it, or to record a decision as a quickfix ADR.
 
@@ -27,7 +27,7 @@ Run `adp quickfix --json --skill-version {{adp-version}}` for new work, or `adp 
 
 If a request to file something could be either, tracking it as ADP work now or writing it down for later, such as "file a bug for this", ask the developer which they mean first. If it's for later, change nothing and stop: `adp-capture` writes it down.
 
-Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, read its title and body from the write plan's `title` and `body`. Decide its kind and status only from the CLI's JSON.
+Follow [the `quickfix` interview](references/interviewing.md#quickfix) in `interviewing.md`. Ask only what you don't already know, in a short interview. To understand an existing issue, read its title and body from the write plan's `title` and `body`. Decide its kind and status only from the CLI's JSON: the CLI checks labels against change folders and PRs, and reports a disagreement as a finding that the label alone would hide.
 
 - **Without `--adr`:** the work is one ticket's worth, with no decision that passes the ADR tests.
 - **With `--adr`:** the work is exactly one decision, with no code. Work that has code as well as a decision belongs in the full flow.
@@ -62,5 +62,5 @@ Then give the PR's number and URL, and say that once it merges, `adp-closeout` o
 
 Give the quickfix ticket's number. Then say:
 
-- Implementation is ad hoc, with each PR opened through `adp-pr`, or through `adp-implement` on the ticket, in whatever PRs it takes. Each PR names the ticket in its `ADP-Ticket:` line, and has no closing-keyword phrase.
+- Implementation is ad hoc, with each PR opened through `adp-pr`, or through `adp-implement` on the ticket, in whatever PRs it takes. Each PR names the ticket in its `ADP-Ticket:` line, and has no closing-keyword phrase, since GitHub would close the ticket when that PR merges, and no PR can know it's the last one.
 - `adp-closeout` on the ticket closes it once its work is merged.

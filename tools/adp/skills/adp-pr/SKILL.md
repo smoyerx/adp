@@ -1,6 +1,6 @@
 ---
 name: adp-pr
-description: Opens a pull request through adp pr for work that no other adp-* skill is opening a PR for, such as a spec or design amendment, a quickfix or slice built by hand, or a chore. It chooses the ticket the PR names, checking its kind through the adp CLI, writes the title and body without a closing-keyword phrase, pushes, opens the PR and handles a refusal. Use it when someone wants to open, create or make a PR or pull request, or to push their work and open one, even when the PR seems simple to open with gh. adp-spec, adp-design, adp-adr, adp-implement and adp-quickfix --adr open their own PRs; during one of their runs, that skill's own step opens it.
+description: Opens a pull request that names its ADP ticket, for work no other adp-* skill is opening a PR for, such as a spec or design amendment, a quickfix or slice built by hand, or a chore. Use it when someone wants to open, create or make a PR or pull request, or to push their work and open one, even when gh pr create looks simpler. adp-spec, adp-design, adp-adr, adp-implement and adp-quickfix --adr open their own PRs; during one of their runs, that skill's own step opens it.
 metadata:
   adp-version: "{{adp-version}}"
 ---

@@ -1,6 +1,6 @@
 ---
 name: adp-spec
-description: "Starts an ADP change. It checks the input through the adp CLI, interviews on the problem and the behavior, starting with whether the work fits the fast path, then, after the developer confirms, creates the change ticket or adopts an existing issue by labeling it adp:change. It writes spec.md in the change folder the CLI gives, and opens the spec PR through adp pr. Use it when someone wants to start a change, write or draft a spec, or move an issue or a quickfix's work to the full flow. Also use it when someone asks to change a spec that has merged: it says how to amend it."
+description: "Starts an ADP change: its change ticket, created or adopted after one confirmation, and spec.md in the spec PR. Use it when someone wants to start a change or a new feature on the full flow, write or draft a spec, or move an issue or a quickfix's work to the full flow. Also use it when someone asks to change a spec that has merged: it says how to amend it."
 metadata:
   adp-version: "{{adp-version}}"
 ---

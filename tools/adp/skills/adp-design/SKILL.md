@@ -1,6 +1,6 @@
 ---
 name: adp-design
-description: "Writes the design of an ADP change whose spec has merged. It checks the change ticket through the adp CLI, reads the merged spec, interviews on the technical approach, and records each decision that passes the ADR tests as an ADR as it's made. Then it writes design.md, with its slices, in the change folder, and opens the design PR through adp pr and checks it with adp check. Use it when someone wants to design a change, write or draft a design, plan a change's technical approach, or break a change into slices. Also use it when someone asks to change a design that has merged: it says how to amend it."
+description: "Writes an ADP change's design.md, with its slices and an ADR for each decision that deserves one, and opens the design PR. Use it when someone wants to design a change whose spec has merged, plan its technical approach, or break it into slices. Also use it when someone asks to change a design that has merged: it says how to amend it."
 metadata:
   adp-version: "{{adp-version}}"
 ---

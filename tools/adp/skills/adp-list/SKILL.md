@@ -1,6 +1,6 @@
 ---
 name: adp-list
-description: Shows ADP status from the adp CLI, read-only. Gives the open work (change and quickfix tickets with their statuses, and everything that needs attention), one issue's kind and status with its evidence, the open changes with their folders, or the ADRs. Use it when someone asks what's in progress, the status of a ticket or change, which slice tickets are ready to start or close, what needs attention, or which ADRs exist.
+description: "Shows ADP status, read-only: the open work and what needs attention, one issue's kind and status with its evidence, the open changes with their folders, or the ADRs. Use it when someone asks what's in progress, where a ticket or change stands, what's ready to start or close, what needs attention, or which ADRs exist, even when gh issue list looks enough."
 metadata:
   adp-version: "{{adp-version}}"
 ---

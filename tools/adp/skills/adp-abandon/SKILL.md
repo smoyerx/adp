@@ -1,6 +1,6 @@
 ---
 name: adp-abandon
-description: Closes ADP work that won't be finished. Given a change ticket, a slice ticket or a quickfix ticket, it shows what merged (which stays), the ADRs (which stay accepted) and the consequences, asks for one confirmation, then closes the tickets as not planned in one run of the adp CLI. It stops if an open PR still names the work. Use it when someone wants to abandon, drop, cancel or give up on a change, one slice of a change, or a quickfix, or to move a quickfix to the full flow.
+description: Closes ADP work that won't be finished, as not planned, after one confirmation; what merged stays merged. Use it when someone wants to abandon, drop, cancel, shelve or give up on a change, one slice of a change, or a quickfix, even when closing the issue with gh looks simpler, or to move a quickfix's work to the full flow.
 metadata:
   adp-version: "{{adp-version}}"
 ---

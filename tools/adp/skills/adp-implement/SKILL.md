@@ -1,6 +1,6 @@
 ---
 name: adp-implement
-description: Builds one ADP ticket, a slice of a change or a quickfix, from an approved implementation plan. It checks the ticket through the adp CLI, reads the spec and design at the default branch's commit, plans the work for the developer to approve, assigns the developer, builds it with tests that check what it must deliver, and opens the PR through adp pr. Use it when someone wants to implement, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
+description: Builds one ADP ticket, a slice of a change or a quickfix, with tests, from an implementation plan the developer approves, and opens its PR. Use it when someone wants to implement, build, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
 metadata:
   adp-version: "{{adp-version}}"
 ---

@@ -1,6 +1,6 @@
 ---
 name: adp-quickfix
-description: Starts small, single-ticket work on ADP's fast path. It checks that the work is one ticket's worth with no decision that deserves an ADR, then, after the developer confirms, creates a quickfix ticket or adopts an existing issue by labeling it adp:quickfix, through the adp CLI. With --adr, the work is one decision with no code, which it then records as an ADR in one PR naming the ticket. Use it when someone wants to file or track a small fix, chore or improvement as a quickfix, to turn an existing issue into one, or to record a decision that has no ticket yet as an ADR. To write an issue down for later without ADP tracking it, use adp-capture; when a request could be either, it asks.
+description: "Starts small, single-ticket ADP work on the fast path: a quickfix ticket, created or adopted from an existing issue after one confirmation; with --adr, also one decision with no code, recorded as an ADR. Use it when someone wants to track a small fix, chore or improvement as ADP work, turn an existing issue into a quickfix, or record a decision that has no ticket yet. To write an issue down for later without ADP tracking it, use adp-capture; when a request could be either, it asks."
 metadata:
   adp-version: "{{adp-version}}"
 ---

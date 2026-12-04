@@ -127,7 +127,13 @@ func TestVersionFromRef(t *testing.T) {
 	// Edit a description, and commit it.
 	md := filepath.Join(dir, "skills", "adp-list", "SKILL.md")
 	data, _ := os.ReadFile(md)
-	edited := strings.Replace(string(data), "description: ", "description: Edited. ", 1)
+	// Inside the quotes when the value is quoted, so the YAML still parses.
+	edited := string(data)
+	if strings.Contains(edited, `description: "`) {
+		edited = strings.Replace(edited, `description: "`, `description: "Edited. `, 1)
+	} else {
+		edited = strings.Replace(edited, "description: ", "description: Edited. ", 1)
+	}
 	if err := os.WriteFile(md, []byte(edited), 0o644); err != nil {
 		t.Fatal(err)
 	}

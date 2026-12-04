@@ -1,6 +1,6 @@
 ---
 name: adp-adr
-description: Records one decision as an ADR (architecture decision record) for an ADP change ticket. It checks the ticket through the adp CLI, interviews on the decision, proposes the ADR's scope and name, finds the ADRs it supersedes, and opens one PR naming the ticket through adp pr. Use it when someone wants to record, write or document a decision as an ADR for a change, or to supersede an ADR. For a decision with no ticket yet, or on a quickfix ticket, use adp-quickfix with --adr. During a design, adp-design records its decisions itself.
+description: Records one decision as an ADR (architecture decision record) for an ADP change ticket, in one PR. Use it when someone wants to record, write up, document or supersede a decision made for a change, such as a choice of tool or approach. For a decision with no ticket yet, or on a quickfix ticket, use adp-quickfix with --adr. During a design, adp-design records its decisions itself.
 metadata:
   adp-version: "{{adp-version}}"
 ---

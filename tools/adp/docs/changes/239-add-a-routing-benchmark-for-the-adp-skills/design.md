@@ -33,7 +33,7 @@ The full set (S2) has 3 must-fire prompts per skill, at least one of them a requ
 ### A comparison
 
 ```text
-go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 3] [--max-turns 10] [--jobs 4] [--model <m>] [--out <dir>]
+go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 1] [--max-turns 4] [--jobs 4] [--model <m>] [--out <dir>]
 ```
 
 - **The versions.** `--before` is a git ref, such as `origin/main`. `--after` is a ref, or the working tree when omitted. For a ref, the runner extracts that commit's `skills/`, `references/` and `docs/glossary.md` with `git archive`, under the directory's own prefix from `git rev-parse --show-prefix`, so nothing names `tools/adp`. It then builds them in process with the current `bundle.Build`. For the working tree, it reads them from disk. Both versions are built with the same placeholder version, so only the source differs. A source that today's bundle code can't build stops the comparison with the build's error.
@@ -54,6 +54,7 @@ go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 3] [-
     It runs in the fixture, with the stream saved as `<run>/stream.jsonl` under `--out`, a temporary directory by default.
 - **The hook.** `<run>/settings.json` sets one `PreToolUse` hook, matching every tool, whose command is the runner's own executable (`os.Executable`, valid for the life of a `go run`) as `<exe> hook --log <run>/calls.jsonl`. In hook mode, it reads the call from stdin and appends `{"tool_name", "tool_input"}` to the log. For Read, Glob and Grep, it answers allow. For anything else, it answers deny with `"continue": false`, so the call never executes and the agent stops at once. A hook's deny holds whatever the developer's own settings allow, so `gh` and `adp` never run.
 - **Scoring.** The run's choice is its first logged call that isn't Read, Glob or Grep. For a Skill call, the choice is the skill named in its input. For any other call, the choice is no skill, and the output shows the call. With no such call, the choice is no skill, and the stream's `result` event says why: an answer in prose, or the turn limit (`error_max_turns`). A run is correct when the choice equals `expected`. For must-stay-quiet, it's correct when the choice isn't an adp-* skill.
+- **The usage limit.** A run whose stream has a `rate_limit_event` whose `status` is `rejected` hit the harness's usage limit, and its answer is the limit's message, not the agent's. The comparison stops at the first such run: it starts no more runs, waits for those under way, and says on stderr how many runs finished, with nothing on stdout, and exits non-zero. Its run logs stay under `--out`.
 - **What it ran on.** The harness's version comes from `claude --version`. The model and the number of skills loaded come from each run's `init` event in the stream. S1 confirms which field gives the skills. A comparison whose runs report different models or harness versions stops and says so.
 
 ### The output
@@ -84,7 +85,7 @@ The runner prints Markdown to stdout. The run logs stay under `--out` for anyone
 - **Competing set:** default, `--setting-sources project` and `--strict-mcp-config`; 31 skills loaded before, 31 after
 - **Versions:** before `origin/main` (9d37a37543dd), after the working tree (00bb88d9f29c, with uncommitted changes)
 - **Prompts:** the affected skills adp-capture, adp-quickfix and adp-spec, and the whole must-stay-quiet group: 23 of 53
-- **Runs per prompt:** 3; turn limit 10
+- **Runs per prompt:** 1; turn limit 4
 ```
 
 The misrouted runs are sorted by version, group and prompt, one row per run. The must-stay-quiet "Expected" column reads "no adp-* skill". The runner flags nothing.
@@ -110,13 +111,13 @@ How to run it and the reviewer's rule live in the README only.
 
 ### Size
 
-A full comparison of the 53 prompts at 3 runs, in two versions, is about 320 runs. A comparison for one changed skill and its neighbors, with the must-stay-quiet group, is typically 20 prompts, about 120 runs.
+A full comparison of the 53 prompts at the default of one run, in two versions, is 106 runs. A comparison for one changed skill and its neighbors, with the must-stay-quiet group, is typically 20 prompts, about 40 runs. What a comparison takes from the developer's usage limits grows with its runs: in the first full comparison, every run that finished took 2 turns and about 18,500 input tokens, almost all of it the system prompt and the loaded skills' descriptions. So the defaults are one run per prompt, with more on request, and a turn limit of 4, since a run still only reading after 4 turns has misrouted anyway.
 
 ## Test seams
 
 Every row in spec §3 is a `go test` in `benchmarks/routing`, named by its id. They need no harness, network or GitHub.
 
-- **The comparison, with a recorded agent** (RB1–RB10, RB13, RB14). The runner reaches the harness only through one interface, which runs one prompt in one version and returns the run's stream and hook log. The tests give it a recorded agent that replays `testdata/` streams and hook logs. They go through the same parsing the real agent uses, and the tests check the scored choice, the rates and the Markdown output. RB14 checks the "Ran on" lines from the recorded `init` events.
+- **The comparison, with a recorded agent** (RB1–RB10, RB13–RB15). The runner reaches the harness only through one interface, which runs one prompt in one version and returns the run's stream and hook log. The tests give it a recorded agent that replays `testdata/` streams and hook logs. They go through the same parsing the real agent uses, and the tests check the scored choice, the rates and the Markdown output. RB14 checks the "Ran on" lines from the recorded `init` events.
 - **The hook's entry point** (RB11, RB12). The tests run hook mode with a call on stdin and a log path, and check the answer on stdout and the line logged.
 - **The prompt set's format** (above), and from S3, the competing-set file and its fetch, against a local git repository as the source, through a `file://` URL.
 
@@ -132,8 +133,8 @@ The real `claude` path is exercised only by running a comparison by hand, which 
 
 ### S2: The full routing prompt set, and the reminder to run it
 
-- **Delivers:** the full prompt set, as the prompt set's section above says. Also the reminder in `tools/adp/CLAUDE.md`, and a line for `benchmarks/` in its "Where things are".
-- **Acceptance:** the format test passes with every adp-* skill covered. The set meets spec acceptance criterion 2. The PR's body has the output of a full comparison (`--all`) of the default branch's skills against themselves, on the default competing set (criterion 3). `tools/adp/CLAUDE.md` has the reminder (criterion 4).
+- **Delivers:** the full prompt set, as the prompt set's section above says. Also the reminder in `tools/adp/CLAUDE.md`, and a line for `benchmarks/` in its "Where things are". Also the runner's defaults, `--runs 1` and `--max-turns 4`, and its stop at the usage limit, as Size and Scoring say, in the runner and `README.md`.
+- **Acceptance:** row RB15 passes as `go test` in the local tier. The format test passes with every adp-* skill covered. The set meets spec acceptance criterion 2. The PR's body has the output of a full comparison (`--all`) of the default branch's skills against themselves, on the default competing set (criterion 3). `tools/adp/CLAUDE.md` has the reminder (criterion 4).
 - **Blocked by:** S1
 
 ### S3: Pinned competing sets and the developer's own setup

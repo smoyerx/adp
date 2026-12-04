@@ -25,6 +25,7 @@ type Options struct {
 	Jobs     int    // runs at once
 	MaxTurns int    // the agent's turn limit
 	Model    string // the model, or "" for the harness's default
+	Set      CompetingSet
 	Progress io.Writer
 }
 

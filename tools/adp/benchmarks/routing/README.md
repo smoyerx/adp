@@ -24,6 +24,8 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 | `--jobs <n>` | 4 | How many runs go at once. |
 | `--model <m>` | the harness's default | The model to run. |
 | `--out <dir>` | a new temporary directory | Where each run's settings, stream and hook log are kept. |
+| `--own-setup` | off | Run on your own setup, as [Other competing sets](#other-competing-sets) says. |
+| `--competitors <file>` | none | Add a pinned set of skills, as [Other competing sets](#other-competing-sets) says. Not with `--own-setup`. |
 
 - **The versions.** For a ref, the runner extracts the commit's `skills/`, `references/` and `docs/glossary.md`, and builds them with today's bundle code. For the working tree, it reads them from disk. Both are built with the same placeholder version, so only the source differs. If today's bundle code can't build a source, the comparison stops with the build's error.
 - **The affected skills.** A skill is affected when its `description` changed, or when it's new. Every adp-\* skill that an edited or new description names is also affected, in either version. A change to a skill's body affects nothing. If nothing is affected, the runner says so and runs nothing, and `--all` runs every prompt anyway.
@@ -32,11 +34,33 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 
 ## A run
 
-Each run gets a new fixture: a git repository with one commit and no remote, holding the version's skills in `.claude/skills/`. Claude Code runs the prompt there with `--setting-sources project` and `--strict-mcp-config`. This is the default competing set: the fixture's adp-\* skills and the skills built into Claude Code, without your own skills, plugins or connectors.
+Each run gets a new fixture: a git repository with one commit and no remote, holding the version's skills in `.claude/skills/`. By default, Claude Code runs the prompt there with `--setting-sources project` and `--strict-mcp-config`. This is the default competing set: the fixture's adp-\* skills and the skills built into Claude Code, without your own skills, plugins or connectors. [Other competing sets](#other-competing-sets) says how to run on another.
 
 A `PreToolUse` hook, which is this program as `routing hook`, sees every tool call. Read, Glob and Grep run. Every other call is logged and blocked before it executes, whatever your own settings allow, and the run stops. So `gh` and `adp` never run.
 
 The run is scored by its first call that isn't Read, Glob or Grep. A Skill call counts as that skill. Any other call, such as `gh issue close` through Bash, counts as no skill. So does a run that ends without such a call, because it answered in prose or hit the turn limit. A run is correct when its skill is the expected one. For a must-stay-quiet prompt, it's correct when the skill isn't an adp-\* skill.
+
+## Other competing sets
+
+Every skill loaded in the harness competes with the adp-\* skills, so a result holds only for the set it ran on. Compare it only with runs on the same set. No set certifies routing for adopters, whose loaded skills differ.
+
+- **`--own-setup`** runs without `--setting-sources project` and `--strict-mcp-config`, so your own skills, plugins and connectors load. The hook still applies. "Ran on" names it as your own setup, comparable only with your own runs.
+- **`--competitors <file>`** adds a pinned set to the default set: skills from other repositories, such as other SDD toolkits, each fixed to a commit so that runs on the set repeat. "Ran on" names the set, each source's repository and commit, and its skills.
+
+A competing-set file is JSON:
+
+```json
+{"name": "sdd-toolkits", "sources": [
+  {"repo": "https://github.com/example/toolkit.git", "commit": "0123456789abcdef0123456789abcdef01234567",
+   "skills": ["skills/plan", "skills/tasks"]}
+]}
+```
+
+- **`name`** names the set in "Ran on".
+- **`repo`** is any URL `git fetch` takes, and **`commit`** is a full commit id, 40 hex digits in lower case.
+- **`skills`** lists the skill directories in that commit, each holding a `SKILL.md`. Each is copied into every fixture's `.claude/skills/`, named by its directory's last part, next to the adp-\* skills.
+
+The runner fetches each source's commit once, with `git fetch --depth 1`, into a cache under your user cache directory (`adp-routing/competitors`), and reads it from there afterwards. Fetching is setup: the fixtures still have no remote. The comparison stops if a skill is listed twice, or is named like an adp-\* skill in either version. This repository commits no set: whoever needs one writes its file.
 
 ## Reading the output
 

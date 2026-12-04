@@ -17,8 +17,10 @@ import (
 // claudeAgent runs one prompt with Claude Code, in a new fixture, and keeps
 // the run's settings, stream and hook log in its own directory under out.
 type claudeAgent struct {
-	out string // the run logs' directory
-	exe string // this program, which serves as the hook
+	out         string         // the run logs' directory
+	exe         string         // this program, which serves as the hook
+	own         bool           // the developer's own setup
+	competitors []bundle.Skill // a pinned set's skills, added to each fixture
 }
 
 func (a claudeAgent) Run(ctx context.Context, spec RunSpec) (Recorded, error) {
@@ -44,7 +46,7 @@ func (a claudeAgent) Run(ctx context.Context, spec RunSpec) (Recorded, error) {
 		return Recorded{}, err
 	}
 	defer os.RemoveAll(fixture)
-	if err := makeFixture(fixture, spec.Version.Skills); err != nil {
+	if err := makeFixture(fixture, spec.Version.Skills, a.competitors); err != nil {
 		return Recorded{}, fmt.Errorf("fixture: %w", err)
 	}
 
@@ -53,7 +55,7 @@ func (a claudeAgent) Run(ctx context.Context, spec RunSpec) (Recorded, error) {
 	if err != nil {
 		return Recorded{}, err
 	}
-	cmd := exec.CommandContext(ctx, "claude", claudeArgs(spec, settingsPath)...)
+	cmd := exec.CommandContext(ctx, "claude", claudeArgs(spec, settingsPath, a.own)...)
 	cmd.Dir = fixture
 	var stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = stream, &stderr
@@ -78,11 +80,16 @@ func (a claudeAgent) Run(ctx context.Context, spec RunSpec) (Recorded, error) {
 	return rec, nil
 }
 
-// claudeArgs is the command line of one run, on the default competing set.
-func claudeArgs(spec RunSpec, settings string) []string {
+// claudeArgs is the command line of one run. Unless own, it limits the
+// competing set to the fixture's skills and the harness's own; with own, the
+// developer's own skills, plugins and connectors load too. The hook in
+// settings applies either way.
+func claudeArgs(spec RunSpec, settings string, own bool) []string {
 	args := []string{"-p", spec.Prompt.Query, "--output-format", "stream-json", "--verbose",
-		"--max-turns", strconv.Itoa(spec.MaxTurns), "--no-session-persistence",
-		"--settings", settings, "--setting-sources", "project", "--strict-mcp-config"}
+		"--max-turns", strconv.Itoa(spec.MaxTurns), "--no-session-persistence", "--settings", settings}
+	if !own {
+		args = append(args, "--setting-sources", "project", "--strict-mcp-config")
+	}
 	if spec.Model != "" {
 		args = append(args, "--model", spec.Model)
 	}
@@ -107,9 +114,9 @@ func shellQuote(s string) string {
 }
 
 // makeFixture makes a run's fixture in dir: a git repository with one
-// commit of a one-line README.md, and no remote, holding the skills in
-// .claude/skills/. Every fixture's commit is the same.
-func makeFixture(dir string, skills []bundle.Skill) error {
+// commit of a one-line README.md, and no remote, holding the skills and any
+// competitors in .claude/skills/. Every fixture's commit is the same.
+func makeFixture(dir string, skills, competitors []bundle.Skill) error {
 	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("# Project\n"), 0o644); err != nil {
 		return err
 	}
@@ -131,7 +138,7 @@ func makeFixture(dir string, skills []bundle.Skill) error {
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	for _, s := range skills {
+	for _, s := range append(append([]bundle.Skill{}, skills...), competitors...) {
 		if err := bundle.WriteSkill(out, s); err != nil {
 			return err
 		}

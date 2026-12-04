@@ -1,0 +1,3 @@
+{"type":"system","subtype":"init","cwd":"/tmp/fixture","model":"claude-opus-5-5","claude_code_version":"2.1.336","skills":["adp-capture","adp-closeout","adp-pr","adp-quickfix","simplify"],"tools":["Bash","Glob","Grep","Read","Skill","Write"]}
+{"type":"rate_limit_event","rate_limit_info":{"status":"allowed_warning","rateLimitType":"five_hour"}}
+{"type":"result","subtype":"success","is_error":false,"stop_reason":"tool_use","terminal_reason":"hook_stopped","result":""}

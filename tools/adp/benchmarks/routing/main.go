@@ -2,8 +2,8 @@
 // an agent picks for each prompt in prompts.json, in two versions of the
 // skills, with Claude Code. Run it from tools/adp:
 //
-//	go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 3]
-//	    [--max-turns 10] [--jobs 4] [--model <m>] [--out <dir>]
+//	go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 1]
+//	    [--max-turns 4] [--jobs 4] [--model <m>] [--out <dir>]
 //
 // It prints Markdown, ready to paste into a PR's body. README.md says how to
 // run it and how to read its output. The same program, as "routing hook",
@@ -41,8 +41,8 @@ func main() {
 	before := flag.String("before", "", "the git ref of the skills before the change (required), such as origin/main")
 	after := flag.String("after", "", "the git ref of the skills after the change; the working tree when omitted")
 	all := flag.Bool("all", false, "run every prompt, not only the affected skills' prompts")
-	runs := flag.Int("runs", 3, "runs per prompt, in each version")
-	maxTurns := flag.Int("max-turns", 10, "the agent's turn limit in each run")
+	runs := flag.Int("runs", 1, "runs per prompt, in each version")
+	maxTurns := flag.Int("max-turns", 4, "the agent's turn limit in each run")
 	jobs := flag.Int("jobs", 4, "runs at once")
 	model := flag.String("model", "", "the model to run; the harness's default when omitted")
 	out := flag.String("out", "", "the directory to keep the run logs in; a new temporary directory when omitted")

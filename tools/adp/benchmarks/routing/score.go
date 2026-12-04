@@ -4,9 +4,14 @@ import (
 	"bufio"
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 )
+
+// errUsageLimit is a run that hit the harness's usage limit: its answer is
+// the limit's message, not the agent's, so it isn't scored.
+var errUsageLimit = errors.New("the run hit the harness's usage limit")
 
 // Recorded is what one run leaves: the agent's stream-json output and the
 // hook's log of its tool calls.
@@ -75,6 +80,11 @@ type streamEvent struct {
 	Model   string   `json:"model"`
 	Version string   `json:"claude_code_version"`
 	Skills  []string `json:"skills"`
+	// RateLimit is a rate_limit_event's info. Its status is "rejected" when
+	// the run hit the usage limit; "allowed" or "allowed_warning" otherwise.
+	RateLimit struct {
+		Status string `json:"status"`
+	} `json:"rate_limit_info"`
 }
 
 // Score scores one run of a prompt: its choice, what it ran on, and whether
@@ -84,6 +94,7 @@ func Score(p Prompt, rec Recorded) (Choice, RunInfo, bool, error) {
 	var info RunInfo
 	var initSeen bool
 	var result *streamEvent
+	var limited bool
 	if err := eachLine(rec.Stream, func(line []byte) error {
 		var e streamEvent
 		if err := json.Unmarshal(line, &e); err != nil {
@@ -95,10 +106,15 @@ func Score(p Prompt, rec Recorded) (Choice, RunInfo, bool, error) {
 			info = RunInfo{Harness: e.Version, Model: e.Model, Skills: len(e.Skills)}
 		case e.Type == "result":
 			result = &e
+		case e.Type == "rate_limit_event" && e.RateLimit.Status == "rejected":
+			limited = true
 		}
 		return nil
 	}); err != nil {
 		return Choice{}, RunInfo{}, false, err
+	}
+	if limited {
+		return Choice{}, RunInfo{}, false, errUsageLimit
 	}
 	if !initSeen {
 		return Choice{}, RunInfo{}, false, fmt.Errorf("stream: no init event")

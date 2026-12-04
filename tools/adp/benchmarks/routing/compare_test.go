@@ -110,3 +110,34 @@ func TestOutputLayout(t *testing.T) {
 		}
 	}
 }
+
+func TestRB15UsageLimitStops(t *testing.T) {
+	// One job, so the runs go in order: before p1, after p1, before p2,
+	// after p2. The second run hits the usage limit.
+	var started int
+	agent := recordedAgent{t, func(s RunSpec) string {
+		started++
+		if s.Version.Label == "after" && s.Index == 0 {
+			return "usage-limit"
+		}
+		return "skill-closeout"
+	}}
+	c, err := compare(context.Background(), agent, Options{Runs: 1, Jobs: 1, MaxTurns: 4},
+		testVersion("before"), testVersion("after"), Selection{Prompts: []Prompt{base, quiet}, Total: 2, All: true})
+	if err == nil {
+		t.Fatalf("no error, want the comparison stopped at the usage limit; output:\n%s", Markdown(c))
+	}
+	if !strings.Contains(err.Error(), "usage limit") || !strings.Contains(err.Error(), "1 of 4 runs finished") {
+		t.Errorf("error %q, want it to name the usage limit and 1 of 4 runs finished", err)
+	}
+	if started != 2 {
+		t.Errorf("%d runs started, want none after the run at the limit", started)
+	}
+}
+
+func TestLimitWarningScores(t *testing.T) {
+	r, _ := compareOne(t, base, "limit-warning-closeout")
+	if r.Choice.Skill != "adp-closeout" || !r.Correct {
+		t.Errorf("choice %v, correct %t; want adp-closeout, correct", r.Choice, r.Correct)
+	}
+}

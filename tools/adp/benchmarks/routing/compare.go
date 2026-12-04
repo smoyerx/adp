@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"sort"
@@ -72,6 +73,8 @@ type Comparison struct {
 // compare runs each selected prompt opts.Runs times in each version, with
 // the two versions' runs alternating, opts.Jobs at once, and scores each
 // run. It stops if the runs report different models or harness versions.
+// When a run hits the harness's usage limit, it starts no more runs, waits
+// for those under way, and scores nothing.
 func compare(ctx context.Context, agent Agent, opts Options, before, after *Version, sel Selection) (*Comparison, error) {
 	var specs []RunSpec
 	for run := 1; run <= opts.Runs; run++ {
@@ -91,19 +94,35 @@ func compare(ctx context.Context, agent Agent, opts Options, before, after *Vers
 		mu       sync.Mutex
 		firstErr error
 		done     int
+		finished int // runs scored
+		limited  bool
 	)
+	stop := make(chan struct{}) // closed when a run hits the usage limit
 	jobs := max(opts.Jobs, 1)
 	for range jobs {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
 			for i := range todo {
+				select {
+				case <-stop: // handed out as the limit was hit
+					continue
+				default:
+				}
 				spec := specs[i]
 				r, err := runOne(ctx, agent, spec)
 				mu.Lock()
-				if err != nil && firstErr == nil {
+				switch {
+				case errors.Is(err, errUsageLimit):
+					if !limited {
+						limited = true
+						close(stop)
+					}
+				case err != nil && firstErr == nil:
 					firstErr = fmt.Errorf("%s, run %d of %q: %w", spec.Version.Label, spec.Run, spec.Prompt.Query, err)
 					cancel()
+				case err == nil:
+					finished++
 				}
 				results[i] = r
 				done++
@@ -120,10 +139,15 @@ feed:
 		case todo <- i:
 		case <-ctx.Done():
 			break feed
+		case <-stop:
+			break feed
 		}
 	}
 	close(todo)
 	wg.Wait()
+	if limited {
+		return nil, fmt.Errorf("a run hit the harness's usage limit, so the comparison stopped with %d of %d runs finished, and nothing is scored; run it again once the limit resets", finished, len(specs))
+	}
 	if firstErr != nil {
 		return nil, firstErr
 	}

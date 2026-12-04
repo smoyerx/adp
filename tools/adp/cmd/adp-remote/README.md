@@ -29,7 +29,7 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 | A release tag | Live, on the draft's artifacts | The release (below) |
 | On demand | As asked | Nothing |
 
-- **A PR changes ADP** when it changes `tools/adp/**` other than its docs, `tools/adp/docs/`, except `docs/glossary.md`, which the build embeds; the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`; or the root `mise.toml`, which pins the GoReleaser that builds it. The run is for the PR's head commit. The home repository's ruleset may require `adp-live`, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **A PR changes ADP** when it changes `tools/adp/**` other than its docs, `tools/adp/docs/`, except `docs/glossary.md`, which the build embeds, and other than `CLAUDE.md` and `benchmarks/`, which reach neither the build nor the live tests; the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`; or the root `mise.toml`, which pins the GoReleaser that builds it. The run is for the PR's head commit. The home repository's ruleset may require `adp-live`, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
 - **A PR changes the contract suite** when it changes `tools/adp/internal/contract/**`. On every other PR, `adp-contract` is posted as passed, titled "Not needed".
 - **The weekly run** is the default branch's regular check of both suites, and of their run budgets.
 - **On demand,** as below.

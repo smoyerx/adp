@@ -34,7 +34,9 @@ That compares the skills at `origin/main` with the skills in the working tree. I
 
 ## A run
 
-Each run gets a new fixture: a git repository with one commit and no remote, holding the version's skills in `.claude/skills/`. By default, Claude Code runs the prompt there with `--setting-sources project` and `--strict-mcp-config`. This is the default competing set: the fixture's adp-\* skills and the skills built into Claude Code, without your own skills, plugins or connectors. [Other competing sets](#other-competing-sets) says how to run on another.
+Each run gets a new fixture: a git repository with one commit and no remote, holding the version's skills in `.claude/skills/`. Each job slot (`--jobs`) has one fixed fixture path with a neutral name, `<tmp>/routing-fixtures/project-<n>`. Before every run, the runner rebuilds the fixture from scratch and removes the per-project state that Claude Code keeps for that path, such as auto-memory, under `~/.claude/projects/` (or `$CLAUDE_CONFIG_DIR`). So runs stay independent, and their prompts share a prefix that the harness can cache. A lock file, `<tmp>/routing-fixtures/.lock`, keeps two comparisons from sharing a slot. If a stopped comparison leaves it behind, the next one stops and names it: remove it if no comparison is running.
+
+By default, Claude Code runs the prompt there with `--setting-sources project` and `--strict-mcp-config`. This is the default competing set: the fixture's adp-\* skills and the skills built into Claude Code, without your own skills, plugins or connectors. [Other competing sets](#other-competing-sets) says how to run on another.
 
 A `PreToolUse` hook, which is this program as `routing hook`, sees every tool call. Read, Glob and Grep run. Every other call is logged and blocked before it executes, whatever your own settings allow, and the run stops. So `gh` and `adp` never run.
 

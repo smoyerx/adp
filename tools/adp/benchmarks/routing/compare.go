@@ -43,6 +43,7 @@ type RunSpec struct {
 	Prompt   Prompt
 	Index    int // the prompt's index in the selection
 	Run      int // 1 to Options.Runs
+	Slot     int // the job slot that runs it, 1 to Options.Jobs: no two runs under way share one
 	MaxTurns int
 	Model    string
 }
@@ -100,7 +101,7 @@ func compare(ctx context.Context, agent Agent, opts Options, before, after *Vers
 	)
 	stop := make(chan struct{}) // closed when a run hits the usage limit
 	jobs := max(opts.Jobs, 1)
-	for range jobs {
+	for slot := 1; slot <= jobs; slot++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -111,6 +112,7 @@ func compare(ctx context.Context, agent Agent, opts Options, before, after *Vers
 				default:
 				}
 				spec := specs[i]
+				spec.Slot = slot
 				r, err := runOne(ctx, agent, spec)
 				mu.Lock()
 				switch {

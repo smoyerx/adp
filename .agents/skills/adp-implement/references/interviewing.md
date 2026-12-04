@@ -46,6 +46,7 @@ The problem and the behavior: who it's for, what they can do afterward, what's o
 
 - **Check the fast path first.** If the work is one ticket's worth with no decision that passes the ADR tests, suggest `adp-quickfix` instead. The developer decides.
 - **Scenarios that share a starting state.** When a scenario changes the shared state, check that the changed state is still valid for everything else the spec says. Have that scenario say what else changes.
+- **Concrete expected values.** When the behavior computes values, such as totals, conversions or ordering, suggest a Scenario row with concrete expected values, so that a human checks them before a test can confirm a wrong one. Scenarios stay optional.
 
 ### `design`
 

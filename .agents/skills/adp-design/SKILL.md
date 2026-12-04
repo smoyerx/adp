@@ -1,19 +1,19 @@
 ---
 name: adp-design
-description: "Writes the design of an ADP change whose spec has merged. It checks the change ticket through the adp CLI, reads the merged spec, interviews on the technical approach, and records each decision that passes the ADR tests as an ADR as it's made. Then it writes design.md, with its slices, in the change folder, and opens the design PR through adp pr and checks it with adp check. Use it when someone wants to design a change, write or draft a design, plan a change's technical approach, or break a change into slices. Also use it when someone asks to change a design that has merged: it says how to amend it."
+description: "Writes an ADP change's design.md, with its slices and an ADR for each decision that deserves one, and opens the design PR. Use it when someone wants to design a change whose spec has merged, plan its technical approach, or break it into slices. Also use it when someone asks to change a design that has merged: it says how to amend it."
 metadata:
-  adp-version: "0.1.0-rc.2"
+  adp-version: "0.1.0-rc.3"
 ---
 
 # adp-design
 
 Writes a change's `design.md`, the *how*, with its slices, and an ADR for each decision that deserves one, in one PR naming the change ticket. It takes an open change ticket that is Designing: its spec has merged, and it has no design yet. The skill never writes to the tracker. It opens the PR only through `adp pr`.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.2**.
+This skill requires the `adp` CLI at version **0.1.0-rc.3**.
 
 ## 1. Check the change ticket
 
-Run `adp design <N> --json --skill-version 0.1.0-rc.2` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp design <N> --json --skill-version 0.1.0-rc.3` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:

@@ -7,7 +7,7 @@ metadata:
 
 # adp-closeout
 
-Closes finished work: the slice tickets of a change, then the change itself once nothing is left, or a quickfix ticket. Nothing in ADP closes a ticket when a PR merges, because no PR can know it's the last one. Closing is this deliberate, re-runnable step instead. The skill writes to GitHub only through `adp closeout --apply`, after the developer confirms.
+Closes finished work: the slice tickets of a change, then the change itself once nothing is left, or a quickfix ticket. Nothing in ADP closes a ticket when a PR merges, because no PR can know it's the last one. Closing is this deliberate, re-runnable step instead. The skill writes to GitHub only through `adp closeout --apply`, after the developer confirms. The apply run works the write plan out again from current state, and writes only if it still holds.
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 

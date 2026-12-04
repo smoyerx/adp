@@ -7,7 +7,7 @@ metadata:
 
 # adp-abandon
 
-Closes work that won't be finished, as *not planned*: a whole change, one slice ticket while its change continues, or a quickfix ticket. It's `adp-closeout`'s counterpart, kept separate so that no routine closeout ever closes work as not planned. It never reverts anything: what merged stays merged, and the change folder and ADRs stay. It never closes a PR, and creates none. The skill writes to GitHub only through `adp abandon --apply`, after the developer confirms.
+Closes work that won't be finished, as *not planned*: a whole change, one slice ticket while its change continues, or a quickfix ticket. It's `adp-closeout`'s counterpart, kept separate so that no routine closeout ever closes work as not planned. It never reverts anything: what merged stays merged, and the change folder and ADRs stay. It never closes a PR, and creates none. The skill writes to GitHub only through `adp abandon --apply`, after the developer confirms. The apply run works the write plan out again from current state, and writes only if it still holds.
 
 This skill requires the `adp` CLI at version **{{adp-version}}**.
 

@@ -7,7 +7,7 @@ metadata:
 
 # adp-capture
 
-Writes an issue down for later, such as the outcome of a brainstorm, or an observation, an incident or a failure while it's fresh. The issue is outside ADP: it has no ADP label, and no ADP work starts on it. Adopting it later, with `adp-quickfix <N>` or `adp-spec <N>`, is what makes it an ADP ticket. The skill writes to GitHub only through `adp capture --apply`, and only after the developer confirms the write.
+Writes an issue down for later, such as the outcome of a brainstorm, or an observation, an incident or a failure while it's fresh. The issue is outside ADP: it has no ADP label, and no ADP work starts on it. Adopting it later, with `adp-quickfix <N>` or `adp-spec <N>`, is what makes it an ADP ticket. The skill writes to GitHub only through `adp capture --apply`, and only after the developer confirms the write. The apply run works the write plan out again from current state, and writes only if it still holds.
 
 **With `--text`,** the skill gives the draft as text for the developer to file by hand, such as with the project's own issue template, and files nothing. Use `--text` when you're asked for it, or when the developer asks for the draft as text.
 

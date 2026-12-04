@@ -8,10 +8,12 @@ name: adp-test
 on:
   pull_request:
     # Of tools/adp/docs/, only the glossary reaches the build: bundle.go
-    # embeds it, and every skill copies it. The last pattern a file matches
+    # embeds it, and every skill copies it. tools/adp/CLAUDE.md is for
+    # developing ADP, and reaches no build. The last pattern a file matches
     # decides.
     paths:
       - "tools/adp/**"
+      - "!tools/adp/CLAUDE.md"
       - "!tools/adp/docs/**"
       - "tools/adp/docs/glossary.md"
       - ".github/workflows/adp-test.yml"

@@ -104,7 +104,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Remote tier** — The tests that reach GitHub. Each run creates a throwaway repository in the test organization, sets it up, runs its suites there and deletes it. Contrast *local tier*.
 
-**Routing benchmark** — Realistic prompts in three groups, must fire, near-miss and must stay quiet, each run several times by an agent in a fixture where only reads execute, scored by the skill it picks first. It compares routing before and after a change to the adp-* skills' descriptions, as rates on one harness version, model and set of competing skills, and the developer runs it by hand. Never a test or a gate. *Avoid:* routing test, eval suite. Contrast *local tier*.
+**Routing benchmark** — Realistic prompts in three groups, must fire, near-miss and must stay quiet, each run once or more by an agent in a fixture where only reads execute, scored by the skill it picks first. It compares routing before and after a change to the adp-* skills' descriptions, as rates on one harness version, model and set of competing skills, and the developer runs it by hand. Never a test or a gate. *Avoid:* routing test, eval suite. Contrast *local tier*.
 
 **Run budget** — The time and API calls a kind of remote-tier run is designed to stay within, such as a PR's live run. A design target, never a gate: a run over budget passes or fails on its tests alone, and on the default branch it raises an alert. *Avoid:* limit and quota, which are GitHub's.
 

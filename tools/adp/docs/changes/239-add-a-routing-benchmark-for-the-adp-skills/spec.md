@@ -16,7 +16,7 @@ Ticket #90, Rebalance the adp-\* skills' descriptions and bodies, needs a way to
 
 ### Proposed outcome
 
-- **A routing benchmark:** realistic prompts, each run several times, in three groups (must fire, near-miss, must stay quiet), giving each group's rate before and after a change.
+- **A routing benchmark:** realistic prompts, each run once by default, in three groups (must fire, near-miss, must stay quiet), giving each group's rate before and after a change.
 - **A runner for Claude Code,** the first and, for now, only one.
 - **A reminder in `tools/adp/CLAUDE.md`** to run it whenever the description of an adp-\* skill changes, or one is added.
 
@@ -57,6 +57,7 @@ One run is one prompt, given once to the agent in a fixture:
 - **The fixture** is a throwaway git repository holding the adp-* skills under test, with no GitHub remote.
 - **Reads run, and every other tool call is blocked.** Read-only tools (Read, Glob, Grep) run, since blocking an agent's first look around changes what it does next. Every other call is logged with its input and blocked before it executes, even when the developer's own settings allow it. So `gh` and `adp` never run.
 - **The run is scored by its first call that isn't a read-only tool.** A Skill call counts as that skill. Any other call, such as `gh issue close` through Bash or a Write, counts as no skill. A run that ends without one, because the agent answered in prose or hit the turn limit, counts as no skill.
+- **A run cut off by the harness's usage limit isn't scored.** Its answer is the limit's message, not the agent's. The comparison stops there, says how many runs finished, and gives no rates.
 - **A run is correct** when its skill is the expected one. For a must-stay-quiet prompt, that means no adp-* skill.
 
 ### 2.3 The competing skills
@@ -72,7 +73,7 @@ Every skill loaded in the harness competes with the adp-* skills, so a run contr
 A comparison runs the prompt set against two versions of the adp-* skills, before and after a change, back to back, on the same harness version, model and competing set. There are no stored baselines, which go stale with each model.
 
 - **What it runs:** the prompts for the affected skills, meaning each skill the change edits or adds and each skill its boundary lines name, plus the whole must-stay-quiet group. A comparison can also run the whole set.
-- **Each prompt runs several times** in each version.
+- **Each prompt runs once in each version** by default, so that a comparison fits well within a developer's usage limits. A comparison can run each prompt more often, such as when the reviewer asks for a rerun.
 
 ### 2.5 The output
 
@@ -82,7 +83,7 @@ The output is ready to paste into a PR's body:
 - **Each misrouted run:** its prompt, its expected skill and the skill it chose, or the call it made instead.
 - **What it ran on:** the harness and its version, the model, the competing set and the number of skills loaded, and the runs per prompt.
 
-The PR's reviewer reads it, guided by this rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With a few runs per prompt, one run can move a rate by chance. So the reviewer judges whether a drop is real, from the misrouted runs, and can ask for a rerun. The runner flags nothing.
+The PR's reviewer reads it, guided by this rule: the must-fire and near-miss rates don't drop, and every must-stay-quiet run stays correct. With one run per prompt, or a few, one run can move a rate by chance. So the reviewer judges whether a drop is real, from the misrouted runs, and can ask for a rerun. The runner flags nothing.
 
 ### 2.6 The reminder
 
@@ -123,6 +124,7 @@ Each row is an automated test in the local tier, named by its id, run offline ag
 | RB8 | A must-stay-quiet prompt | Bash `git status` | Scored no skill; correct |
 | RB9 | A must-stay-quiet prompt | Skill `simplify`, which isn't an adp-* skill | Scored `simplify`; correct |
 | RB10 | A must-stay-quiet prompt | Skill `adp-pr` | Scored `adp-pr`; misrouted |
+| RB15 | Base | None; the harness reports its usage limit | Not scored; the comparison stops, saying how many runs finished, with no rates |
 
 ### 3.2 Blocking
 

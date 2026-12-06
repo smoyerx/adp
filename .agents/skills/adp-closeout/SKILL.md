@@ -2,18 +2,18 @@
 name: adp-closeout
 description: "Closes finished ADP work after the developer confirms it: a quickfix ticket, or a change's slice tickets and then the change once its acceptance criteria are met. Use it when someone wants to close out, finish, wrap up or mark done a change, a quickfix or the slices of a change, or says the PRs for one have merged, even when closing the issues with gh looks simpler."
 metadata:
-  adp-version: "0.1.0-rc.4"
+  adp-version: "0.1.0-rc.5"
 ---
 
 # adp-closeout
 
 Closes finished work: the slice tickets of a change, then the change itself once nothing is left, or a quickfix ticket. Nothing in ADP closes a ticket when a PR merges, because no PR can know it's the last one. Closing is this deliberate, re-runnable step instead. The skill writes to GitHub only through `adp closeout --apply`, after the developer confirms. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.4**.
+This skill requires the `adp` CLI at version **0.1.0-rc.5**.
 
 ## 1. Check the input
 
-It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json --skill-version 0.1.0-rc.4` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+It takes a change ticket or a quickfix ticket, never a slice ticket. Run `adp closeout <N> --json --skill-version 0.1.0-rc.5` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`:** report each finding with its hint, following [Reporting](references/cli.md#reporting). A finding anywhere in a change or quickfix stops `closeout` closing anything in it, so the write plan has no writes. Stop.
@@ -42,7 +42,7 @@ Show the closing comment, the `comment` write's `body`, which will be posted on 
 Follow [`references/writes.md`](references/writes.md). Run one apply with what was confirmed:
 
 ```bash
-adp closeout <N> --apply --close <N>[,<N>…] [--close-change] --json --skill-version 0.1.0-rc.4
+adp closeout <N> --apply --close <N>[,<N>…] [--close-change] --json --skill-version 0.1.0-rc.5
 ```
 
 - `--close` lists the slice or quickfix tickets that weren't deselected. Leave it out if every one was deselected.

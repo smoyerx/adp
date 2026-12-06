@@ -14,7 +14,7 @@ Its input is `<N>`, the ticket the ADR is named for. That's a change ticket, or 
 
 ## 1. Check the ticket
 
-Run `adp adr <N> --json --skill-version 0.1.0-rc.4` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json --skill-version 0.1.0-rc.4`.
+Run `adp adr <N> --json --skill-version 0.1.0-rc.5` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json --skill-version 0.1.0-rc.5`.
 
 - **An `error`:** follow [Errors](cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](cli.md#reporting), and stop. These are: no ticket, or an issue outside ADP; a slice ticket; a quickfix ticket that a PR names; and a closed issue.

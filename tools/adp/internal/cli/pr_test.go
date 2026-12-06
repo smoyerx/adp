@@ -31,6 +31,13 @@ func (f *fake) BranchHead(_ context.Context, _ model.Repo, branch string) (strin
 	return f.remoteHeads[branch], nil
 }
 
+func (f *fake) BranchCommits(_ context.Context, _ model.Repo, _, branch string) ([]model.Commit, error) {
+	if err := f.errs["BranchCommits"]; err != nil {
+		return nil, err
+	}
+	return f.branchCommits[branch], nil
+}
+
 func (f *fake) CreatePR(_ context.Context, repo model.Repo, pr model.NewPR) (model.PRRef, error) {
 	if err := f.record(fmt.Sprintf("pr %s<-%s|%s|%s|draft=%v", pr.Base, pr.Head, pr.Title, pr.Body, pr.Draft)); err != nil {
 		return model.PRRef{}, err
@@ -121,6 +128,20 @@ var prRows = []row{
 		prWant{bodyFile: "ADP-Ticket: #11\nresolves #13\n",
 			reasons: []string{"closing-keyword", "closing-keyword", "adp-ticket-line", "pr-names-non-issue", "default-branch", "not-pushed"},
 			msgs:    []string{"the title", "line 2 of the body file"}}),
+	// #172: the commits the PR would merge, read once the branch is on
+	// GitHub at its local head.
+	openRow("PR/commit-phrase", func(f *fake) {
+		f.branchCommits = map[string][]model.Commit{"work": {{OID: "aaaa1111", Message: "Add the tokens"}, {OID: "d6d9d3d0", Message: "Fix #12's design"}}}
+	}, prArgs("11"), prWant{bodyFile: "Text.", reasons: []string{"closing-keyword"}, msgs: []string{"line 1 of commit d6d9d3d's message", "`Fix #12`"}}),
+	openRow("PR/commits-clean", func(f *fake) {
+		f.branchCommits = map[string][]model.Commit{"work": {{OID: "aaaa1111", Message: "Address the bug reported in #12"}}}
+	}, prArgs("11"), prWant{bodyFile: "Text.", opened: opened31, wrote: []string{"pr main<-work|T|" + prBody("#11", "Text.") + "|draft=false"}}),
+	// The commits aren't read when GitHub doesn't have the branch as it is
+	// here, or it's the default branch: the read would fail these rows.
+	openRow("PR/commits-not-pushed", and(onBranch("work", "w0rk2"), func(f *fake) { f.errs["BranchCommits"] = fmt.Errorf("read") }), prArgs("11"),
+		prWant{bodyFile: "Text.", reasons: []string{"not-pushed"}}),
+	openRow("PR/commits-default-branch", and(onBranch("main", "0123abcd"), pushed("main", "0123abcd"), func(f *fake) { f.errs["BranchCommits"] = fmt.Errorf("read") }),
+		prArgs("11"), prWant{bodyFile: "Text.", reasons: []string{"default-branch"}}),
 	openRow("PR/write-failed", func(f *fake) { f.failAt = 1 }, prArgs("11"), prWant{bodyFile: "Text.",
 		wrote: []string{"pr main<-work|T|" + prBody("#11", "Text.") + "|draft=false"}}),
 

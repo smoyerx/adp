@@ -25,12 +25,13 @@ var errCheckFailed = errors.New("adp check failed")
 func newCheck(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [<PR>]",
-		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, any design.md and ADR files it changes, and the installed skills, for CI",
+		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases in it and its commits, any design.md and ADR files it changes, and the installed skills, for CI",
 		Long: `adp check checks pull request <PR>, or with no number, the PR of the GitHub Actions
 pull_request event it runs in. It fails when the PR's description has an ADP-Ticket: line that
 isn't valid, more than one ADP-Ticket: line, or a line that names a number that isn't an issue
 in the repository; when a PR with any ADP-Ticket: line has a closing-keyword phrase, such as
-"fixes" before an issue reference, anywhere in its title or description; or when the PR adds
+"fixes" before an issue reference, anywhere in its title, its description or a commit's
+message, since merging brings the message to the default branch; or when the PR adds
 or changes a change folder's design.md and the version at the PR's head doesn't fit the slice
 format; or when a PR with one valid ADP-Ticket: line adds, changes or renames an ADR file that
 isn't valid at its head. An added ADR is <N>-<slug>.md, with <N> the ticket the PR names (so a PR
@@ -42,7 +43,7 @@ exactly what adp install of this adp's version commits: none installed, another 
 skill, file or link edited, missing or extra. It passes otherwise, including a PR with no
 ADP-Ticket: line. It exits 1 when the check fails.
 
-It reads the PR's current title, description and files, and the installed skills at its head,
+It reads the PR's current title, description, files and commits, and the installed skills at its head,
 from GitHub, and needs no clone. In
 GitHub Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the
 repository as gh does.`,

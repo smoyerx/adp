@@ -43,6 +43,9 @@ type fake struct {
 	// detached, and its head; and each branch's head on GitHub.
 	branch, localHead string
 	remoteHeads       map[string]string
+	// branchCommits is each branch's commits on GitHub that aren't on the
+	// default branch.
+	branchCommits map[string][]model.Commit
 
 	// For adp implement: the current user's login.
 	viewer string

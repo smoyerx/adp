@@ -21,7 +21,7 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
 - **The title** stands on its own and says what the PR does.
 - **The body** is the PR's description, for reviewers. Don't write a `## Metadata` section or an `ADP-Ticket:` line: `adp pr` adds both from `--ticket`.
-- **No closing-keyword phrase,** in the title or the body. A closing-keyword phrase is a form of close, fix or resolve, then an optional colon, then only spaces, newlines, `` ` ``, `*` or `_`, then an issue reference such as `#10`, `owner/repo#10` or an issue's URL. GitHub closes the issue when a PR with one merges, wherever it appears: in prose, in backticks, in a code block or in an HTML comment. ADP tickets are closed only by `closeout` or `abandon`, so ADP never uses one. Reword instead:
+- **No closing-keyword phrase,** in the title, the body, or the message of any commit on the branch: merging brings the commits' messages to the default branch, where GitHub acts on them too. A closing-keyword phrase is a form of close, fix or resolve, then an optional colon, then only spaces, newlines, `` ` ``, `*` or `_`, then an issue reference such as `#10`, `owner/repo#10` or an issue's URL. GitHub closes the issue when a PR with one merges, wherever it appears: in prose, in backticks, in a code block or in an HTML comment. ADP tickets are closed only by `closeout` or `abandon`, so ADP never uses one. Reword instead:
 
     | Instead of | Write |
     |---|---|
@@ -48,7 +48,7 @@ Add `--draft` for a draft PR. On exit 0, the `result` gives the PR's `number` an
 
 An `error` with `code` `pr-refused` means **no PR was opened**. `error.reasons` lists every reason found, each with a `code`, a `message` and a `hint`. Fix each one, then run `adp pr` again:
 
-- **`closing-keyword`:** reword the phrase in the title or the body, as in step 2. The message says which phrase and where it is.
+- **`closing-keyword`:** reword the phrase in the title or the body, as in step 2, or, in a commit's message, reword the commit as the hint says. The message says which phrase and where it is.
 - **`adp-ticket-line`:** remove the `ADP-Ticket:` line from the body.
 - **`pr-names-non-issue`, `pr-names-closed`, `pr-names-outside-adp`:** the ticket given is wrong. Check it against step 1. If the right ticket is unclear, ask the developer.
 - **`not-pushed`:** push the branch, then run `adp pr` again.
@@ -58,7 +58,7 @@ Never open the PR another way to get around a refusal, and never ask the develop
 
 ## 5. Check the PR
 
-Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` field isn't valid, whose title or description has a closing-keyword phrase, whose `design.md` doesn't fit the slice format, or whose ADR files aren't valid: an added ADR named for a ticket other than the one the PR names, or with a slug another ADR named for that ticket has, and an ADR whose frontmatter doesn't parse or whose `superseded_by` names no ADR. On every PR, it also fails when the repository's committed ADP skills aren't exactly what the running `adp` would install. `adp pr` guards the field and the phrases when it opens a PR, but a later `gh pr edit` skips that guard. So run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
+Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` field isn't valid, whose title, description or commits' messages have a closing-keyword phrase, whose `design.md` doesn't fit the slice format, or whose ADR files aren't valid: an added ADR named for a ticket other than the one the PR names, or with a slug another ADR named for that ticket has, and an ADR whose frontmatter doesn't parse or whose `superseded_by` names no ADR. On every PR, it also fails when the repository's committed ADP skills aren't exactly what the running `adp` would install. `adp pr` guards the field and the phrases when it opens a PR, but a later `gh pr edit`, or a later push of commits, skips that guard. So run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
 
 - once a PR that changes a `design.md`, or adds or changes an ADR, is open, and after each later push that changes one;
 - after any `gh pr edit` of a PR's title or description.

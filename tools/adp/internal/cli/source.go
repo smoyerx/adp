@@ -149,6 +149,10 @@ func (s *source) BranchHead(ctx context.Context, _ model.Repo, branch string) (s
 	return s.reader.BranchHead(ctx, branch)
 }
 
+func (s *source) BranchCommits(ctx context.Context, _ model.Repo, base, branch string) ([]model.Commit, error) {
+	return s.reader.BranchCommits(ctx, base, branch)
+}
+
 func (s *source) Viewer(ctx context.Context, _ model.Repo) (string, error) {
 	return s.reader.Viewer(ctx)
 }

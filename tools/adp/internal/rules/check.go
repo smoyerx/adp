@@ -31,7 +31,7 @@ func CheckedDesigns(pr model.PR) []string {
 
 // Check works out why PR pr fails adp check (spec §2.8): its ADP-Ticket:
 // field, any closing-keyword phrase in its title or description (#32's
-// spec §2.7), and each design.md CheckedDesigns gives, read at the PR's head
+// spec §2.7) or in a commit's message (#172), and each design.md CheckedDesigns gives, read at the PR's head
 // into f.Files. f.NotIssues holds the number the field names, when that
 // isn't an issue. Then the installed skills, whatever the PR changes:
 // f.HeadSkills and the SKILL.md files SkillsToRead gives, against b, the
@@ -57,9 +57,9 @@ func Check(f *model.Facts, pr model.PR, b bundle.Bundle) []Finding {
 		}
 	}
 	// A PR with any ADP-Ticket: line, valid or not, fails for each
-	// closing-keyword phrase (#32's spec §2.7).
+	// closing-keyword phrase (#32's spec §2.7), its commits' included (#172).
 	if line.Status != grammar.LineMissing {
-		out = append(out, closingPhraseFailures(pr.Title, pr.Body, "the description", []int{pr.Number})...)
+		out = append(out, closingPhraseFailures(pr.Title, pr.Body, "the description", pr.Commits, []int{pr.Number})...)
 	}
 	for _, path := range CheckedDesigns(pr) {
 		if _, problems := grammar.ParseDesign(f.Files[path]); len(problems) > 0 {

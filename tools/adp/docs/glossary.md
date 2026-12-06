@@ -30,7 +30,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Closing comment** — The comment the `adp` CLI posts on a change ticket it closes: which command closed it, each slice with its ticket and how it finished, and the change's ADRs. For people; no skill reads it.
 
-**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does.
+**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description, or in the message of one of its commits. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does.
 
 **Designing** — The status of an open change ticket whose change folder is on the default branch with no `design.md` yet: its spec has merged, and its next step is `design`. Contrast *Specifying*, before it.
 

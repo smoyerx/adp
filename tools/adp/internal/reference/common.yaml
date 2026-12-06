@@ -96,7 +96,7 @@ envelope:
       reasons:
         type: "array"
         always: "false"
-        description: "Present when code is \"pr-refused\": every reason adp pr refused, in order: each closing-keyword phrase, the title's first, then the body file's by line, then each commit's by line; an ADP-Ticket: line in the body file; the ticket given; then the branch."
+        description: "Present when code is \"pr-refused\": every reason adp pr refused, in order: each closing-keyword phrase, the title's first and then the body file's by line; an ADP-Ticket: line in the body file; the ticket given; then the branch."
         items:
           type: "object"
           always: "true"
@@ -105,11 +105,11 @@ envelope:
             code:
               type: "string"
               always: "true"
-              description: "Why: \"closing-keyword\" (the title, the body file, or the message of a commit on the branch that isn't on the default branch, has a closing-keyword phrase; one reason per phrase; the commits are read only when the branch is on GitHub at its local head and isn't the default branch), \"adp-ticket-line\" (the body file has a line starting with ADP-Ticket:), \"pr-names-non-issue\", \"pr-names-closed\" or \"pr-names-outside-adp\" (the ticket given isn't an issue, is a closed ADP ticket, or is outside ADP: the finding the PR would be once open), \"default-branch\" (the current branch is the default branch), \"not-pushed\" (the current branch isn't on GitHub, or is at another commit there than here), or \"detached-head\" (there is no current branch; the default-branch and not-pushed reasons aren't checked then)."
+              description: "Why: \"closing-keyword\" (the title or the body file has a closing-keyword phrase; one reason per phrase), \"adp-ticket-line\" (the body file has a line starting with ADP-Ticket:), \"pr-names-non-issue\", \"pr-names-closed\" or \"pr-names-outside-adp\" (the ticket given isn't an issue, is a closed ADP ticket, or is outside ADP: the finding the PR would be once open), \"default-branch\" (the current branch is the default branch), \"not-pushed\" (the current branch isn't on GitHub, or is at another commit there than here), or \"detached-head\" (there is no current branch; the default-branch and not-pushed reasons aren't checked then)."
             message:
               type: "string"
               always: "true"
-              description: "What is wrong, for people. For closing-keyword, it names the phrase and where it is: the title, the body file's line, or a commit's message's line, with the commit's id abbreviated to 7 characters."
+              description: "What is wrong, for people. For closing-keyword, it names the phrase and where it is: the title, or the body file's line."
             hint:
               type: "string"
               always: "true"

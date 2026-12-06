@@ -67,9 +67,6 @@ func (r refusing) CurrentBranch(context.Context) (string, string, error) {
 func (r refusing) BranchHead(context.Context, model.Repo, string) (string, error) {
 	return "", r.read("BranchHead")
 }
-func (r refusing) BranchCommits(context.Context, model.Repo, string, string) ([]model.Commit, error) {
-	return nil, r.read("BranchCommits")
-}
 func (r refusing) Timeline(context.Context, model.Repo, []int) (map[int][]model.PR, error) {
 	return nil, r.read("Timeline")
 }

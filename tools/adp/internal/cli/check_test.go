@@ -73,16 +73,6 @@ func (f *fake) checkPR(body string, files ...string) {
 // titled gives #40 a title, after checkPR.
 func titled(title string) func(*fake) { return func(f *fake) { f.checkPRs[40].Title = title } }
 
-// committed gives #40 commits, each an "oid message" pair, after checkPR.
-func committed(commits ...string) func(*fake) {
-	return func(f *fake) {
-		for _, c := range commits {
-			oid, msg, _ := strings.Cut(c, " ")
-			f.checkPRs[40].Commits = append(f.checkPRs[40].Commits, model.Commit{OID: oid, Message: msg})
-		}
-	}
-}
-
 // headFile gives a file's content at #40's head.
 func (f *fake) headFile(path string, data []byte) { f.headFiles[path] = data }
 
@@ -170,17 +160,6 @@ func checkRows() []row {
 			and(titled("Closes #12"), headDesign(design10, "D4")),
 			fail([]string{"closing-keyword", "closing-keyword", "closing-keyword", "design-invalid " + design10},
 				"the title", "`fix #12`", "`resolves #13`")),
-
-		// #172: a commit's message brings its closing-keyword phrase to the
-		// default branch, as d6d9d3d's closed #51 through #164's merge.
-		checkRow("X172", ok, nil, committed("aaaa1111aaaa Add the tokens", "d6d9d3d0beef Fix #51's design for S1's tokens and first run"),
-			fail([]string{"closing-keyword"}, "line 1 of commit d6d9d3d's message", "`Fix #51`")),
-		checkRow("X172/body-line", ok, nil, committed("bbbb2222bbbb Reword the design\n\nThis resolves: #12."),
-			fail([]string{"closing-keyword"}, "line 3 of commit bbbb222's message", "`resolves: #12`")),
-		checkRow("X172/after-description", "ADP-Ticket: #11\ncloses #13", nil, and(titled("Fix #12"), committed("cccc3333 fixes #14", "dddd4444 Clean up")),
-			fail([]string{"closing-keyword", "closing-keyword", "closing-keyword"}, "the title", "line 2 of the description", "commit cccc333")),
-		checkRow("X172/no-line", "Bumps a dependency.", nil, committed("eeee5555 Fix #12"), pass()),
-		checkRow("X172/clean", ok, nil, committed("ffff6666 Address the bug reported in #12"), pass()),
 
 		// The PR from the Actions event.
 		{id: "X1/from-event", args: []string{"check"}, check: &checkWant{passed: true},

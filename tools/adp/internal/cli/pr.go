@@ -40,10 +40,8 @@ description is the shape adp.md §5 gives (PRs and the ADP-Ticket: field): a Met
 section with the line ADP-Ticket: #<N>, or ADP-Ticket: none, then a Description section
 with the file's text (- reads standard input).
 
-It refuses, opening nothing and giving every reason it found, when the title, the file, or
-the message of a commit on the branch that isn't on the default branch has a closing-keyword
-phrase, such as "fixes" before an issue reference (it reads the commits from GitHub once the
-branch is there at its local head); when the file has
+It refuses, opening nothing and giving every reason it found, when the title or the file
+has a closing-keyword phrase, such as "fixes" before an issue reference; when the file has
 a line starting with ADP-Ticket:; when <N> isn't an issue, is closed, or is outside ADP;
 or when the current branch is the default branch, a detached head, or not on GitHub at its
 local head commit. It never pushes: push the branch first.
@@ -105,8 +103,7 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 }
 
 // prFacts reads what adp pr decides from: the current branch and its head,
-// here and on GitHub, its commits that aren't on the default branch, and
-// ticket n, when it isn't 0, as Source.Issues
+// here and on GitHub, and ticket n, when it isn't 0, as Source.Issues
 // reads it.
 func prFacts(ctx context.Context, src model.Source, n int) (model.Repo, rules.PRInput, *model.Facts, error) {
 	var in rules.PRInput
@@ -120,13 +117,6 @@ func prFacts(ctx context.Context, src model.Source, n int) (model.Repo, rules.PR
 	}
 	if in.Branch != "" {
 		if in.RemoteHead, err = src.BranchHead(ctx, repo, in.Branch); err != nil {
-			return model.Repo{}, in, nil, err
-		}
-	}
-	// The commits the PR would merge, when GitHub has them as they are here
-	// (#172).
-	if in.Branch != "" && in.Branch != repo.DefaultBranch && in.RemoteHead == in.LocalHead {
-		if in.Commits, err = src.BranchCommits(ctx, repo, repo.DefaultBranch, in.Branch); err != nil {
 			return model.Repo{}, in, nil, err
 		}
 	}

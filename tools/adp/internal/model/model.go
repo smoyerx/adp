@@ -68,13 +68,6 @@ type PR struct {
 	HeadOID  string   // the head commit
 	HeadRepo string   // the head repository, "owner/name", which may be a fork; "" when it's gone
 	Files    []PRFile // the files it changes
-	Commits  []Commit // its commits, oldest first, as GitHub lists them
-}
-
-// Commit is one commit, with its full message.
-type Commit struct {
-	OID     string
-	Message string
 }
 
 // PRFile is one file a PR changes, by its path at the PR's head.
@@ -151,8 +144,8 @@ type Source interface {
 	Contents(ctx context.Context, repo Repo, paths []string) (map[string][]byte, error)
 	// OpenPRs reads every open PR, whatever its base.
 	OpenPRs(ctx context.Context, repo Repo) ([]PR, error)
-	// PR reads PR n with its current description, head commit, changed
-	// files and commits. A number that isn't a PR is a *NotPRError.
+	// PR reads PR n with its current description, head commit and changed
+	// files. A number that isn't a PR is a *NotPRError.
 	PR(ctx context.Context, repo Repo, n int) (PR, error)
 	// HeadContents reads files at a PR's head commit, oid, from the PR's
 	// head repository, which may be a fork. Every path must be a text file
@@ -172,10 +165,6 @@ type Source interface {
 	// BranchHead reads branch's head commit on GitHub, or "" when GitHub
 	// has no such branch.
 	BranchHead(ctx context.Context, repo Repo, branch string) (string, error)
-	// BranchCommits reads, from GitHub, the commits on branch that aren't
-	// on base, the commits a PR from branch to base would merge, oldest
-	// first.
-	BranchCommits(ctx context.Context, repo Repo, base, branch string) ([]Commit, error)
 	// Timeline reads, for each ticket, the PRs in this repository that
 	// cross-reference it on its timeline, each PR once, in any state.
 	Timeline(ctx context.Context, repo Repo, tickets []int) (map[int][]PR, error)

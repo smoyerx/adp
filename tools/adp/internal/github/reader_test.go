@@ -380,22 +380,8 @@ func prPage(hasNext bool, cursor string, files ...string) string {
 		`,"endCursor":"` + cursor + `"},"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
 }
 
-// commitsPage is one page of a PR's commits: oid, message pairs.
-func commitsPage(hasNext bool, cursor string, pairs ...string) string {
-	var nodes []string
-	for i := 0; i < len(pairs); i += 2 {
-		m, _ := json.Marshal(pairs[i+1])
-		nodes = append(nodes, `{"commit":{"oid":"`+pairs[i]+`","message":`+string(m)+`}}`)
-	}
-	next, _ := json.Marshal(hasNext)
-	return `{"repository":{"pullRequest":{"commits":{"pageInfo":{"hasNextPage":` + string(next) + `,"endCursor":"` + cursor + `"},"nodes":[` + strings.Join(nodes, ",") + `]}}}}`
-}
-
 func TestPRWithFilesPaging(t *testing.T) {
 	c := &fakeClient{t: t, responses: []fakeResponse{
-		// The commits are read after the files, each page by its cursor.
-		{match: "commits(first", data: commitsPage(true, "c1", "a1", "Start")},
-		{match: "commits(first", data: commitsPage(false, "", "b2", "Fix #51's design\n\nMore.")},
 		{match: `"after":null`, data: prPage(true, "f1", "MODIFIED docs/changes/10-pay/design.md")},
 		{match: `"after":"f1"`, data: prPage(false, "", "DELETED README.md")},
 	}}
@@ -404,8 +390,7 @@ func TestPRWithFilesPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Fix #12", Body: "ADP-Ticket: #11", HeadOID: "beef", HeadRepo: "fork/shop", Files: []model.PRFile{
-		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}},
-		Commits: []model.Commit{{OID: "a1", Message: "Start"}, {OID: "b2", Message: "Fix #51's design\n\nMore."}}}
+		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PR = %+v, want %+v", got, want)
 	}
@@ -513,33 +498,6 @@ func TestBranchHead(t *testing.T) {
 	c := &fakeClient{t: t, responses: []fakeResponse{{match: "qualifiedName", data: `{}`, err: errors.New("rate limited")}}}
 	if _, err := NewReader(c, "o", "r").BranchHead(context.Background(), "work"); err == nil || !strings.Contains(err.Error(), "rate limited") {
 		t.Errorf("err = %v, want the read's error", err)
-	}
-}
-
-// BranchCommits reads, page by page, the commits a PR from a branch would
-// merge, from GitHub's comparison with the base (#172).
-func TestBranchCommits(t *testing.T) {
-	page := func(hasNext bool, cursor, oid, msg string) string {
-		m, _ := json.Marshal(msg)
-		next, _ := json.Marshal(hasNext)
-		return `{"repository":{"ref":{"compare":{"commits":{"pageInfo":{"hasNextPage":` + string(next) + `,"endCursor":"` + cursor +
-			`"},"nodes":[{"oid":"` + oid + `","message":` + string(m) + `}]}}}}}`
-	}
-	c := &fakeClient{t: t, responses: []fakeResponse{
-		{match: `"after":null`, data: page(true, "c1", "a1", "Start")},
-		{match: `"after":"c1"`, data: page(false, "", "b2", "Fix #51")},
-	}}
-	got, err := NewReader(c, "o", "r").BranchCommits(context.Background(), "main", "work/s3")
-	want := []model.Commit{{OID: "a1", Message: "Start"}, {OID: "b2", Message: "Fix #51"}}
-	if err != nil || !reflect.DeepEqual(got, want) {
-		t.Errorf("BranchCommits = %+v, %v; want %+v", got, err, want)
-	}
-	if !strings.Contains(c.queries[0], "compare(headRef: $head)") {
-		t.Errorf("query = %s, want a comparison", c.queries[0])
-	}
-	c = &fakeClient{t: t, responses: []fakeResponse{{match: `"head":"refs/heads/gone"`, data: `{"repository":{"ref":{"compare":null}}}`}}}
-	if _, err := NewReader(c, "o", "r").BranchCommits(context.Background(), "main", "gone"); err == nil || !strings.Contains(err.Error(), "can't compare gone with main") {
-		t.Errorf("err = %v, want can't compare", err)
 	}
 }
 

@@ -657,56 +657,9 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 			out.Files = append(out.Files, model.PRFile{Path: f.Path, ChangeType: f.ChangeType})
 		}
 		if !node.Files.PageInfo.HasNextPage {
-			break
-		}
-		after = node.Files.PageInfo.EndCursor
-	}
-	var err error
-	out.Commits, err = r.prCommits(ctx, n)
-	return out, err
-}
-
-// commitNode is a commit as the queries below read it.
-type commitNode struct {
-	OID     string `json:"oid"`
-	Message string
-}
-
-// prCommits reads PR n's commits, oldest first, for adp check (#172).
-func (r *Reader) prCommits(ctx context.Context, n int) ([]model.Commit, error) {
-	const q = `query($owner: String!, $name: String!, $number: Int!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    pullRequest(number: $number) {
-      commits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { commit { oid message } } }
-    }
-  }
-}`
-	out := []model.Commit{}
-	var after any // null for the first page
-	for {
-		var resp struct {
-			Repository struct {
-				PullRequest struct {
-					Commits struct {
-						PageInfo pageInfo
-						Nodes    []struct{ Commit commitNode }
-					}
-				}
-			}
-		}
-		vars := r.vars()
-		vars["number"], vars["after"] = n, after
-		if err := r.do(ctx, fmt.Sprintf("the commits of pull request #%d", n), q, vars, &resp); err != nil {
-			return nil, err
-		}
-		c := resp.Repository.PullRequest.Commits
-		for _, node := range c.Nodes {
-			out = append(out, model.Commit{OID: node.Commit.OID, Message: node.Commit.Message})
-		}
-		if !c.PageInfo.HasNextPage {
 			return out, nil
 		}
-		after = c.PageInfo.EndCursor
+		after = node.Files.PageInfo.EndCursor
 	}
 }
 
@@ -849,51 +802,4 @@ func (r *Reader) BranchHead(ctx context.Context, branch string) (string, error) 
 		return "", nil
 	}
 	return resp.Repository.Ref.Target.OID, nil
-}
-
-// BranchCommits reads the commits on branch that aren't on base, oldest
-// first, from GitHub's comparison of the two, for adp pr (#172): the
-// commits a PR from branch to base would merge.
-func (r *Reader) BranchCommits(ctx context.Context, base, branch string) ([]model.Commit, error) {
-	const q = `query($owner: String!, $name: String!, $base: String!, $head: String!, $after: String) {
-  repository(owner: $owner, name: $name) {
-    ref(qualifiedName: $base) {
-      compare(headRef: $head) {
-        commits(first: 100, after: $after) { pageInfo { hasNextPage endCursor } nodes { oid message } }
-      }
-    }
-  }
-}`
-	out := []model.Commit{}
-	var after any // null for the first page
-	for {
-		var resp struct {
-			Repository *struct {
-				Ref *struct {
-					Compare *struct {
-						Commits struct {
-							PageInfo pageInfo
-							Nodes    []commitNode
-						}
-					}
-				}
-			}
-		}
-		vars := r.vars()
-		vars["base"], vars["head"], vars["after"] = "refs/heads/"+base, "refs/heads/"+branch, after
-		if err := r.do(ctx, fmt.Sprintf("the commits on %s that aren't on %s", branch, base), q, vars, &resp); err != nil {
-			return nil, err
-		}
-		if resp.Repository == nil || resp.Repository.Ref == nil || resp.Repository.Ref.Compare == nil {
-			return nil, fmt.Errorf("can't compare %s with %s on GitHub", branch, base)
-		}
-		c := resp.Repository.Ref.Compare.Commits
-		for _, node := range c.Nodes {
-			out = append(out, model.Commit{OID: node.OID, Message: node.Message})
-		}
-		if !c.PageInfo.HasNextPage {
-			return out, nil
-		}
-		after = c.PageInfo.EndCursor
-	}
 }

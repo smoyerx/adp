@@ -12,4 +12,4 @@ adp = "github:smoyerx/adp"
 
 [tools]
 goreleaser = "2.20.3"
-adp = "0.1.0-rc.3"
+adp = "0.1.0-rc.4"

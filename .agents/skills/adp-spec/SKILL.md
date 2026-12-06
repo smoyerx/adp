@@ -2,7 +2,7 @@
 name: adp-spec
 description: "Starts an ADP change: its change ticket, created or adopted after one confirmation, and spec.md in the spec PR. Use it when someone wants to start a change or a new feature on the full flow, write or draft a spec, or move an issue or a quickfix's work to the full flow. Also use it when someone asks to change a spec that has merged: it says how to amend it."
 metadata:
-  adp-version: "0.1.0-rc.3"
+  adp-version: "0.1.0-rc.4"
 ---
 
 # adp-spec
@@ -11,11 +11,11 @@ Starts a change on ADP's full flow: a change ticket labeled `adp:change`, then `
 
 Nothing is written to the tracker before step 3's confirmation. So work that turns out to fit the fast path never leaves a change ticket behind to abandon.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.3**.
+This skill requires the `adp` CLI at version **0.1.0-rc.4**.
 
 ## 1. Check the input
 
-Run `adp spec --json --skill-version 0.1.0-rc.3` for new work, or `adp spec <N> --json --skill-version 0.1.0-rc.3` for an existing issue (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp spec --json --skill-version 0.1.0-rc.4` for new work, or `adp spec <N> --json --skill-version 0.1.0-rc.4` for an existing issue (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
@@ -40,17 +40,17 @@ The scope can wait until step 4. The ticket doesn't need one.
 
 Follow [`references/writes.md`](references/writes.md).
 
-- **Creating the ticket (no issue):** run `adp spec --title "<title>" --json --skill-version 0.1.0-rc.3`. The change folder's name is `<new number>-<slug>`, with `slug` from the result. Draft the ticket's body following [`issue-bodies.md`](references/issue-bodies.md). The Intent itself goes in `spec.md`. Show the write, the title, the body and the folder's name. Say that the slug is permanent even if the title is edited later, so the title is confirmed with the ticket. Once the developer confirms, run:
+- **Creating the ticket (no issue):** run `adp spec --title "<title>" --json --skill-version 0.1.0-rc.4`. The change folder's name is `<new number>-<slug>`, with `slug` from the result. Draft the ticket's body following [`issue-bodies.md`](references/issue-bodies.md). The Intent itself goes in `spec.md`. Show the write, the title, the body and the folder's name. Say that the slug is permanent even if the title is edited later, so the title is confirmed with the ticket. Once the developer confirms, run:
 
     ```bash
-    adp spec --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.3 <<'EOF'
+    adp spec --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.4 <<'EOF'
     <body>
     EOF
     ```
 
     The CLI appends a pointer to the change folder to the body. Don't write one.
 
-- **Adopting #N (an issue outside ADP):** show the write, "add adp:change to #N", and the change folder's name, the last part of `folder`. Ask the developer to confirm it. Once they confirm, run `adp spec <N> --apply --adopt --json --skill-version 0.1.0-rc.3`. The issue's title and body stay as they are.
+- **Adopting #N (an issue outside ADP):** show the write, "add adp:change to #N", and the change folder's name, the last part of `folder`. Ask the developer to confirm it. Once they confirm, run `adp spec <N> --apply --adopt --json --skill-version 0.1.0-rc.4`. The issue's title and body stay as they are.
 - **A change ticket that is Specifying:** there's no write. It's already the ticket, so skip to step 4.
 
 On exit 0, report the write made, with the ticket's number and the result's `folder_name`. On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
@@ -60,7 +60,7 @@ On exit 0, report the write made, with the ticket's number and the result's `fol
 With the change ticket's number, `<N>`:
 
 1. **Settle the scope** once the interview shows where the bulk of the work lands. The scope is a directory path, such as `libs/payments`, or none for repository-wide work. The developer decides.
-2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version 0.1.0-rc.3`, or `--scope .` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
+2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version 0.1.0-rc.4`, or `--scope .` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
 3. **Start a branch.** Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `spec`.
 4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter. It opens with the title `# Spec: <title>`, with the change ticket's title, followed directly by Intent, with no opening paragraph. Then three sections, and a fourth, Scenarios, when it has one:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. For an adopted issue or an existing change ticket, start from the issue's `body`, and refine it with the interview.

@@ -11,7 +11,7 @@ A PR names exactly one ticket in its `ADP-Ticket:` field, chosen by what the PR 
 | PR | `--ticket` |
 |---|---|
 | Implementation | Its slice or quickfix ticket |
-| ADR recorded on the fast path | Its quickfix ticket |
+| ADR recorded on the fast path, or a quickfix's founding-document amendment | Its quickfix ticket |
 | Spec, design, any later amendment to the spec or design, including one `implement` proposes, and an ADR for the change | The change ticket |
 | Work outside ADP, such as dependency bumps, CI tweaks and other chores nobody needs to track | `none` |
 
@@ -31,13 +31,15 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
     `adp pr` matches more broadly than GitHub does, on purpose. If it refuses a phrase that GitHub wouldn't act on, reword it anyway.
 
+- **Commit messages** on the branch have no closing-keyword phrase, and no `ADP-Ticket:` line or other ADP metadata line. Merging can bring the messages to the default branch, where GitHub closes an issue that a phrase names, and neither `adp pr` nor `adp check` reads them. The PR's description holds the `ADP-Ticket:` field, and ADP reads it only there. Before pushing, read the messages of the branch's commits that aren't on the default branch, and reword any unpushed commit that breaks a rule, with `git commit --amend` or `git rebase`. Never force-push to reword one that's already on GitHub: tell the developer which commit it is, and what it has.
+
 ## 3. Push, then open the PR
 
 `adp pr` opens the PR from the current branch, and never pushes. Push the branch first, then open the PR, passing the body on standard input:
 
 ```bash
 git push -u origin <branch>
-adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.3 <<'EOF'
+adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.4 <<'EOF'
 <body>
 EOF
 ```
@@ -64,7 +66,7 @@ Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` fi
 - after any `gh pr edit` of a PR's title or description.
 
 ```bash
-adp check <PR> --json --skill-version 0.1.0-rc.3
+adp check <PR> --json --skill-version 0.1.0-rc.4
 ```
 
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.

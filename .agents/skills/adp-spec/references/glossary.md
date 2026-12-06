@@ -10,7 +10,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, `implement`'s plan and review; never a gate.
 
-**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement` opens one first when its plan finds a gap in the spec, the design or a founding document. A design amendment that adds slices is followed by a `tickets` run.
+**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket, or that changes a founding document for a quickfix, naming the quickfix ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement` opens one first when its plan finds a gap in the spec, the design or a founding document. A design amendment that adds slices is followed by a `tickets` run.
 
 **Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's.
 
@@ -24,7 +24,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Closing comment** — The comment the `adp` CLI posts on a change ticket it closes: which command closed it, each slice with its ticket and how it finished, and the change's ADRs. For people; no skill reads it.
 
-**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP matches more broadly than GitHub does.
+**Closing-keyword phrase** — A form of close, fix or resolve directly before an issue reference, anywhere in a PR's title or description. GitHub closes the issue when such a PR merges, so no ADP PR has one: `adp pr` refuses one, and `adp check` fails one. ADP's skills write none in a commit's message either, since merging can bring the message to the default branch, where GitHub acts on it too. ADP matches more broadly than GitHub does.
 
 **Designing** — The status of an open change ticket whose change folder is on the default branch with no `design.md` yet: its spec has merged, and its next step is `design`. Contrast *Specifying*, before it.
 
@@ -34,7 +34,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Finished** — Of a slice: its ticket is closed, for any reason, or it is dropped. A slice blocks others until it's finished.
 
-**Founding document** — A document a project starts from, written outside of ADP, such as a PRD or `ARCHITECTURE.md`, and named in the project's `CLAUDE.md`/`AGENTS.md`. ADP's work reads it as guidance, and a spec or design PR may amend it where its work requires, but ADP doesn't produce or track it. *Avoid:* outside ADP, which describes issues and PRs. Contrast *ADR*, which ADP produces.
+**Founding document** — A document a project starts from, written outside of ADP, such as a PRD or `ARCHITECTURE.md`, and named in the project's `CLAUDE.md`/`AGENTS.md`. ADP's work reads it as guidance, and a spec, design or amendment PR may amend it where its work requires, but ADP doesn't produce or track it. *Avoid:* outside ADP, which describes issues and PRs. Contrast *ADR*, which ADP produces.
 
 **Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes.
 

@@ -17,7 +17,7 @@ This skill requires the `adp` CLI at version **{{adp-version}}**.
 
 Choose `--ticket` by what the PR does, following [Which ticket the PR names](references/pull-requests.md#1-which-ticket-the-pr-names). Take the number from the conversation, or from the branch name, which is often `<N>-<kind>` ([Name a new branch](references/branches.md#2-name-a-new-branch)).
 
-For a number, run `adp list <N> --json --skill-version {{adp-version}}`, following [Calling the CLI](references/cli.md#calling-the-cli), and check that its `kind` fits the row for what the PR does: a change ticket for a spec or design amendment, a slice or quickfix ticket for an implementation. On an `error`, follow [Errors](references/cli.md#errors).
+For a number, run `adp list <N> --json --skill-version {{adp-version}}`, following [Calling the CLI](references/cli.md#calling-the-cli), and check that its `kind` fits the row for what the PR does: a change ticket for a spec or design amendment, a quickfix ticket for a quickfix's amendment, a slice or quickfix ticket for an implementation. On an `error`, follow [Errors](references/cli.md#errors).
 
 Ask the developer when the ticket is unclear, when its kind doesn't fit the row, or when the issue is closed. Use `none` only for work nobody needs to track: anything that needs tracking gets a ticket.
 

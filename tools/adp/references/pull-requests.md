@@ -11,7 +11,7 @@ A PR names exactly one ticket in its `ADP-Ticket:` field, chosen by what the PR 
 | PR | `--ticket` |
 |---|---|
 | Implementation | Its slice or quickfix ticket |
-| ADR recorded on the fast path | Its quickfix ticket |
+| ADR recorded on the fast path, or a quickfix's founding-document amendment | Its quickfix ticket |
 | Spec, design, any later amendment to the spec or design, including one `implement` proposes, and an ADR for the change | The change ticket |
 | Work outside ADP, such as dependency bumps, CI tweaks and other chores nobody needs to track | `none` |
 

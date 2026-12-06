@@ -232,7 +232,10 @@ func base() *fake {
 	f.issue(12, "ADP-Slice: S2")
 	f.issue(20, "", model.LabelQuickfix)
 	f.issue(30, "")
-	f.facts.Issues[30].Title = "Refund flow"
+	for n, title := range map[int]string{10: "Card payments", 11: "Walking skeleton", 12: "Declined cards",
+		20: "Fix the receipt's rounding", 30: "Refund flow"} {
+		f.facts.Issues[n].Title = title
+	}
 	f.link(10, 11)
 	f.link(10, 12)
 	return f
@@ -663,7 +666,7 @@ func invalidRow(id, design string, probs ...prob) row {
 }
 
 // k1Result is adp list 10's result in the base state.
-const k1Result = `{"number": 10, "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": ` + baseTickets + `, "folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
+const k1Result = `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": ` + baseTickets + `, "folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
 	{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
 	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}], "adrs": []}`
 
@@ -677,24 +680,24 @@ const (
 // The base state's statuses for change #10, and a no-folder result.
 var (
 	baseStatuses   = map[string]string{"status": "in_progress", "S1": "ready_to_start", "S2": "blocked S1"}
-	noFolderResult = `{"number": 10, "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": null, "status": ` + specifying + `, "slices": null, "findings": [], "adrs": []}`
+	noFolderResult = `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": null, "status": ` + specifying + `, "slices": null, "findings": [], "adrs": []}`
 )
 
 var rows = []row{
 	{id: "K1", args: []string{"list", "10"},
-		text: []string{"#10: change ticket", "folder: docs/changes/10-pay/",
+		text: []string{"#10: change ticket", "title: Card payments", "folder: docs/changes/10-pay/",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none",
 			"S2 #12: Declined cards show an error; blocked by: S1"},
 		result: k1Result},
 	{id: "K2", args: []string{"list", "11"},
 		text:   []string{"#11: slice ticket S1 of change #10"},
-		result: `{"number": 11, "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S1", "status": ` + readyToStart + `, "change_status": ` + inProgress + `, "findings": []}`},
+		result: `{"number": 11, "title": "Walking skeleton", "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S1", "status": ` + readyToStart + `, "change_status": ` + inProgress + `, "findings": []}`},
 	{id: "K3", args: []string{"list", "#20"},
-		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
+		text:   []string{"#20: quickfix ticket", "title: Fix the receipt's rounding"},
+		result: `{"number": 20, "title": "Fix the receipt's rounding", "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
 	{id: "K4", args: []string{"list", "30"},
-		text:   []string{"#30: outside ADP"},
-		result: `{"number": 30, "kind": "outside", "state": "open", "status": null, "findings": []}`},
+		text:   []string{"#30: outside ADP", "title: Refund flow"},
+		result: `{"number": 30, "title": "Refund flow", "kind": "outside", "state": "open", "status": null, "findings": []}`},
 	{id: "K15", args: []string{"list", "10"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 10) },
 		text:   []string{"#10: change ticket", "folder: docs/changes/10-pay/"},
@@ -702,7 +705,7 @@ var rows = []row{
 	{id: "K16", args: []string{"list", "20"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 20) },
 		text:   []string{"#20: quickfix ticket"},
-		result: `{"number": 20, "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
+		result: `{"number": 20, "title": "Fix the receipt's rounding", "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
 	{id: "C1", args: []string{"list", "10"},
 		given:  func(f *fake) { f.moveFolder("products/app1/docs/changes/10-pay/") },
 		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
@@ -722,7 +725,7 @@ var rows = []row{
 	{id: "C3", args: []string{"list", "10"},
 		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }),
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
+		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	{id: "C15", args: []string{"list", "10"},
 		given: func(f *fake) {
 			noSubIssues(f)
@@ -730,7 +733,7 @@ var rows = []row{
 			f.facts.Files["docs/changes/10-pay/Design.md"] = design("D1")
 		},
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
+		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	statusRow("C2", func(f *fake) { noSubIssues(f); f.facts.Paths = []string{"README.md"} }, 10,
 		map[string]string{"status": "specifying"}, "status: Specifying"),
 	statusRow("C13", func(f *fake) {
@@ -1006,7 +1009,7 @@ var rows = []row{
 	{id: "M10", args: []string{"list", "12"},
 		given:  func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: s2" },
 		text:   []string{"#12: slice ticket S2 of change #10"},
-		result: `{"number": 12, "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S2", "status": ` + blockedByS1 + `, "change_status": ` + inProgress + `, "findings": []}`},
+		result: `{"number": 12, "title": "Declined cards", "kind": "slice", "state": "open", "prs": ` + noPRs + `, "change": 10, "slice_id": "S2", "status": ` + blockedByS1 + `, "change_status": ` + inProgress + `, "findings": []}`},
 	{id: "E1", args: []string{"list", "10"},
 		given:  func(f *fake) { f.errs["Repo"] = &model.NoLoginError{Host: "github.com"} },
 		errMsg: "run `gh auth login`"},
@@ -1020,15 +1023,23 @@ var rows = []row{
 
 	// The overview and --changes, spec §3.8.
 	{id: "L1", args: []string{"list"}, overview: baseOverview, findings: []string{},
-		text: []string{"changes:", "#10: docs/changes/10-pay/; status: In progress",
+		text: []string{"changes:", "#10: Card payments; folder: docs/changes/10-pay/; status: In progress",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Ready to start",
 			"S2 #12: Declined cards show an error; blocked by: S1; status: Blocked by S1",
-			"quickfixes:", "#20: Ready to start", "needs attention: nothing"}},
+			"quickfixes:", "#20: Fix the receipt's rounding; status: Ready to start", "needs attention: nothing"}},
+	{id: "L1/titles", args: []string{"list"}, result: `{"changes": [{"number": 10, "title": "Card payments", "folder": "docs/changes/10-pay/",
+		"status": ` + inProgress + `, "slices": [
+		{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
+		{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}]}],
+		"quickfixes": [{"number": 20, "title": "Fix the receipt's rounding", "status": {"value": "ready_to_start", "close_reason": null, "open_prs": [], "merged_prs": []}}],
+		"findings": []}`},
 	prRow("L2", "ADP-Ticket: #<num>", []string{"pr-field-invalid p:40"}),
 	overviewRow("L3", func(f *fake) { f.facts.Issues[30].Body = "ADP-Slice: S3" }, nil, baseOverview, nil),
 	{id: "L4", args: []string{"list", "--changes"},
 		overview: []string{"change #10 docs/changes/10-pay/ in_progress"},
-		text:     []string{"#10: docs/changes/10-pay/; status: In progress"}},
+		text:     []string{"#10: Card payments; folder: docs/changes/10-pay/; status: In progress"}},
+	{id: "L4/titles", args: []string{"list", "--changes"}, result: `{"changes": [{"number": 10, "title": "Card payments",
+		"folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": []}]}`},
 	overviewRow("L5", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"--changes"},
 		[]string{"change #10 docs/changes/10-pay/ none", "  duplicate-slice-id i:11 i:12 s:S1 c:10"}, nil),
 	overviewRow("L6", func(f *fake) { f.closeIssue(10, "COMPLETED") }, nil,

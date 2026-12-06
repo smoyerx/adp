@@ -249,6 +249,7 @@ type OverviewReport struct {
 // OverviewChange is one open change ticket and its change's report.
 type OverviewChange struct {
 	Number int
+	Title  string // the change ticket's current title
 	ChangeReport
 }
 
@@ -256,6 +257,7 @@ type OverviewChange struct {
 // finding belongs to it.
 type OverviewQuickfix struct {
 	Number int
+	Title  string // the quickfix ticket's current title
 	Status *Status
 }
 
@@ -278,10 +280,10 @@ func Overview(f *model.Facts) OverviewReport {
 		}
 		switch KindOf(f, n).Name {
 		case KindChange:
-			r.Changes = append(r.Changes, OverviewChange{Number: n, ChangeReport: Change(f, n)})
+			r.Changes = append(r.Changes, OverviewChange{Number: n, Title: i.Title, ChangeReport: Change(f, n)})
 		case KindQuickfix:
 			status, _ := QuickfixStatus(f, n)
-			r.Quickfixes = append(r.Quickfixes, OverviewQuickfix{Number: n, Status: status})
+			r.Quickfixes = append(r.Quickfixes, OverviewQuickfix{Number: n, Title: i.Title, Status: status})
 		}
 	}
 	return r

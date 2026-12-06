@@ -205,15 +205,15 @@ func newList(src model.Source, asJSON *bool) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "list [<N> | --changes | --adrs [<scope>]]",
 		Short: "Show open work, or an issue's kind and status",
-		Long: `adp list shows the open work: every open change ticket, with its folder and its slices'
-statuses; every open quickfix ticket, with its status; and everything that needs attention.
-adp list --changes shows only the open change tickets, each with its folder and status, or
-its findings in place of a status.
+		Long: `adp list shows the open work: every open change ticket, with its title, folder and its
+slices' statuses; every open quickfix ticket, with its title and status; and everything that
+needs attention. adp list --changes shows only the open change tickets, each with its title,
+folder and status, or its findings in place of a status.
 
-adp list <N> shows issue #N's kind and status, with the PRs that name it. For a change ticket,
-it shows the change folder on the default branch and each slice with its ticket and status; for a
-slice ticket, its change's status too; for a change or quickfix ticket, the ADRs named for it
-(files <N>-*.md in any docs/adr/). <N> may have a leading #.
+adp list <N> shows issue #N's title, kind and status, with the PRs that name it. For a change
+ticket, it shows the change folder on the default branch and each slice with its ticket and
+status; for a slice ticket, its change's status too; for a change or quickfix ticket, the ADRs
+named for it (files <N>-*.md in any docs/adr/). <N> may have a leading #.
 
 adp list --adrs lists every ADR on the default branch, with its scope, status and
 superseded_by. Given a scope, it lists only the ADRs directly in <scope>/docs/adr/; "." is
@@ -436,12 +436,12 @@ func folderJSON(folder string) any {
 func overviewJSON(r *rules.OverviewReport) map[string]any {
 	changes := []map[string]any{}
 	for _, c := range r.Changes {
-		changes = append(changes, map[string]any{"number": c.Number, "folder": folderJSON(c.Folder),
+		changes = append(changes, map[string]any{"number": c.Number, "title": c.Title, "folder": folderJSON(c.Folder),
 			"status": statusJSON(c.Status, true), "slices": slicesJSON(c.Slices)})
 	}
 	quickfixes := []map[string]any{}
 	for _, q := range r.Quickfixes {
-		quickfixes = append(quickfixes, map[string]any{"number": q.Number, "status": statusJSON(q.Status, true)})
+		quickfixes = append(quickfixes, map[string]any{"number": q.Number, "title": q.Title, "status": statusJSON(q.Status, true)})
 	}
 	return map[string]any{"changes": changes, "quickfixes": quickfixes, "findings": findingsJSON(r.Findings)}
 }
@@ -449,7 +449,7 @@ func overviewJSON(r *rules.OverviewReport) map[string]any {
 func changesJSON(r *rules.OverviewReport) map[string]any {
 	changes := []map[string]any{}
 	for _, c := range r.Changes {
-		changes = append(changes, map[string]any{"number": c.Number, "folder": folderJSON(c.Folder),
+		changes = append(changes, map[string]any{"number": c.Number, "title": c.Title, "folder": folderJSON(c.Folder),
 			"status": statusJSON(c.Status, true), "findings": findingsJSON(c.Findings)})
 	}
 	return map[string]any{"changes": changes}
@@ -461,7 +461,7 @@ func changeLine(w io.Writer, c rules.OverviewChange) {
 	if folder == "" {
 		folder = "no folder on the default branch"
 	}
-	fmt.Fprintf(w, "  #%d: %s; status: %s\n", c.Number, folder, statusText(c.Status))
+	fmt.Fprintf(w, "  #%d: %s; folder: %s; status: %s\n", c.Number, c.Title, folder, statusText(c.Status))
 }
 
 func overviewText(w io.Writer, r *rules.OverviewReport) {
@@ -478,7 +478,7 @@ func overviewText(w io.Writer, r *rules.OverviewReport) {
 		fmt.Fprintln(w, "  none open")
 	}
 	for _, q := range r.Quickfixes {
-		fmt.Fprintf(w, "  #%d: %s\n", q.Number, statusText(q.Status))
+		fmt.Fprintf(w, "  #%d: %s; status: %s\n", q.Number, q.Title, statusText(q.Status))
 	}
 	if len(r.Findings) == 0 {
 		fmt.Fprintln(w, "needs attention: nothing")
@@ -587,6 +587,7 @@ func problemsJSON(ps []grammar.Problem) []map[string]any {
 
 type issueReport struct {
 	number int
+	title  string // the issue's current title
 	kind   rules.Kind
 	state  string        // "open" or "closed"
 	status *rules.Status // nil when the issue has no status
@@ -690,7 +691,7 @@ func listIssue(ctx context.Context, src model.Source, n int) (*issueReport, erro
 	if err != nil {
 		return nil, err
 	}
-	r := &issueReport{number: n, kind: rules.KindOf(facts, n), state: strings.ToLower(facts.Issues[n].State),
+	r := &issueReport{number: n, title: facts.Issues[n].Title, kind: rules.KindOf(facts, n), state: strings.ToLower(facts.Issues[n].State),
 		findings: []rules.Finding{}, adrs: adrs}
 	change := 0
 	switch r.kind.Name {
@@ -788,7 +789,7 @@ func statusText(s *rules.Status) string {
 }
 
 func (r *issueReport) json() map[string]any {
-	out := map[string]any{"number": r.number, "kind": string(r.kind.Name), "state": r.state,
+	out := map[string]any{"number": r.number, "title": r.title, "kind": string(r.kind.Name), "state": r.state,
 		"status": statusJSON(r.status, r.kind.Name == rules.KindChange)}
 	if r.prs != nil {
 		out["prs"] = prsJSON(*r.prs)
@@ -845,6 +846,18 @@ func (r *issueReport) text(w io.Writer) {
 	switch r.kind.Name {
 	case rules.KindChange:
 		fmt.Fprintf(w, "#%d: change ticket\n", r.number)
+	case rules.KindSlice:
+		fmt.Fprintf(w, "#%d: slice ticket %s of change #%d\n", r.number, r.kind.SliceID, r.kind.Change)
+	case rules.KindQuickfix:
+		fmt.Fprintf(w, "#%d: quickfix ticket\n", r.number)
+	case rules.KindOutside:
+		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
+	default:
+		fmt.Fprintf(w, "#%d: no kind; this issue needs attention\n", r.number)
+	}
+	fmt.Fprintf(w, "title: %s\n", r.title)
+	switch r.kind.Name {
+	case rules.KindChange:
 		folder := r.change.Folder
 		if folder == "" {
 			folder = "none on the default branch"
@@ -861,16 +874,10 @@ func (r *issueReport) text(w io.Writer) {
 			fmt.Fprintln(w, "slices: none; see the findings")
 		}
 	case rules.KindSlice:
-		fmt.Fprintf(w, "#%d: slice ticket %s of change #%d\n", r.number, r.kind.SliceID, r.kind.Change)
 		fmt.Fprintf(w, "status: %s\n", statusText(r.status))
 		fmt.Fprintf(w, "change #%d: %s\n", r.kind.Change, statusText(r.change.Status))
 	case rules.KindQuickfix:
-		fmt.Fprintf(w, "#%d: quickfix ticket\n", r.number)
 		fmt.Fprintf(w, "status: %s\n", statusText(r.status))
-	case rules.KindOutside:
-		fmt.Fprintf(w, "#%d: outside ADP\n", r.number)
-	default:
-		fmt.Fprintf(w, "#%d: no kind; this issue needs attention\n", r.number)
 	}
 	fmt.Fprintf(w, "state: %s\n", r.state)
 	if r.prs != nil && r.status == nil {

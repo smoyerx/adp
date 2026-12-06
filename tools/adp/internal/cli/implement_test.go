@@ -97,7 +97,7 @@ var implementRows = []row{
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30", "assign the current user to #30"}, change: "null",
 			issueText: "Refund flow|"}),
 	writeRow("I14/assigned", assignees(11, "me"), []string{"implement", "11"},
-		writeWant{target: "#11 slice open ready_to_start", change: changeC, issueText: "|ADP-Slice: S1"}),
+		writeWant{target: "#11 slice open ready_to_start", change: changeC, issueText: "Walking skeleton|ADP-Slice: S1"}),
 	writeRow("I15", func(f *fake) { withText(20, "Fix the typo", "In the README.")(f); f.closeIssue(20, "COMPLETED") }, []string{"implement", "20"},
 		writeWant{target: "#20 quickfix closed closed", reports: []string{"#20 closed-ticket"}, change: "null", issueText: "null|null"}),
 	writeRow("I15/blocked", nil, []string{"implement", "12"},

@@ -36,6 +36,7 @@ Follow [`references/reading.md`](references/reading.md), with the write plan's `
 Work out the implementation plan, show it to the developer, and stop until they approve it. Write no code and run no apply before then: agents draft, and the developer decides before anything is built or written. If the harness has a plan mode, use it. Otherwise show the plan in the conversation and wait for the developer's answer. The plan says what the work builds, and where.
 
 - **The writes.** The plan lists the write plan's writes in plain words: "assign you to #N", and also "add adp:quickfix to #N" for an issue outside ADP. Approving the plan confirms these writes. Don't add writes, and don't drop any.
+- **Assumptions.** Where the slice's spec and design, or a quickfix's issue, don't say how something should work, the plan lists each assumption it makes, so the developer approves or corrects it with the plan. Where they say something the work can't follow, that's a gap, below, not an assumption.
 - **Gaps in a slice's spec, design or founding documents.** Check each row of the slice's Acceptance against what the slice delivers. If the plan shows the slice is wrong, such as a row that needs a later slice, a slice too big for one session, a missing dependency or a new slice that's needed, or that the spec or a founding document doesn't hold for this work, propose the amendment as part of the plan. It's a spec or design amendment PR naming the change ticket, such as moving the row to that slice or naming the part this slice covers, and it carries any change to a founding document. The slice's PR never amends a founding document, so that each change to one is reviewed on its own, in a spec or design PR that names it.
 - **A decision on a slice.** If the plan shows a decision that passes the ADR tests and that the merged design doesn't cover, propose recording it with `adp-adr` on the change ticket, `change.ticket`, in its own PR. The developer runs `adp-adr`; this skill adds no write for it.
 - **Gaps on a quickfix ticket.** It has no spec or design. For a gap in a founding document, propose the amendment as part of the plan: a PR of its own naming the quickfix ticket, which carries the change to the founding document. The quickfix's implementation PR never amends a founding document. If the work now needs a decision worth an ADR, or a spec, propose the full flow instead: `adp-abandon` on the ticket, then `adp-spec`. Then stop.
@@ -61,7 +62,7 @@ On exit 0, report each write made.
 
 ## 5. Build
 
-Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, in whatever order suits the work. When it's done, tests at the design's test seams check the slice's Acceptance, and each spec Scenario row it covers that the spec checks by a test. A quickfix that fixes a bug includes a test that reproduces the bug and fails without the fix.
+Start the ticket's branch: follow [`references/branches.md`](references/branches.md), or the amendment's rule below when the plan includes one, with the write plan's `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, in whatever order suits the work. Change only what the approved plan covers. If you find something else worth changing, such as a nearby bug or code you'd refactor, leave it and tell the developer, who may file it as a quickfix. If the work turns out to need a change the plan doesn't cover, ask the developer before making it. When it's done, tests at the design's test seams check the slice's Acceptance, and each spec Scenario row it covers that the spec checks by a test. A quickfix that fixes a bug includes a test that reproduces the bug and fails without the fix.
 
 If the plan includes an amendment, open it first, before the ticket's branch, as its own PR, following step 6. A spec or design amendment names the change ticket (`adp pr --ticket <change.ticket>`), and a quickfix's amendment names the quickfix ticket (`adp pr --ticket <N>`). Its description names each change to a founding document, and why. Its branch and the ticket's don't follow [Use the current branch, or start one](references/branches.md#1-use-the-current-branch-or-start-one):
 
@@ -74,6 +75,8 @@ If the developer chose to wait for the amendment, stop once its PR is open: tell
 ## 6. Open the PR
 
 Follow [`references/pull-requests.md`](references/pull-requests.md): push the branch, then run `adp pr --ticket <N>`. If review splits the work, open more PRs the same way, each naming `#N`.
+
+For a slice ticket, the PR's description lists each row of the slice's Acceptance with its evidence: the test that checks it, by name; a check that was run, with its result; or "needs a human", and why. A row this PR doesn't meet, such as one a later PR for the slice covers, says so.
 
 ## 7. Remind
 

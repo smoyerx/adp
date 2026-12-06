@@ -2,7 +2,7 @@
 name: adp-capture
 description: Files an issue for later, with no ADP label and no ADP work started, after one confirmation; with --text, it gives the draft as text to file by hand. Use it when someone wants to file, log, note, capture or write down a bug, idea, observation or incident for later, even when gh issue create looks simpler. To track small work as ADP work now, use adp-quickfix; when a request could be either, it asks.
 metadata:
-  adp-version: "0.1.0-rc.4"
+  adp-version: "0.1.0-rc.5"
 ---
 
 # adp-capture
@@ -11,7 +11,7 @@ Writes an issue down for later, such as the outcome of a brainstorm, or an obser
 
 **With `--text`,** the skill gives the draft as text for the developer to file by hand, such as with the project's own issue template, and files nothing. Use `--text` when you're asked for it, or when the developer asks for the draft as text.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.4**.
+This skill requires the `adp` CLI at version **0.1.0-rc.5**.
 
 ## 1. Check what's wanted
 
@@ -28,7 +28,7 @@ Give the title and the body as text, ready to paste. Say plainly that nothing wa
 
 ## 4. Run the write plan
 
-Run `adp capture --json --skill-version 0.1.0-rc.4`, following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp capture --json --skill-version 0.1.0-rc.5`, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`issue-templates`:** name the warning with its message and hint, following [Reporting](references/cli.md#reporting), and ask whether to continue. If the developer doesn't, give the draft as text, as in step 3, and stop. Nothing was filed.
@@ -39,7 +39,7 @@ Run `adp capture --json --skill-version 0.1.0-rc.4`, following [Calling the CLI]
 Follow [`references/writes.md`](references/writes.md). Show the write, "create an issue with no label", with the title and the body, and ask the developer to confirm them or edit them. Once they confirm, run:
 
 ```bash
-adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.4 <<'EOF'
+adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.5 <<'EOF'
 <body>
 EOF
 ```

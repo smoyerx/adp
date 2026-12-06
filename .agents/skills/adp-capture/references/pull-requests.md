@@ -39,7 +39,7 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
 ```bash
 git push -u origin <branch>
-adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.4 <<'EOF'
+adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.5 <<'EOF'
 <body>
 EOF
 ```
@@ -66,7 +66,7 @@ Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` fi
 - after any `gh pr edit` of a PR's title or description.
 
 ```bash
-adp check <PR> --json --skill-version 0.1.0-rc.4
+adp check <PR> --json --skill-version 0.1.0-rc.5
 ```
 
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.

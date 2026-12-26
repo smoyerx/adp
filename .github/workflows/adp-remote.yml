@@ -129,7 +129,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
+          # The files API, not gh pr diff, which refuses a PR of more than
+          # 300 files. A renamed file counts at its old path too.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
           run="" skip=""
           # The live suite runs when a PR changes what reaches the build or
           # the live tests: the Go source, the skills' source, the glossary,

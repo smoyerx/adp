@@ -36,6 +36,7 @@ go vet ./... && go test ./...                        # offline; what adp-test.ym
 - A build that isn't from a release tag carries a version derived from git, `0.0.0-dev+<commit>`, with `.dirty` when the tree has uncommitted changes. Each skill's `--skill-version` must equal `adp`'s exactly, so build both from the same commit. `go run` records no git information without `-buildvcs=true`.
 - `goreleaser release --snapshot --clean` builds a test build's archives into `dist/`, which is gitignored.
 - The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
+- **The agent updates the runner repository itself,** when a change needs its `adp-runner.yml` or its variables changed, after saying what will change and when. It pushes the workflow straight to the runner's default branch with git, with no PR, since a `gh` token without the `workflow` scope can't write workflow files, and sets variables with `gh variable`. When to copy it is in the README's [One-time setup](cmd/adp-remote/README.md#one-time-setup), step 2.
 
 ## Cutting a release
 

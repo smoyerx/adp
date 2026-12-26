@@ -1,6 +1,8 @@
 ---
 name: adp-design
 description: "Writes an ADP change's design.md, with its slices and an ADR for each decision that deserves one, and opens the design PR. Use it when someone wants to design a change whose spec has merged, plan its technical approach, or break it into slices. Also use it when someone asks to change a design that has merged: it says how to amend it."
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
   adp-version: "{{adp-version}}"
 ---

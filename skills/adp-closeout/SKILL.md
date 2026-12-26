@@ -1,6 +1,8 @@
 ---
 name: adp-closeout
 description: "Closes finished ADP work after the developer confirms it: a quickfix ticket, or a change's slice tickets and then the change once its acceptance criteria are met. Use it when someone wants to close out, finish, wrap up or mark done a change, a quickfix or the slices of a change, or says the PRs for one have merged, even when closing the issues with gh looks simpler."
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
   adp-version: "{{adp-version}}"
 ---

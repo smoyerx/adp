@@ -249,6 +249,25 @@ func TestB2Valid(t *testing.T) {
 	}
 }
 
+// Every built skill names ADP's license and the CLI it needs (#297).
+func TestLicenseAndCompatibility(t *testing.T) {
+	b, err := bundle.Build(adp.Source, adp.Version())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range b.Skills {
+		fm, _, err := bundle.Frontmatter(s.Files["SKILL.md"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		for k, want := range map[string]string{"license": "MIT", "compatibility": "Requires adp CLI."} {
+			if fm[k] != want {
+				t.Errorf("%s: %s is %v, want %q", s.Name, k, fm[k], want)
+			}
+		}
+	}
+}
+
 // harnesses are names no source or built file may contain (spec §2.1, B3).
 var harnesses = []string{"Claude Code", "Codex", "Cursor", "Pi", "Copilot", "Gemini", "Windsurf", "Cline", "Aider", "OpenCode"}
 

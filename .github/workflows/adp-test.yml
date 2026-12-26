@@ -7,15 +7,21 @@ name: adp-test
 
 on:
   pull_request:
-    # Of tools/adp/docs/, only the glossary reaches the build: bundle.go
-    # embeds it, and every skill copies it. tools/adp/CLAUDE.md is for
-    # developing ADP, and reaches no build. The last pattern a file matches
-    # decides.
+    # What reaches the build or the tests: the Go source, the skills'
+    # source, the glossary, which bundle.go embeds and every skill copies,
+    # and benchmarks/, whose tests go test runs. Other docs and CLAUDE.md
+    # reach neither.
     paths:
-      - "tools/adp/**"
-      - "!tools/adp/CLAUDE.md"
-      - "!tools/adp/docs/**"
-      - "tools/adp/docs/glossary.md"
+      - "*.go"
+      - "go.mod"
+      - "go.sum"
+      - "cmd/**"
+      - "internal/**"
+      - "skills/**"
+      - "references/**"
+      - "benchmarks/**"
+      - "docs/glossary.md"
+      - ".goreleaser.yaml"
       - ".github/workflows/adp-test.yml"
   workflow_call:
 
@@ -29,17 +35,14 @@ jobs:
       matrix:
         os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
-    defaults:
-      run:
-        working-directory: tools/adp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: tools/adp/go.mod
-          cache-dependency-path: tools/adp/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - run: go mod download
       # The local tier's rule (#51's spec §2.1): no network and no token.
       # The vet and tests run in a network namespace with only loopback up,

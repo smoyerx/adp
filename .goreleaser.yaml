@@ -1,0 +1,44 @@
+# Builds ADP's release from a tag vX.Y.Z or vX.Y.Z-rc.N, and a test build
+# with --snapshot (#3's design, Releases). Run it from the repository root. It names
+# no repository: a release is published to the repository it runs in.
+version: 2
+
+project_name: adp
+
+builds:
+  - id: adp
+    main: ./cmd/adp
+    binary: adp
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # A release build carries its tag's version. A snapshot leaves the flag
+    # empty, so the binary derives its version from git (version.go).
+    ldflags:
+      - "{{ if not .IsSnapshot }}-X github.com/smoyerx/adp.version={{ .Version }}{{ end }}"
+
+# A snapshot's version is the one its binary derives, so a test build's
+# archives are named by the version they carry.
+snapshot:
+  version_template: '0.0.0-dev+{{ slice .FullCommit 0 12 }}{{ if .IsGitDirty }}.dirty{{ end }}'
+
+archives:
+  - formats: [tar.gz]
+    name_template: "adp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+changelog:
+  disable: true
+
+# A draft, published only by the release gate. A tag with a suffix is a
+# prerelease. Its notes are the annotated tag's message.
+release:
+  draft: true
+  prerelease: auto
+  header: "{{ .TagContents }}"

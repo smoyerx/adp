@@ -6,7 +6,7 @@
 # installs the build, runs the suites in a throwaway repository and
 # completes the checks. This repository holds only the dispatch App's key,
 # which can't write to the test organization.
-# tools/adp/cmd/adp-remote/README.md has the one-time setup.
+# cmd/adp-remote/README.md has the one-time setup.
 #
 # Triggers:
 # - pull_request: live if the PR changes ADP, other than its docs except
@@ -129,20 +129,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
         run: |
-          files=$(gh pr diff "$PR" --name-only -R "$GITHUB_REPOSITORY")
+          # The files API, not gh pr diff, which refuses a PR of more than
+          # 300 files. A renamed file counts at its old path too.
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
           run="" skip=""
-          # Of tools/adp/docs/, only the glossary reaches the build: bundle.go
-          # embeds it, and every skill copies it. tools/adp/CLAUDE.md and
-          # tools/adp/benchmarks/ reach neither the build nor the live tests;
-          # adp-test runs the benchmarks' own tests.
-          if printf '%s\n' "$files" | grep -Ev '^tools/adp/(docs/|benchmarks/|CLAUDE\.md$)' |
-               grep -Eq '^(tools/adp/|\.github/workflows/(adp-test|adp-remote)\.yml$|mise\.toml$)' ||
-             printf '%s\n' "$files" | grep -qx 'tools/adp/docs/glossary\.md'; then
+          # The live suite runs when a PR changes what reaches the build or
+          # the live tests: the Go source, the skills' source, the glossary,
+          # which bundle.go embeds and every skill copies, and the build's
+          # configuration. Other docs, benchmarks/ and CLAUDE.md reach
+          # neither; adp-test runs the benchmarks' own tests.
+          if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|docs/glossary\.md|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
             run="$run live"
           else
             skip="$skip live"
           fi
-          if printf '%s\n' "$files" | grep -q '^tools/adp/internal/contract/'; then
+          if printf '%s\n' "$files" | grep -q '^internal/contract/'; then
             run="$run contract"
           else
             skip="$skip contract"
@@ -163,8 +165,8 @@ jobs:
         run: |
           for s in $SKIP; do
             case "$s" in
-              contract) paths='`tools/adp/internal/contract/**`' ;;
-              live) paths='`tools/adp/**` (of `tools/adp/docs/`, only `glossary.md`; not `CLAUDE.md` or `benchmarks/`), `.github/workflows/adp-test.yml`, `.github/workflows/adp-remote.yml` or `mise.toml`' ;;
+              contract) paths='`internal/contract/**`' ;;
+              live) paths='the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `docs/glossary.md`, `.goreleaser.yaml`, `mise.toml`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \
@@ -203,7 +205,7 @@ jobs:
         id: go
         if: steps.run.outputs.build == 'true'
         with:
-          go-version-file: tools/adp/go.mod
+          go-version-file: go.mod
           cache: false
       # Go's module and build caches, restored by prefix: setup-go's own
       # cache never hits a PR's first push, which can read only its own
@@ -215,7 +217,6 @@ jobs:
       - name: Find Go's caches
         id: gocache
         if: steps.run.outputs.build == 'true'
-        working-directory: tools/adp
         run: |
           echo "mod=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
           echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
@@ -225,7 +226,7 @@ jobs:
           path: |
             ${{ steps.gocache.outputs.mod }}
             ${{ steps.gocache.outputs.build }}
-          key: adp-go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('tools/adp/go.sum') }}-${{ env.INPUT_COMMIT }}
+          key: adp-go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-${{ hashFiles('go.sum') }}-${{ env.INPUT_COMMIT }}
           restore-keys: |
             adp-go-${{ runner.os }}-${{ steps.go.outputs.go-version }}-
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
@@ -235,15 +236,14 @@ jobs:
           install_args: goreleaser
       - name: Build the test build
         if: steps.run.outputs.build == 'true'
-        working-directory: tools/adp
         run: goreleaser release --snapshot --clean
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.run.outputs.build == 'true'
         with:
           name: adp-dist
           path: |
-            tools/adp/dist/*.tar.gz
-            tools/adp/dist/checksums.txt
+            dist/*.tar.gz
+            dist/checksums.txt
           if-no-files-found: error
           retention-days: 1
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -344,11 +344,10 @@ jobs:
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         if: endsWith(github.event.check_run.output.title, ', over budget')
         with:
-          go-version-file: tools/adp/go.mod
+          go-version-file: go.mod
           cache: false
       - name: Open or comment on the over-budget issue
         if: endsWith(github.event.check_run.output.title, ', over budget')
-        working-directory: tools/adp
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: go run ./cmd/adp-remote alert

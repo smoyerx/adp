@@ -28,6 +28,11 @@ snapshot:
 archives:
   - formats: [tar.gz]
     name_template: "adp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    # The license notices, which go with every copy of the binary.
+    # cmd/adp-notices writes THIRD_PARTY_NOTICES.
+    files:
+      - LICENSE
+      - THIRD_PARTY_NOTICES
 
 checksum:
   name_template: checksums.txt

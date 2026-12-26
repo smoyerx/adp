@@ -1,6 +1,8 @@
 ---
 name: adp-tickets
 description: Files an ADP change's slice tickets from its merged design, as sub-issues with their blocked-by dependencies, after one confirmation. Use it when someone wants to create, file or generate a change's slice tickets, turn a merged design into tickets, or bring the tickets in line after a design amendment adds a slice, even when gh issue create looks simpler.
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
   adp-version: "{{adp-version}}"
 ---

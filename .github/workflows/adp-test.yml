@@ -9,8 +9,9 @@ on:
   pull_request:
     # What reaches the build or the tests: the Go source, the skills'
     # source, the glossary, which bundle.go embeds and every skill copies,
-    # and benchmarks/, whose tests go test runs. Other docs and CLAUDE.md
-    # reach neither.
+    # benchmarks/, whose tests go test runs, and the third-party notices,
+    # which a test compares with the modules compiled in. Other docs and
+    # CLAUDE.md reach neither.
     paths:
       - "*.go"
       - "go.mod"
@@ -22,6 +23,7 @@ on:
       - "benchmarks/**"
       - "docs/glossary.md"
       - ".goreleaser.yaml"
+      - "THIRD_PARTY_NOTICES"
       - ".github/workflows/adp-test.yml"
   workflow_call:
 

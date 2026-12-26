@@ -13,7 +13,7 @@ The two always match exactly: each skill runs `adp` with `--skill-version`, and 
 
 Each release of ADP is a GitHub release of the repository ADP is published from, here called ADP's repository, tagged `vX.Y.Z`, or `vX.Y.Z-rc.N` for a prerelease. Its assets are:
 
-- `adp_<version>_<os>_<arch>.tar.gz`, one archive for each of `linux` and `darwin`, on `amd64` and `arm64`, holding the `adp` binary. `<version>` is the tag without its `v`, such as `adp_0.1.0-rc.1_linux_amd64.tar.gz`.
+- `adp_<version>_<os>_<arch>.tar.gz`, one archive for each of `linux` and `darwin`, on `amd64` and `arm64`, holding the `adp` binary, its `LICENSE`, and `THIRD_PARTY_NOTICES`, the licenses of the third-party code compiled into it. `<version>` is the tag without its `v`, such as `adp_0.1.0-rc.1_linux_amd64.tar.gz`.
 - `checksums.txt`, each archive's SHA-256 in `sha256sum`'s format.
 
 By hand, with the GitHub CLI:

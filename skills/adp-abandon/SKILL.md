@@ -1,6 +1,8 @@
 ---
 name: adp-abandon
 description: Closes ADP work that won't be finished, as not planned, after one confirmation; what merged stays merged. Use it when someone wants to abandon, drop, cancel, shelve or give up on a change, one slice of a change, or a quickfix, even when closing the issue with gh looks simpler, or to move a quickfix's work to the full flow.
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
   adp-version: "{{adp-version}}"
 ---

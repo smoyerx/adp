@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // summary renders findings as "code c:10 q:20", sorted.

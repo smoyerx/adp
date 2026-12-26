@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // #86's design, Test seams: the places GitHub offers an issue template from,

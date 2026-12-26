@@ -1,4 +1,4 @@
-module adp
+module github.com/smoyerx/adp
 
 go 1.27.3
 

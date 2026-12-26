@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // The fake's head tree for adp check's ADR rows (#123's spec §3.1): the

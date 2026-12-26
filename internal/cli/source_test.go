@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // noLogin leaves go-gh with no login, no token and a gh that fails, inside

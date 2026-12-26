@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Refusal codes that aren't findings: each reason adp pr refuses for

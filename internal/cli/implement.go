@@ -7,10 +7,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"adp"
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/plan"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/plan"
 )
 
 func newImplement(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {

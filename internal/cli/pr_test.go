@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // The fake's adp pr side (#32's design, Scenario seam): the clone's

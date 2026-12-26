@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 func (f *fake) Close(_ context.Context, _ model.Repo, n int, reason model.CloseReason) error {

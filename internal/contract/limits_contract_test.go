@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/github"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // The reader's batch of issues by number stays under GitHub's limit of

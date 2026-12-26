@@ -1,5 +1,5 @@
 # Builds ADP's release from a tag vX.Y.Z or vX.Y.Z-rc.N, and a test build
-# with --snapshot (#3's design, Releases). Run it from tools/adp. It names
+# with --snapshot (#3's design, Releases). Run it from the repository root. It names
 # no repository: a release is published to the repository it runs in.
 version: 2
 
@@ -18,7 +18,7 @@ builds:
     # A release build carries its tag's version. A snapshot leaves the flag
     # empty, so the binary derives its version from git (version.go).
     ldflags:
-      - "{{ if not .IsSnapshot }}-X adp.version={{ .Version }}{{ end }}"
+      - "{{ if not .IsSnapshot }}-X github.com/smoyerx/adp.version={{ .Version }}{{ end }}"
 
 # A snapshot's version is the one its binary derives, so a test build's
 # archives are named by the version they carry.

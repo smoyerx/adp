@@ -1,6 +1,6 @@
 # Glossary: ADP
 
-Terms for the `tools/adp` scope: ADP's skills, references, CLI and docs. Each term is defined once here.
+Terms for this repository's root scope: ADP's skills, references, CLI and docs. Each term is defined once here.
 
 A term is ADP's vocabulary when what ships uses it: a skill, a shared reference, or the `adp` CLI's output, its reference section, messages and hints included. Every other term is for developing ADP only. Only the first section below ships, as each skill's `references/glossary.md`. Whoever adds a term puts it in the section this rule gives, in alphabetical order.
 

@@ -13,7 +13,6 @@ import (
 // Actions gives every job.
 type Config struct {
 	HomeRepo    string // ADP_HOME_REPO, owner/name
-	HomePath    string // ADP_HOME_PATH, ADP's subtree in it
 	RunnerApp   App    // ADP_RUNNER_APP_ID, ADP_RUNNER_APP_KEY
 	DispatchApp App    // ADP_DISPATCH_APP_ID, ADP_DISPATCH_APP_KEY
 	Assignees   []string
@@ -61,7 +60,6 @@ func LoadConfig(getenv func(string) string) (Config, []string) {
 	}
 	c := Config{
 		HomeRepo:    repo("ADP_HOME_REPO"),
-		HomePath:    get("ADP_HOME_PATH"),
 		RunnerApp:   app("ADP_RUNNER_APP"),
 		DispatchApp: app("ADP_DISPATCH_APP"),
 		RunnerRepo:  repo("GITHUB_REPOSITORY"),

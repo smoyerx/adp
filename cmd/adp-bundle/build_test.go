@@ -12,9 +12,9 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"adp"
-	"adp/internal/bundle"
-	"adp/internal/cli"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/cli"
 )
 
 // buildReal builds the embedded source into a new temporary directory.

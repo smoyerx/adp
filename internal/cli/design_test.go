@@ -3,7 +3,7 @@ package cli
 import (
 	"fmt"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // designEvidence is adp design's evidence as "<folder>|<spec>", each "null"

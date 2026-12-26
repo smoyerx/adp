@@ -113,7 +113,6 @@ func testEnv(t *testing.T) map[string]string {
 	_, dispatchKey := testKey(t)
 	return map[string]string{
 		"ADP_HOME_REPO":            "home-owner/home",
-		"ADP_HOME_PATH":            "tools/adp",
 		"ADP_RUNNER_APP_ID":        "11",
 		"ADP_RUNNER_APP_KEY":       string(runnerKey),
 		"ADP_DISPATCH_APP_ID":      "22",

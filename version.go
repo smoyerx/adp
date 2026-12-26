@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-// version is set by a release build, with -ldflags "-X adp.version=<v>",
+// version is set by a release build, with -ldflags "-X github.com/smoyerx/adp.version=<v>",
 // to its tag's version (#3's design, Versions). Any other build leaves it
 // empty.
 var version string

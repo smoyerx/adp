@@ -15,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/remote"
+	"github.com/smoyerx/adp/internal/remote"
 )
 
 // TestLive runs every adp command against a remote run's throwaway

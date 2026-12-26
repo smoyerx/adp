@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/bundle"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // adp check's failures for the installed skills (#3's design, adp check

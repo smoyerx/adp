@@ -15,7 +15,7 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Client is the part of go-gh's GraphQL client the reader uses.

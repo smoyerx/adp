@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // Capture is adp capture's write plan (#86's spec §2.3): create an issue

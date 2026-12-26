@@ -10,7 +10,7 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // writeClient answers the writer's requests in order, recording each.

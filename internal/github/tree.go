@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // HeadTree lists every file path in PR pr's head commit, oid, read from its

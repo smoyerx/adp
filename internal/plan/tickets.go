@@ -7,9 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // ExistingSlice is a slice that already has its slice ticket.

@@ -3,8 +3,8 @@ package plan
 import (
 	"fmt"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // ADR is adp adr's write plan for issue n, or for no issue when n is 0

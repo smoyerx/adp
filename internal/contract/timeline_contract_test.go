@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"adp/internal/github"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // newPR opens a PR against the default branch, from a new branch with one

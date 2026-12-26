@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"

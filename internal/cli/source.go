@@ -12,9 +12,9 @@ import (
 	"github.com/cli/go-gh/v2/pkg/auth"
 	"github.com/cli/go-gh/v2/pkg/repository"
 
-	"adp/internal/github"
-	"adp/internal/gitsnap"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/gitsnap"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // source is the real Source: GitHub through go-gh, and git in dir. It

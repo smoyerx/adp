@@ -14,13 +14,13 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"adp"
-	"adp/internal/bundle"
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/plan"
-	"adp/internal/reference"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/plan"
+	"github.com/smoyerx/adp/internal/reference"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // Result is what a run printed and its exit status.
@@ -83,7 +83,7 @@ func commandName(root *cobra.Command, args []string) string {
 	if cmd, _, err := root.Find(args); err == nil && cmd != root {
 		return cmd.Name()
 	}
-	return "adp"
+	return "github.com/smoyerx/adp"
 }
 
 type envelope struct {

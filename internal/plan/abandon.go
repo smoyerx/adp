@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // Stop is an open PR, on any base, that names a ticket adp abandon would

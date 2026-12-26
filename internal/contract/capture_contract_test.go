@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // #86's spec §2.10: in a repository with issue templates, including an issue

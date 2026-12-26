@@ -5,8 +5,8 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/model"
-	"adp/internal/plan"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/plan"
 )
 
 // specEvidence is adp spec's evidence as "title|body|slug|docs|folder",

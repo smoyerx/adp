@@ -5,8 +5,8 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // StatusValue is an ADP status (adp.md §5 Status).

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 const spec = "# Spec\n\n## 4. Acceptance criteria\n\n1. It pays.\n"

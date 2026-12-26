@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // BlobHash is git's blob hash, as git hash-object gives it.

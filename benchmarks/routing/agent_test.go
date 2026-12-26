@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 func TestFixture(t *testing.T) {

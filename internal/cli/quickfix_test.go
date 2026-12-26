@@ -11,8 +11,8 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
-	"adp/internal/plan"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/plan"
 )
 
 // The fake is also the Writer (#32's design, Scenario seam): it records each

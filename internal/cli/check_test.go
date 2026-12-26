@@ -10,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // The fake's adp check side: PRs read by number, with their changed files,

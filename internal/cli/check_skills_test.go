@@ -7,9 +7,9 @@ import (
 	"strings"
 	"sync"
 
-	"adp"
-	"adp/internal/bundle"
-	"adp/internal/model"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // The fake's installed skills at #40's head (#3's spec §3.3): by default,

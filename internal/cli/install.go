@@ -9,8 +9,8 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"adp"
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // CodeInstallDowngrade is the error code of an adp install refused because

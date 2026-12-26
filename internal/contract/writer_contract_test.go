@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"adp/internal/github"
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // The writes go through the CLI's own Writer, and are read back through

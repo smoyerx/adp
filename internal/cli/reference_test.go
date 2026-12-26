@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"adp"
 	"fmt"
 	"maps"
 	"slices"
@@ -9,7 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/reference"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/reference"
 )
 
 // refDoc is the JSON reference document (internal/reference), with the

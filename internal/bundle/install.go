@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/semver"
+	"github.com/smoyerx/adp/internal/semver"
 )
 
 // SkillsDir and LinksDir are where adp install writes, relative to the

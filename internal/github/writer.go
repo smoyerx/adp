@@ -9,7 +9,7 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Writer makes ADP's writes to one repository with GraphQL mutations, in

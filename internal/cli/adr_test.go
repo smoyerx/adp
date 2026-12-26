@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // adrEvidence is adp adr's evidence as "<folder>|<ADR>,<ADR>", with "-" for

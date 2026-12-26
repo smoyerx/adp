@@ -16,7 +16,7 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // ErrNotClone means the working directory isn't inside a git clone.

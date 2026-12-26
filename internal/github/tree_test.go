@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // testdata/tree.json is GitHub's answer to

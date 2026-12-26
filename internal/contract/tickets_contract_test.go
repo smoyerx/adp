@@ -16,9 +16,9 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
-	"adp/internal/github"
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // #54's spec §2.11: creating an issue with a parent in one request makes it

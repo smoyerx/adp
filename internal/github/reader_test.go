@@ -11,7 +11,7 @@ import (
 
 	"github.com/cli/go-gh/v2/pkg/api"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // fakeClient answers each query with the first response whose key the query

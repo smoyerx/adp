@@ -1,6 +1,6 @@
 // Command routing is ADP's routing benchmark: it compares which adp-* skill
 // an agent picks for each prompt in prompts.json, in two versions of the
-// skills, with Claude Code. Run it from tools/adp:
+// skills, with Claude Code. Run it from the repository root:
 //
 //	go run ./benchmarks/routing --before <ref> [--after <ref>] [--all] [--runs 1]
 //	    [--max-turns 4] [--jobs 4] [--model <m>] [--out <dir>]
@@ -20,7 +20,7 @@ import (
 	"os/signal"
 	"path/filepath"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 func main() {
@@ -111,7 +111,7 @@ func run(ctx context.Context, f flags) error {
 		return err
 	}
 	if st, err := os.Stat(filepath.Join(dir, "skills")); err != nil || !st.IsDir() {
-		return fmt.Errorf("run it from the directory that holds skills/ (tools/adp)")
+		return fmt.Errorf("run it from the directory that holds skills/ (the repository root)")
 	}
 	if f.competitors != "" {
 		data, err := os.ReadFile(f.competitors)

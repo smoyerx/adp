@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 const pinned40 = "0123456789abcdef0123456789abcdef01234567"

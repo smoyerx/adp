@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/grammar"
 )
 
 // NamedFor gives the ADRs named for ticket n: files <n>-*.md in any

@@ -7,7 +7,7 @@ import (
 	"os"
 	"os/signal"
 
-	"adp/internal/cli"
+	"github.com/smoyerx/adp/internal/cli"
 )
 
 func main() {

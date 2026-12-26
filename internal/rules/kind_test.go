@@ -3,7 +3,7 @@ package rules
 import (
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // facts builds issues from a compact description; parent links are filled

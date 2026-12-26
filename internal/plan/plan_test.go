@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 const design = "# Design\n\n## Slices\n\n### S1: One\n- **Blocked by:** none\n\n### S2: Two\n- **Blocked by:** S1\n"

@@ -6,8 +6,8 @@ import (
 	"os"
 	"strings"
 
-	"adp/internal/bundle"
-	"adp/internal/cli"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/cli"
 )
 
 // build checks the codes the source cites, builds every skill in src's

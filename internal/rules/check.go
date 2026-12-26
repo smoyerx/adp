@@ -5,9 +5,9 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/bundle"
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // CheckedDesigns gives the paths, at the PR's head, of the change folders'

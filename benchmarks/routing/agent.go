@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // claudeAgent runs one prompt with Claude Code, in its job slot's fixture,

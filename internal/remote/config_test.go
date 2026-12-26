@@ -18,7 +18,6 @@ func TestLoadConfigProblems(t *testing.T) {
 		{"assignees with spaces", func(e map[string]string) { e["ADP_ASSIGNEES"] = "machine-user org-owner" }, ""},
 		{"no home repository", func(e map[string]string) { delete(e, "ADP_HOME_REPO") }, "ADP_HOME_REPO"},
 		{"home repository not owner/name", func(e map[string]string) { e["ADP_HOME_REPO"] = "home" }, "ADP_HOME_REPO"},
-		{"no home path", func(e map[string]string) { delete(e, "ADP_HOME_PATH") }, "ADP_HOME_PATH"},
 		{"no runner App id", func(e map[string]string) { delete(e, "ADP_RUNNER_APP_ID") }, "ADP_RUNNER_APP_ID"},
 		{"no runner App key", func(e map[string]string) { delete(e, "ADP_RUNNER_APP_KEY") }, "ADP_RUNNER_APP_KEY"},
 		{"runner App key not a key", func(e map[string]string) { e["ADP_RUNNER_APP_KEY"] = "secret" }, "ADP_RUNNER_APP_KEY"},

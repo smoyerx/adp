@@ -1,6 +1,6 @@
 // Command adp-bundle builds ADP's skill bundle: one self-contained directory
 // per skill, each with its own copy of the shared references/ and of ADP's
-// vocabulary from the glossary, stamped with the bundle's version. Run it in tools/adp:
+// vocabulary from the glossary, stamped with the bundle's version. Run it in the repository root:
 //
 //	go run ./cmd/adp-bundle --out <dir>
 //
@@ -14,7 +14,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"adp"
+	"github.com/smoyerx/adp"
 )
 
 func main() {

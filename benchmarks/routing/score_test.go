@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // recorded reads a recorded run from testdata/<name>.

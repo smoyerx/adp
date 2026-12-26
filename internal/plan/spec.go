@@ -6,9 +6,9 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // SpecPointer is the sentence adp spec --apply --create appends to every

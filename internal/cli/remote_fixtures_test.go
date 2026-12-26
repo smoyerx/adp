@@ -6,8 +6,8 @@ import (
 	"io/fs"
 	"testing"
 
-	"adp/internal/model"
-	"adp/internal/remote"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/remote"
 )
 
 // fixtureRepo is a remote run's throwaway repository once its setup has

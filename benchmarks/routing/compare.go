@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // Version is one version of the adp-* skills in a comparison.

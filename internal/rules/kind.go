@@ -3,8 +3,8 @@
 package rules
 
 import (
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // KindName is an issue's kind (adp.md §5 Issue kinds).

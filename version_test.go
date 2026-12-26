@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/semver"
+	"github.com/smoyerx/adp/internal/semver"
 )
 
 // releaseTag is the release tag pattern adp-release.yml accepts (#3's
@@ -74,7 +74,7 @@ func TestV1VersionFromFlag(t *testing.T) {
 	}
 	const v = "0.1.0-rc.1"
 	bin := filepath.Join(t.TempDir(), "adp")
-	if out, err := exec.Command("go", "build", "-ldflags", "-X adp.version="+v, "-o", bin, "./cmd/adp").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X github.com/smoyerx/adp.version="+v, "-o", bin, "./cmd/adp").CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, out)
 	}
 	out, err := exec.Command(bin, "--version").Output()

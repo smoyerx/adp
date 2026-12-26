@@ -13,7 +13,7 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // CompetingSet is the skills that compete with the adp-* skills in a run.

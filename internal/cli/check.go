@@ -11,11 +11,11 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"adp"
-	"adp/internal/bundle"
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // errCheckFailed ends a run whose adp check reported failures: the report

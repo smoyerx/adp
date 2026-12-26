@@ -15,14 +15,14 @@ import (
 	"strings"
 	"testing/fstest"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // benchVersion stamps both versions alike, so only their source differs.
 const benchVersion = "0.0.0-benchmark"
 
 // sourcePaths are the bundle's source, relative to the directory that holds
-// skills/ (tools/adp here).
+// skills/ (the repository root here).
 var sourcePaths = []string{"skills", "references", "docs/glossary.md"}
 
 // VersionAt builds the skills in dir's source at a git ref, or in its
@@ -73,12 +73,24 @@ func sourceAt(dir, commit string) (fs.FS, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A commit from before ADP's tree moved to the repository root
+	// (ADR-289-adp-lives-in-its-own-repository), such as an earlier
+	// release's tag, has the source under formerPrefix instead.
+	if _, err := gitOut(top, "cat-file", "-e", commit+":"+prefix+"skills"); err != nil {
+		if _, ferr := gitOut(top, "cat-file", "-e", commit+":"+formerPrefix+"skills"); ferr == nil {
+			prefix = formerPrefix
+		}
+	}
 	var paths []string
 	for _, p := range sourcePaths {
 		paths = append(paths, prefix+p)
 	}
 	return archive(top, commit, prefix, paths)
 }
+
+// formerPrefix is where the bundle's source sat before ADP's tree moved to
+// the repository root.
+const formerPrefix = "tools/adp/"
 
 // archive reads the files under paths at commit in the repository at dir,
 // with git archive, each named without prefix.

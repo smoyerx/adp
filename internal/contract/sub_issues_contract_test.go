@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/github"
+	"github.com/smoyerx/adp/internal/github"
 )
 
 // Spec §2.11: `gh issue create --parent` and `--blocked-by`, and `gh issue

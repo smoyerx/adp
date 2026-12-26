@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 func skill(name, description string) bundle.Skill {
@@ -92,7 +92,7 @@ func git(t *testing.T, dir string, args ...string) string {
 }
 
 // TestVersionFromRef extracts the skills' source at a ref from a repository
-// in which they sit under a prefix, as tools/adp's do, and builds them.
+// in which they sit under a prefix, as a monorepo's might, and builds them.
 func TestVersionFromRef(t *testing.T) {
 	repo := t.TempDir()
 	dir := filepath.Join(repo, "tools", "x")
@@ -190,5 +190,56 @@ func TestNothingAffected(t *testing.T) {
 	sel, ok, err := choosePrompts(prompts, skills, skills, true)
 	if err != nil || !ok || len(sel.Prompts) != 2 {
 		t.Fatalf("--all: ok %t, %d prompts, err %v; want both prompts", ok, len(sel.Prompts), err)
+	}
+}
+
+// TestVersionFromBeforeTheMove builds the skills at a commit from before
+// ADP's tree moved to the repository root, when the source sat under
+// tools/adp, from a directory at the root.
+func TestVersionFromBeforeTheMove(t *testing.T) {
+	repo := t.TempDir()
+	former := filepath.Join(repo, "tools", "adp")
+	src := os.DirFS("../..")
+	if err := fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		if !strings.HasPrefix(p, "skills/") && !strings.HasPrefix(p, "references/") && p != "docs/glossary.md" {
+			return nil
+		}
+		data, err := fs.ReadFile(src, p)
+		if err != nil {
+			return err
+		}
+		dst := filepath.Join(former, filepath.FromSlash(p))
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return err
+		}
+		return os.WriteFile(dst, data, 0o644)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	git(t, repo, "init", "-q")
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-qm", "under tools/adp")
+	first := git(t, repo, "rev-parse", "HEAD")
+	for _, p := range []string{"skills", "references", "docs"} {
+		git(t, repo, "mv", "tools/adp/"+p, p)
+	}
+	git(t, repo, "commit", "-qm", "at the root")
+
+	before, err := VersionAt(repo, "before", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := VersionAt(repo, "after", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Skills) == 0 || len(before.Skills) != len(after.Skills) {
+		t.Fatalf("%d skills before, %d after", len(before.Skills), len(after.Skills))
+	}
+	if got, err := Affected(before.Skills, after.Skills); err != nil || len(got) != 0 {
+		t.Errorf("affected %v, %v; want none, since only the place moved", got, err)
 	}
 }

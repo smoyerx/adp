@@ -1,6 +1,6 @@
 // Command adp-remote runs the remote tier (#51's design, adp-remote). The
-// runner repository's adp-runner.yml starts it, from ADP's subtree in a
-// checkout of the commit under test:
+// runner repository's adp-runner.yml starts it, from the root of a checkout of
+// the commit under test:
 //
 //	adp-remote run --commit <sha> --build-run <id> --check-runs live=<id>,contract=<id>
 //	adp-remote finish --commit <sha> --check-runs live=<id>,contract=<id>
@@ -43,7 +43,7 @@ import (
 	"syscall"
 	"time"
 
-	"adp/internal/remote"
+	"github.com/smoyerx/adp/internal/remote"
 )
 
 func main() {

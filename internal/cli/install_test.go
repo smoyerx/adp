@@ -13,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"adp"
-	"adp/internal/bundle"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/bundle"
 )
 
 // #3's spec §3.2 and V1, through the CLI with the real embedded bundle.

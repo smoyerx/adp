@@ -12,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"adp"
-	"adp/internal/github"
-	"adp/internal/gitsnap"
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/gitsnap"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // fake is a Source over fixed facts, with injectable errors.

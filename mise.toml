@@ -1,6 +1,6 @@
 # This repository's tool pins, for its workflows and maintainers (#3's
 # design, Releases). They're this repository's configuration, not ADP's:
-# tools/adp/go.mod pins Go, and mise runs no tasks.
+# go.mod pins Go, and mise runs no tasks.
 #
 # adp is the release this repository installs (#3's spec §2.7): the
 # committed skills in .agents/skills/ must be the ones `adp install` of this

@@ -13,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/github"
-	"adp/internal/model"
-	"adp/internal/remote"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/remote"
 )
 
 // retry is ghRetry for the suite's process: it backs off and retries on

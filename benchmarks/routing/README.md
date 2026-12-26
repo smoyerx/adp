@@ -6,7 +6,7 @@ It's a benchmark, not a test. A result holds only for the harness version, model
 
 ## Running a comparison
 
-From `tools/adp`, logged in to Claude Code:
+From the repository root, logged in to Claude Code:
 
 ```bash
 go run ./benchmarks/routing --before origin/main

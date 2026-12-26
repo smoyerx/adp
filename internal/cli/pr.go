@@ -8,10 +8,10 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"adp"
-	"adp/internal/grammar"
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // prRefusedError is adp pr's refusal: every reason found, and no PR opened

@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Findings works out every finding the facts can decide (spec §2.5), each

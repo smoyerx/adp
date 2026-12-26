@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 const remoteURL = "https://github.com/acme/shop.git"

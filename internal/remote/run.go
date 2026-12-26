@@ -128,7 +128,7 @@ type Commands interface {
 	// Install runs the adp at bin to install its skills, with their
 	// .claude/skills/ links, into dir.
 	Install(ctx context.Context, bin, dir string) error
-	// Suite runs one suite in the subtree dir, with env added to the
+	// Suite runs one suite in dir, with env added to the
 	// environment, and gives its outcome.
 	Suite(ctx context.Context, dir, suite string, env []string) Outcome
 }
@@ -144,7 +144,7 @@ type Run struct {
 	// holds the build of adp the run installs and tests.
 	BuildRun string
 	Checks   []Check
-	Dir      string // ADP's subtree in the checkout of the commit under test
+	Dir      string // the root of the checkout of the commit under test
 	Log      io.Writer
 	// Completed is the file that records each check the run completed, by
 	// its id, one per line, so Finish skips it rather than trust a read

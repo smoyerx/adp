@@ -1,16 +1,16 @@
 package cli
 
 import (
-	"adp"
 	"context"
 	"encoding/json"
 	"slices"
 	"strings"
 	"testing"
 
-	"adp/internal/model"
-	"adp/internal/plan"
-	"adp/internal/reference"
+	"github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/plan"
+	"github.com/smoyerx/adp/internal/reference"
 )
 
 // runJSON runs adp with args and --json on the base state after given, and

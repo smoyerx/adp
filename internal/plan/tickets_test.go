@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // ticketsFacts is facts() with the design given and no slice tickets, and a

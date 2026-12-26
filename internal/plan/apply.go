@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // opOrder is the fixed order of an apply run's writes (#32's design, Write

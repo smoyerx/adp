@@ -16,9 +16,9 @@ import (
 	"testing"
 	"time"
 
-	"adp/internal/bundle"
-	"adp/internal/github"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/bundle"
+	"github.com/smoyerx/adp/internal/github"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // run is one run of the stub adp-check workflow.

@@ -7,8 +7,8 @@ import (
 	"fmt"
 	"strings"
 
-	"adp/internal/model"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // Op is what a write does.

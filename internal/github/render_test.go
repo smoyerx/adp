@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/grammar"
 )
 
 // testdata/tricky-design.html is GitHub's render of testdata/tricky-design.md,

@@ -3,8 +3,8 @@ package cli
 import (
 	"slices"
 
-	"adp/internal/plan"
-	"adp/internal/rules"
+	"github.com/smoyerx/adp/internal/plan"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // The error codes a skill acts on (#32's spec §2.9).

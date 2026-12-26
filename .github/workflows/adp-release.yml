@@ -14,7 +14,7 @@
 #
 # It names no repository: the draft goes to the repository it runs in, and
 # the remote tier uses that repository's configuration
-# (tools/adp/cmd/adp-remote/README.md).
+# (cmd/adp-remote/README.md).
 name: adp-release
 
 on:
@@ -49,17 +49,14 @@ jobs:
       checks: write
       contents: read
       issues: read
-    defaults:
-      run:
-        working-directory: tools/adp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: tools/adp/go.mod
-          cache-dependency-path: tools/adp/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - name: Post the contract verdict
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -80,9 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-    defaults:
-      run:
-        working-directory: tools/adp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -99,8 +93,8 @@ jobs:
             fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
-          go-version-file: tools/adp/go.mod
-          cache-dependency-path: tools/adp/go.sum
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
       - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           # GoReleaser only: the draft is built from source, never the pinned adp.
@@ -113,8 +107,8 @@ jobs:
         with:
           name: adp-dist
           path: |
-            tools/adp/dist/*.tar.gz
-            tools/adp/dist/checksums.txt
+            dist/*.tar.gz
+            dist/checksums.txt
           if-no-files-found: error
           retention-days: 1
 

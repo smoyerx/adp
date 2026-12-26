@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	adp "adp"
-	"adp/internal/model"
+	adp "github.com/smoyerx/adp"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // refusing is a Source and Writer that fails the test on any call, so a

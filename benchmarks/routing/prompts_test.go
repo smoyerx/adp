@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// skillNames lists the adp-* skills in tools/adp/skills.
+// skillNames lists the adp-* skills in skills/.
 func skillNames(t *testing.T) []string {
 	t.Helper()
 	entries, err := os.ReadDir("../../skills")

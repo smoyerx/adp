@@ -73,8 +73,8 @@ gitignore: true
 
 # Parser fixtures are test inputs whose layout is part of what they test.
 ignores:
-  - "tools/adp/internal/**/testdata/**"
+  - "internal/**/testdata/**"
   # The installed skills are a release's files, written by adp install, and
-  # their links; they're linted as ADP's source in tools/adp before release.
+  # their links; they're linted as ADP's source in skills/ and references/ before release.
   - ".agents/skills/**"
   - ".claude/skills/adp-*/**"

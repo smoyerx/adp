@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Git's modes for a regular file and a symbolic link.

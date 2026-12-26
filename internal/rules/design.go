@@ -1,8 +1,8 @@
 package rules
 
 import (
-	"adp/internal/grammar"
-	"adp/internal/model"
+	"github.com/smoyerx/adp/internal/grammar"
+	"github.com/smoyerx/adp/internal/model"
 )
 
 // Finding is one shape that needs attention (spec §2.5): its code, the

@@ -8,3 +8,7 @@ This repo is for designing, developing, and documenting the Agentic Development 
 - ADP is implemented as a collection of Agent Skills and the `adp` CLI they run.
 
 The high-level specification for ADP is [`docs/adp.md`](docs/adp.md). To use ADP in a repository, see [`docs/install.md`](docs/install.md).
+
+## License
+
+ADP is released under the [MIT License](LICENSE).

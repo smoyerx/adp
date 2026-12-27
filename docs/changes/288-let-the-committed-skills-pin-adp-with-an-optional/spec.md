@@ -32,11 +32,11 @@ People who hit version problems while trying ADP will drop it. This change comes
 - **Versions still match exactly** (ADR `103-version-field-fixed-across-versions`). A range would save some updates, but it would make ADP judge compatibility at every release, and a wrong judgment would show up as an agent misreading output. A range can be adopted later without breaking adopters; going back to an exact match can't. Reopen this if adopters report that upgrades still interrupt them with this change in place.
 - **ADP still takes no position on tool managers.** The script is for repositories without one, and for tools that can't fetch a GitHub release themselves.
 - **Nothing names a particular repository** in ADP's code, outside configuration. A fork's script and action install the fork's releases.
-- **ADP's repository is private for now.** What can only be checked once it's public is on #298, Update references to ADP's repository being private.
+- **ADP's repository is public.** The script, the action and `docs/install.md` assume so, and nothing is added to support installing from a private one.
 
 ### Open questions
 
-- **Does GitHub attest an immutable release of a private repository?** The design confirms it first. If it doesn't, the script isn't released until ADP's repository is public.
+None.
 
 ## 2. Specification
 
@@ -128,6 +128,7 @@ The adoption steps come in this order, with the exact commands and settings:
     - an ADR that isn't valid, or an edited skill or install script, goes unnoticed.
 
     The risk is lower for a solo developer who opens every PR with the skills, since the skills check their own PRs. The recommendation is the same for them: one edit on GitHub skips those checks, and the workflow is added once. A check that runs but isn't required shows the problems without blocking them.
+- **GitHub's auto-close setting,** as an optional safeguard. ADP doesn't depend on it, so a repository that uses auto-close for other work can leave it on. One that doesn't can turn it off, so that merging a PR with a closing keyword doesn't close a ticket early.
 
 ### 2.7 Messages stand on their own
 
@@ -154,6 +155,7 @@ This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist
 - **Build provenance attestations,** which would also prove which workflow built a release.
 - **ADP configuration** in `.adp/`.
 - **Windows.**
+- **The rest of the setup checklist,** which is #68, Write the ADP setup checklist.
 - **Installing a workflow** or making `adp-check` a required check for the adopter.
 
 ## 3. Scenarios
@@ -213,6 +215,8 @@ This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist
 | A5 | mise; a session started before the upgrade was pulled | Run a skill, and agree to the offer | Nothing installed; told to start a new session, where the skill works | Run, by hand |
 | A6 | The shell-hook recipe, in a repository with no `adp` | Enter the shell | The skills' version runs from the repository's own directory | Run, by hand |
 | A7 | `docs/install.md` | Follow each setup's adopt and upgrade steps | Each is complete, with exact commands, and cites nothing internal to ADP. The page strongly recommends the check, and says what skipping it risks | Review |
+| A8 | A separate repository that has never used ADP, and a published release | Follow `docs/install.md`'s script setup, naming the release's version | The script verifies the checksum and the attestation; `adp install` writes the skills and the script | Run |
+| A9 | A8's repository, with the workflow from `docs/install.md` | A PR | The action installs `adp` with only that workflow's own token; `adp check` passes | Run |
 
 A4 and A5 depend on an agent, and A6 on a tool this repository doesn't use, so they're checked by hand. That's a gap to close by ADP v1.
 
@@ -223,4 +227,4 @@ A4 and A5 depend on an agent, and A6 on a tool this repository doesn't use, so t
 3. A release with this change is published, immutable and attested, and includes the script.
 4. This repository has upgraded to that release, still on mise, and has `.adp/install.sh`.
 5. `docs/install.md` covers §2.6, and an ADR records that ADP ships an action.
-6. What can only be checked once ADP's repository is public is listed on #298, and isn't needed to finish this change.
+6. What needs a stable release is listed on #298, Update references to ADP's repository being private, and isn't needed to finish this change.

@@ -122,6 +122,12 @@ The adoption steps come in this order, with the exact commands and settings:
 - **Adopting in one line:** download the script from the latest release and run it with `latest`, then run `adp install` and commit what it writes. Beside it, how to download and verify the script before running it.
 - **Upgrading with the script:** `.adp/install.sh <version>`, then `adp install`, in one PR.
 - **Working in repositories on different versions:** rerun the script on switching, or use a tool manager, which switches by itself.
+- **Why to add the check.** Running `adp check` on every PR, as a required check, is strongly recommended. ADP works without it, but then nothing stops a PR opened or edited by hand from merging with a problem, and some of those go unreported afterward:
+    - a closing keyword closes a ticket early, so work that depends on it looks ready to start;
+    - a merged PR whose `ADP-Ticket:` line isn't valid is ignored, so finished work can still look ready to start;
+    - an ADR that isn't valid, or an edited skill or install script, goes unnoticed.
+
+    The risk is lower for a solo developer who opens every PR with the skills, since the skills check their own PRs. The recommendation is the same for them: one edit on GitHub skips those checks, and the workflow is added once. A check that runs but isn't required shows the problems without blocking them.
 
 ### 2.7 Messages stand on their own
 
@@ -206,7 +212,7 @@ This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist
 | A4 | The script alone; `adp` older than the skills | Run a skill, and agree to the offer | The script runs, and the skill carries on | Run, by hand |
 | A5 | mise; a session started before the upgrade was pulled | Run a skill, and agree to the offer | Nothing installed; told to start a new session, where the skill works | Run, by hand |
 | A6 | The shell-hook recipe, in a repository with no `adp` | Enter the shell | The skills' version runs from the repository's own directory | Run, by hand |
-| A7 | `docs/install.md` | Follow each setup's adopt and upgrade steps | Each is complete, with exact commands, and cites nothing internal to ADP | Review |
+| A7 | `docs/install.md` | Follow each setup's adopt and upgrade steps | Each is complete, with exact commands, and cites nothing internal to ADP. The page strongly recommends the check, and says what skipping it risks | Review |
 
 A4 and A5 depend on an agent, and A6 on a tool this repository doesn't use, so they're checked by hand. That's a gap to close by ADP v1.
 

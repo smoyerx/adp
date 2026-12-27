@@ -106,21 +106,41 @@ Step 3 is the usual end with a tool manager. A session keeps the PATH it started
 - **A tool that installs from GitHub releases,** such as mise. The tool pins `adp`, and CI uses the same pin. `adp check` fails an upgrade PR that moves only the pin or only the skills, naming both versions. It says that developers with an open agent session start a new one after pulling an upgrade.
 - **A tool that sets up a shell,** such as Nix or devbox. Its startup hook runs `.adp/install.sh --dir` with a gitignored directory in the repository, and puts that directory first on PATH. The skills are the pin, and each repository has its own `adp`.
 
-It also covers:
+The adoption steps come in this order, with the exact commands and settings:
+
+1. **Choose a setup,** since it decides how the owner gets their first `adp`. With a tool that installs from GitHub releases, they never run the script.
+2. **Create the labels** `adp:change` and `adp:quickfix`. Nothing uses them until a skill runs, so creating them first leaves no gap.
+3. **Get `adp`,** by the setup chosen.
+4. **Run `adp install`.**
+5. **Add the CI workflow.**
+6. **Merge it all as one PR.**
+7. **Make `adp-check` a required check.** It comes after the merge, since GitHub needs a recent run of the check, and requiring it sooner would block PRs that don't have the workflow.
+8. **Update the PRs that were already open,** by merging the default branch into each. Until then they fail `adp-check`, since their branches have no skills.
+
+`docs/install.md` also covers:
 
 - **Adopting in one line:** download the script from the latest release and run it with `latest`, then run `adp install` and commit what it writes. Beside it, how to download and verify the script before running it.
 - **Upgrading with the script:** `.adp/install.sh <version>`, then `adp install`, in one PR.
 - **Working in repositories on different versions:** rerun the script on switching, or use a tool manager, which switches by itself.
 
-### 2.7 This repository
+### 2.7 Messages stand on their own
+
+Nothing a user or their agent reads from a release cites an artifact that isn't part of it, such as `docs/adp.md`, `docs/install.md`, or ADP's own specs, designs, ADRs, issues and section numbers. An adopter doesn't have them.
+
+- **It covers** the CLI's messages, hints, help and JSON field descriptions, the install script, the setup action, and the installed skills with their references. Files in the adopter's own repository, such as a change's `design.md` or their `docs/glossary.md`, can be named.
+- **A message says what to do itself,** with the exact command where there is one. When a label is missing, `adp` names it and gives the `gh label create` command.
+- **Today's exceptions are fixed:** the missing-label error, the hints that cite sections such as "(§8)", and `references/issue-bodies.md`.
+- **A test enforces it,** and `CLAUDE.md` gains the rule, for whoever changes ADP next.
+
+### 2.8 This repository
 
 This repository stays on mise. It upgrades to the first release with this change, as any repository would, and so gets `.adp/install.sh`. A workflow here also runs the action, so that the action is tested.
 
-### 2.8 `adp.md` and the glossary
+### 2.9 `adp.md` and the glossary
 
 This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist) say that the skills are the pin, that ADP supplies a script and an action, and that `adp check` covers the script. The glossary gains *Install script* and *Setup action*.
 
-### 2.9 Out of scope
+### 2.10 Out of scope
 
 - **A range of compatible versions** in place of the exact match (§1 Constraints).
 - **`adp` fetching or switching its own version.**
@@ -169,7 +189,14 @@ This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist
 | W5 | A PR whose head has another file in `.adp/` | `adp check` | No failure for that file | Test |
 | W6 | A PR that moves only a tool manager's pin, or only the skills | `adp check`, at the pinned version | Fails; names both versions, and says that the pin and the skills move together | Test |
 
-### 3.3 The action, the skills and the recipes
+### 3.3 Messages
+
+| Id | Given | Action | Expect | Checked by |
+|---|---|---|---|---|
+| M1 | A repository without the label `adp:change` | `adp spec --apply --create` | Fails; names the label and gives the command that creates it; no issue is created | Test |
+| M2 | Everything §2.7 covers | Search it for citations of ADP's own documents, issues and sections | None | Test |
+
+### 3.4 The action, the skills and the recipes
 
 | Id | Given | Action | Expect | Checked by |
 |---|---|---|---|---|

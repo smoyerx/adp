@@ -13,7 +13,7 @@ People who hit version problems while trying ADP will drop it. This change comes
 ### Proposed outcome
 
 - **The committed skills are the pin.** Nothing else has to name the version, unless the repository chooses a tool manager that does.
-- **ADP ships an install script** that installs the `adp` the committed skills need, after verifying it. `adp install` writes it to `.adp/install.sh`, so every clone has it.
+- **ADP ships an install script.** The skills are committed, but the `adp` binary isn't, so a new clone, a CI job, or a developer who has just pulled an upgrade has skills without the matching `adp`. The script reads the version from the skills, then downloads, verifies and installs that `adp`. A new adopter, who has no skills yet, names a version or `latest` instead. `adp install` writes the script to `.adp/install.sh`, so every clone has it.
 - **ADP ships a setup action** that does the same in GitHub Actions.
 - **A new adopter starts with one line,** and a developer whose `adp` is out of date gets an offer to update it, not a dead end.
 - **`docs/install.md` gives exact steps** for adopting and upgrading, with the script alone or with a tool manager.

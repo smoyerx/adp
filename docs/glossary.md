@@ -46,7 +46,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*.
 
-**Install script** — The script that installs the `adp` a repository's installed skills need, after verifying it. `adp install` writes it to `.adp/install.sh`, which the repository commits, and each release includes it. *Avoid:* installer. Contrast `adp install`, which writes the skills and this script into a repository.
+**Install script** — The script that installs the `adp` a repository's installed skills need, or the version it's given, after verifying it. `adp install` writes it to `.adp/install.sh`, which the repository commits, and each release includes it. *Avoid:* installer. Contrast `adp install`, which writes the skills and this script into a repository.
 
 **Installed skills** — The ADP skills `adp install` writes into a repository's `.agents/skills/`, which the repository commits. Their version is the repository's ADP version, and `adp check` fails unless they are exactly what the running `adp` would install.
 

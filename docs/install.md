@@ -52,7 +52,9 @@ curl -fsSL https://github.com/smoyerx/adp/releases/latest/download/install.sh | 
 curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6
 ```
 
-The script verifies `adp` before installing it, but nothing has verified the script. To do that, and read it, before running it:
+The script checks that `adp` is exactly what ADP released before installing it. It puts `adp` in `~/.local/bin`, and if that directory isn't on your PATH, it prints the line to add to your shell's profile.
+
+That's all you need. **Optionally,** if you or your organization prefer to verify and read a script before running it, use these commands instead of the one line:
 
 ```bash
 dir=$(mktemp -d)
@@ -61,8 +63,6 @@ gh release verify-asset v0.1.0-rc.6 "$dir/install.sh" --repo smoyerx/adp
 less "$dir/install.sh"
 sh "$dir/install.sh" 0.1.0-rc.6
 ```
-
-The script puts `adp` in `~/.local/bin`. If that directory isn't on your PATH, it prints the line to add to your shell's profile.
 
 #### With a tool that installs from GitHub releases
 
@@ -84,7 +84,7 @@ export PATH="$PWD/.tools/bin:$PATH"
 curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6 --dir .tools/bin
 ```
 
-To verify the script before running it, follow [the script alone](#with-the-script-alone), adding `--dir .tools/bin` to the last command.
+The optional commands in [the script alone](#with-the-script-alone) work here too, with `--dir .tools/bin` added to the last one.
 
 Then add the hook. With Nix, in the `mkShell` of the repository's `flake.nix` or `shell.nix`:
 

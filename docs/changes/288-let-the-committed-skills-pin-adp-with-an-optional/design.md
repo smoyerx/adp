@@ -28,7 +28,8 @@ It works in this order:
 
 - **Immutable releases are already on** for ADP's repository. GitHub creates the attestation when the gate publishes the draft, so nothing about the gate changes.
 - **`.goreleaser.yaml`** attaches `install.sh` to the release as an extra file. The release's attestation covers it, so an adopter can check it with `gh release verify-asset` before running it.
-- **The gate can't run the script,** since a draft has no attestation. A broken script is found after publishing, as row S17, and corrected by the next release. That's why the first release comes before the documentation.
+- **The gate can't run the script on the release it's testing,** since a draft has no attestation. Until the first release with the script, nothing published can be installed with it, so its first real install is row S17, just after that release. That's why the first release comes before the documentation.
+- **After that, a change to the script is tested on its PR:** `adp-setup.yml` runs the PR's own script against the published release this repository uses. What can still show only after publishing is a fault in the new release itself, such as a missing attestation. The script then fails and changes nothing, this repository's upgrade PR shows it, and the next release corrects it.
 - **`CLAUDE.md`, Cutting a release,** says that a published release can't be changed and that its file names and archive layout are a promise, and what a fork changes in `install.sh`.
 
 ### `adp install` and `adp check`

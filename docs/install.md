@@ -63,7 +63,7 @@ A repository's CI must:
 
 `adp check` reads the pull request and its head from GitHub, and needs no clone. Besides the checks on the PR's `ADP-Ticket:` field, its design and its ADRs, it fails every PR whose committed ADP skills and `.adp/install.sh` aren't exactly what `adp install` of the running version would write, with `skills-not-installed`, `skills-version`, `skills-differ` or `script-differs`; its hint says what to run.
 
-**The check runs the `adp` the PR's head pins.** So an upgrade PR, which moves the pin and reinstalls the skills, passes in one step. It also means a PR can change its own checker: review a change to the pin like any other change to the repository's tools. ADP installs no workflow and ships no GitHub Action.
+**The check runs the `adp` the PR's head pins.** So an upgrade PR, which moves the pin and reinstalls the skills, passes in one step. It also means a PR can change its own checker: review a change to the pin like any other change to the repository's tools. ADP installs no workflow.
 
 An example workflow, `.github/workflows/adp-check.yml`. It's an example, not part of ADP: the toolchain setup is the repository's own.
 

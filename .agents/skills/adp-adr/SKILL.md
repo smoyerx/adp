@@ -4,14 +4,14 @@ description: Records one decision as an ADR (architecture decision record) for a
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.6"
+  adp-version: "0.1.0-rc.7"
 ---
 
 # adp-adr
 
 Records one decision as an ADR, named for the change ticket it belongs to, in one PR. The ticket is the open change ticket the decision belongs to. The skill never creates or changes a ticket. It drafts the ADR, and merging its PR accepts it.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.6**.
+This skill requires the `adp` CLI at version **0.1.0-rc.7**.
 
 ## 1. Record the ADR
 

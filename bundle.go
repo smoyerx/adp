@@ -2,9 +2,10 @@ package adp
 
 import "embed"
 
-// Source is the skill bundle's source tree: skills/, the shared references/
-// and docs/glossary.md, embedded so the bundle build (cmd/adp-bundle) reads
-// one consistent tree whatever directory it runs from. The CLI doesn't use it.
+// Source is what adp install writes, as source: skills/, the shared
+// references/, docs/glossary.md and the install script, embedded so that
+// adp and the bundle build (cmd/adp-bundle) read one consistent tree
+// whatever directory they run from.
 //
-//go:embed skills references docs/glossary.md
+//go:embed skills references docs/glossary.md install.sh
 var Source embed.FS

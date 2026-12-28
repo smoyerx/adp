@@ -194,7 +194,7 @@ any ref.`,
 		if !cmd.Flags().Changed("skill-version") || skillVersion == adp.Version() {
 			return nil
 		}
-		return fmt.Errorf("this adp is version %s, but --skill-version asks for %s: install adp %s", adp.Version(), skillVersion, skillVersion)
+		return fmt.Errorf("this adp is version %s, but --skill-version asks for %s: run .adp/install.sh at the repository's root, or install adp %s with the tool that manages it, then start a new session if this adp is still found", adp.Version(), skillVersion, skillVersion)
 	}
 	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newCapture(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON), newInstall(asJSON))
 	return root

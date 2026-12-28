@@ -1,7 +1,7 @@
-// Package bundle builds ADP's skills for one version, in memory, and installs
-// them into a repository (#3's design, The bundle and adp install). adp
-// install writes what Build gives, and adp check compares a repository's
-// committed skills with it, so the two can't drift.
+// Package bundle builds ADP's skills for one version, in memory, with the
+// install script, and installs them into a repository (#3's design, The
+// bundle and adp install). adp install writes what Build gives, and adp check
+// compares a repository's committed files with it, so the two can't drift.
 package bundle
 
 import (
@@ -22,10 +22,11 @@ const versionPlaceholder = "{{adp-version}}"
 
 var placeholder = regexp.MustCompile(`\{\{[^{}]*\}\}`)
 
-// Bundle is one version's skills.
+// Bundle is what one version installs: its skills and the install script.
 type Bundle struct {
 	Version string
 	Skills  []Skill // in name order
+	Script  []byte  // install.sh, the same bytes in every copy of it
 }
 
 // Skill is one built skill: its directory's name, such as adp-list, and its
@@ -46,18 +47,33 @@ func (s Skill) Paths() []string {
 	return out
 }
 
-// Build builds every skill in src's skills/ at version: each skill's own
-// files, a copy of every file in the shared references/, and ADP's
-// vocabulary from docs/glossary.md as references/glossary.md (ADR
-// 209-copy-references-and-vocabulary-into-each-skill), with every
-// {{adp-version}} stamped.
-// Each skill is validated before and after stamping.
+// Build builds what version installs: every skill in src's skills/, by
+// BuildSkills, and src's install.sh as it is.
 func Build(src fs.FS, version string) (Bundle, error) {
-	entries, err := fs.ReadDir(src, "skills")
+	skills, err := BuildSkills(src, version)
 	if err != nil {
 		return Bundle{}, err
 	}
-	b := Bundle{Version: version}
+	script, err := fs.ReadFile(src, "install.sh")
+	if err != nil {
+		return Bundle{}, err
+	}
+	return Bundle{Version: version, Skills: skills, Script: script}, nil
+}
+
+// BuildSkills builds every skill in src's skills/ at version, in name order,
+// from a source that needs no install.sh, such as an earlier commit's: each
+// skill's own files, a copy of every file in the shared references/, and
+// ADP's vocabulary from docs/glossary.md as references/glossary.md (ADR
+// 209-copy-references-and-vocabulary-into-each-skill), with every
+// {{adp-version}} stamped.
+// Each skill is validated before and after stamping.
+func BuildSkills(src fs.FS, version string) ([]Skill, error) {
+	entries, err := fs.ReadDir(src, "skills")
+	if err != nil {
+		return nil, err
+	}
+	var skills []Skill
 	for _, e := range entries {
 		if !e.IsDir() {
 			continue
@@ -65,27 +81,27 @@ func Build(src fs.FS, version string) (Bundle, error) {
 		name := e.Name()
 		files, err := Assemble(src, name)
 		if err != nil {
-			return Bundle{}, err
+			return nil, err
 		}
 		if errs := Validate(files, name); len(errs) > 0 {
-			return Bundle{}, fmt.Errorf("skills/%s: %w", name, joinErrs(errs))
+			return nil, fmt.Errorf("skills/%s: %w", name, joinErrs(errs))
 		}
 		if err := stamp(files, name, version); err != nil {
-			return Bundle{}, err
+			return nil, err
 		}
 		if errs := Validate(files, name); len(errs) > 0 {
-			return Bundle{}, fmt.Errorf("built %s: %w", name, joinErrs(errs))
+			return nil, fmt.Errorf("built %s: %w", name, joinErrs(errs))
 		}
 		s := Skill{Name: name, Files: map[string][]byte{}}
 		for p, f := range files {
 			s.Files[strings.TrimPrefix(p, name+"/")] = f.Data
 		}
-		b.Skills = append(b.Skills, s)
+		skills = append(skills, s)
 	}
-	if len(b.Skills) == 0 {
-		return Bundle{}, fmt.Errorf("skills/ holds no skills")
+	if len(skills) == 0 {
+		return nil, fmt.Errorf("skills/ holds no skills")
 	}
-	return b, nil
+	return skills, nil
 }
 
 // Assemble puts one skill together in memory, unstamped, at its built paths

@@ -33,9 +33,9 @@ func CheckedDesigns(pr model.PR) []string {
 // field, any closing-keyword phrase in its title or description (#32's
 // spec §2.7), and each design.md CheckedDesigns gives, read at the PR's head
 // into f.Files. f.NotIssues holds the number the field names, when that
-// isn't an issue. Then the installed skills, whatever the PR changes:
+// isn't an issue. Then the installed skills and install script, whatever the PR changes:
 // f.HeadSkills and the SKILL.md files SkillsToRead gives, against b, the
-// running adp's skills (#3's design). Each failure is a Finding with the
+// running adp's bundle (#3's design). Each failure is a Finding with the
 // code adp list reports for the same shape, or a check failure's; none
 // means it passes.
 func Check(f *model.Facts, pr model.PR, b bundle.Bundle) []Finding {

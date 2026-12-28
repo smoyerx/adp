@@ -99,7 +99,7 @@ const otherVersion = "9.9.9"
 // mismatchMessage is the refusal's message (#103's design, The flag, in one
 // place).
 func mismatchMessage() string {
-	return "this adp is version " + adp.Version() + ", but --skill-version asks for " + otherVersion + ": install adp " + otherVersion
+	return "this adp is version " + adp.Version() + ", but --skill-version asks for " + otherVersion + ": run .adp/install.sh at the repository's root, or install adp " + otherVersion + " with the tool that manages it, then start a new session if this adp is still found"
 }
 
 // checkRefusal checks a --json run refused with the mismatch: exit 1, an

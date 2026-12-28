@@ -56,11 +56,11 @@ func VersionAt(dir, label, ref string) (*Version, error) {
 			return nil, fmt.Errorf("%s: %w", label, err)
 		}
 	}
-	b, err := bundle.Build(src, benchVersion)
+	skills, err := bundle.BuildSkills(src, benchVersion)
 	if err != nil {
 		return nil, fmt.Errorf("%s: building the skills: %w", label, err)
 	}
-	return &Version{Label: label, Desc: desc, Skills: b.Skills}, nil
+	return &Version{Label: label, Desc: desc, Skills: skills}, nil
 }
 
 // sourceAt reads the bundle's source at commit with git archive.

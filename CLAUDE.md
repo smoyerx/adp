@@ -21,8 +21,8 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 - `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/`, and ADP's vocabulary from the glossary, into each skill (ADR `209-copy-references-and-vocabulary-into-each-skill`).
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.
-- `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
-- `install.sh`: the install script. Each release includes it as a file of its own.
+- `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them with the install script, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
+- `install.sh`: the install script. Each release includes it as a file of its own, and `adp` embeds it, for `adp install` to write to a repository's `.adp/install.sh`.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 - `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier. `benchmarks/routing/README.md` runs the routing benchmark.
 

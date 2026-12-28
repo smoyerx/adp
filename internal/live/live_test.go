@@ -140,13 +140,13 @@ func TestLive(t *testing.T) {
 		t.Fatal("the repository has no open PR, want the fixture PR")
 	}
 	// The run's first commit installed the build's skills, so the
-	// installed skills are what this adp expects (#3's design, The remote
+	// installed skills and script are what this adp expects (#3's design, The remote
 	// tier installs the build).
 	var failures []struct{ Code string }
 	decode(t, adpRun(t, bin, clone, "check", pr)["failures"], &failures)
 	for _, f := range failures {
-		if strings.HasPrefix(f.Code, "skills-") {
-			t.Errorf("adp check %s: failure %s, want none for the installed skills", pr, f.Code)
+		if strings.HasPrefix(f.Code, "skills-") || f.Code == "script-differs" {
+			t.Errorf("adp check %s: failure %s, want none for what adp install wrote", pr, f.Code)
 		}
 	}
 

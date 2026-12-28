@@ -9,18 +9,19 @@ import (
 	"github.com/smoyerx/adp/internal/model"
 )
 
-// adp check's failures for the installed skills (#3's design, adp check
-// and the installed skills). adp list doesn't report them, so they aren't
+// adp check's failures for the installed skills and install script (#3's
+// design, adp check and the installed skills; #288's design). adp list doesn't report them, so they aren't
 // findings.
 const (
 	CheckSkillsNotInstalled = "skills-not-installed"
 	CheckSkillsVersion      = "skills-version"
 	CheckSkillsDiffer       = "skills-differ"
+	CheckScriptDiffers      = "script-differs"
 )
 
 // SkillDirs are the directories adp check reads at a PR's head, through
 // Source.HeadDirs, into Facts.HeadSkills.
-var SkillDirs = []string{bundle.SkillsDir, bundle.LinksDir}
+var SkillDirs = []string{bundle.SkillsDir, bundle.LinksDir, bundle.ScriptDir}
 
 // skillsDiff is how a PR head's installed skills differ from what adp
 // install of b commits.
@@ -154,7 +155,8 @@ func SkillsToRead(f *model.Facts, b bundle.Bundle) []string {
 // head's entries, and f.Files each SKILL.md SkillsToRead gives. No adp-*
 // skill is one failure, as is any differing skill whose
 // metadata.adp-version isn't b's version; otherwise each difference is one,
-// ordered by path.
+// ordered by path, then the install script's, if it differs. Either of the
+// first two stands alone, since installing the skills fixes the script too.
 func checkSkills(f *model.Facts, b bundle.Bundle) []Finding {
 	d := diffSkills(f.HeadSkills, b)
 	if !d.installed {
@@ -181,7 +183,27 @@ func checkSkills(f *model.Facts, b bundle.Bundle) []Finding {
 	for _, p := range paths {
 		out = append(out, Finding{Code: CheckSkillsDiffer, Path: p, Message: d.failures[p]})
 	}
-	return out
+	return append(out, checkScript(f.HeadSkills, b)...)
+}
+
+// checkScript is how .adp/install.sh among a PR head's entries differs from
+// the one adp install of b commits, as at most one failure. It looks at
+// nothing else in .adp/.
+func checkScript(head []model.TreeEntry, b bundle.Bundle) []Finding {
+	const p = bundle.ScriptPath
+	var message string
+	i := slices.IndexFunc(head, func(e model.TreeEntry) bool { return e.Path == p })
+	switch {
+	case i < 0:
+		message = fmt.Sprintf("%s, the install script, is missing: adp %s installs it", p, b.Version)
+	case head[i].Mode == bundle.ModeLink || head[i].OID != bundle.BlobHash(b.Script):
+		message = fmt.Sprintf("%s, the install script, isn't the file adp %s installs", p, b.Version)
+	case head[i].Mode != bundle.ModeExec:
+		message = fmt.Sprintf("%s, the install script, isn't executable", p)
+	default:
+		return nil
+	}
+	return []Finding{{Code: CheckScriptDiffers, Path: p, Message: message}}
 }
 
 // skillVersion reads a SKILL.md's metadata.adp-version; false when it has

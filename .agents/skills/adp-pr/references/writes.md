@@ -29,7 +29,7 @@ Ask only what the skill's instructions say to ask. Don't add writes of your own,
 Run the command with `--apply`, naming exactly the confirmed writes with the flags the skill gives. Pass any body text on standard input with `--body-file -`, never through a temporary file. For example:
 
 ```bash
-adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.5 <<'EOF'
+adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.6 <<'EOF'
 <body>
 EOF
 ```

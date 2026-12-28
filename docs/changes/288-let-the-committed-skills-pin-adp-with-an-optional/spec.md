@@ -115,7 +115,7 @@ The adoption steps come in this order, with the exact commands and settings:
 5. **Add the CI workflow.**
 6. **Merge it all as one PR.**
 7. **Make `adp-check` a required check.** It comes after the merge, since GitHub needs a recent run of the check, and requiring it sooner would block PRs that don't have the workflow.
-8. **Update the PRs that were already open,** by merging the default branch into each. Until then they fail `adp-check`, since their branches have no skills.
+8. **Update the PRs that were already open,** by merging the default branch into each one before it merges. This is needed once, even for PRs outside ADP. `adp-check` gives them no result until they're edited or pushed to, and then it fails, since their branches have no skills.
 
 `docs/install.md` also covers:
 
@@ -126,6 +126,8 @@ The adoption steps come in this order, with the exact commands and settings:
     - a closing keyword closes a ticket early, so work that depends on it looks ready to start;
     - a merged PR whose `ADP-Ticket:` line isn't valid is ignored, so finished work can still look ready to start;
     - an ADR that isn't valid, or an edited skill or install script, goes unnoticed.
+
+    The check can't tell a forgotten `ADP-Ticket:` line from a PR outside ADP, so reviewers still look for it.
 
     The risk is lower for a solo developer who opens every PR with the skills, since the skills check their own PRs. The recommendation is the same for them: one edit on GitHub skips those checks, and the workflow is added once. A check that runs but isn't required shows the problems without blocking them.
 - **GitHub's auto-close setting,** as an optional safeguard. ADP doesn't depend on it, so a repository that uses auto-close for other work can leave it on. One that doesn't can turn it off, so that merging a PR with a closing keyword doesn't close a ticket early.
@@ -155,6 +157,7 @@ This spec PR amends both. `docs/adp.md` §7 (Packaging) and §8 (Setup checklist
 - **Build provenance attestations,** which would also prove which workflow built a release.
 - **ADP configuration** in `.adp/`.
 - **Windows.**
+- **Adopting without updating every open PR** (§2.6, step 8), which matters to teams with many of them. It's #301, Adopt ADP without updating every open PR.
 - **The rest of the setup checklist,** which is #68, Write the ADP setup checklist.
 - **Installing a workflow** or making `adp-check` a required check for the adopter.
 

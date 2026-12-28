@@ -22,6 +22,7 @@ func source(names ...string) fstest.MapFS {
 	src := fstest.MapFS{
 		"references/cli.md": {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
 		"docs/glossary.md":  {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
+		"install.sh":        {Data: []byte("#!/bin/sh\necho the script\n")},
 	}
 	for _, n := range names {
 		src["skills/"+n+"/SKILL.md"] = &fstest.MapFile{Data: []byte(skillSrc(n))}
@@ -103,7 +104,7 @@ func skillTree(name string) []string {
 }
 
 func installedTree(names ...string) []string {
-	out := []string{".agents/", ".agents/skills/"}
+	out := []string{".adp/", ".adp/install.sh", ".agents/", ".agents/skills/"}
 	for _, n := range names {
 		out = append(out, skillTree(n)...)
 	}
@@ -265,6 +266,87 @@ func TestUnparsedVersionOverwritten(t *testing.T) {
 	mustWrite(t, filepath.Join(dir, ".agents/skills/adp-b/SKILL.md"), "---\nmetadata:\n  adp-version: \"not.a.version\"\n---\n")
 	mustInstall(t, dir, mustBuild(t, "1.0.0", "adp-a", "adp-b"), false)
 	wantTree(t, dir, installedTree("adp-a", "adp-b")...)
+}
+
+// scriptIs checks .adp/install.sh in the repository at dir: want's bytes,
+// executable by everyone.
+func scriptIs(t *testing.T, dir string, want []byte) {
+	t.Helper()
+	p := filepath.Join(dir, ".adp/install.sh")
+	if got := read(t, p); got != string(want) {
+		t.Errorf("install.sh = %q, want %q", got, want)
+	}
+	fi, err := os.Lstat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fi.Mode() != 0o755 {
+		t.Errorf("install.sh's mode is %v, want 0755", fi.Mode())
+	}
+}
+
+// #288's spec §3.2, W1: with no .adp/, the script is written, executable.
+func TestW1ScriptWritten(t *testing.T) {
+	dir := t.TempDir()
+	b := mustBuild(t, "1.0.0", "adp-a")
+	mustInstall(t, dir, b, false)
+	scriptIs(t, dir, b.Script)
+	wantTree(t, dir, installedTree("adp-a")...)
+}
+
+// W2: an edited script, not executable, or a link in its place, is
+// restored; another file in .adp/ is untouched.
+func TestW2ScriptRestored(t *testing.T) {
+	b := mustBuild(t, "1.0.0", "adp-a")
+	for name, edit := range map[string]func(t *testing.T, dir string){
+		"edited": func(t *testing.T, dir string) { mustWrite(t, filepath.Join(dir, ".adp/install.sh"), "edited\n") },
+		"a link": func(t *testing.T, dir string) {
+			if err := os.Symlink("other.yml", filepath.Join(dir, ".adp/install.sh")); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			other := filepath.Join(dir, ".adp/other.yml")
+			mustWrite(t, other, "keep\n")
+			edit(t, dir)
+			mustInstall(t, dir, b, false)
+			scriptIs(t, dir, b.Script)
+			if got := read(t, other); got != "keep\n" {
+				t.Errorf("other.yml = %q, want it untouched", got)
+			}
+			wantTree(t, dir, append(installedTree("adp-a"), ".adp/other.yml")...)
+		})
+	}
+}
+
+// W3: a refused downgrade leaves the script as it was.
+func TestW3DowngradeKeepsScript(t *testing.T) {
+	dir := t.TempDir()
+	mustInstall(t, dir, mustBuild(t, "0.2.0", "adp-a"), false)
+	p := filepath.Join(dir, ".adp/install.sh")
+	mustWrite(t, p, "the newer version's\n")
+	var down *DowngradeError
+	if _, err := Install(dir, mustBuild(t, "0.1.0", "adp-a"), false); !errors.As(err, &down) {
+		t.Fatalf("error %v, want a DowngradeError", err)
+	}
+	if got := read(t, p); got != "the newer version's\n" {
+		t.Errorf("install.sh changed: %q", got)
+	}
+}
+
+// A source with no install.sh, such as an earlier commit's, builds its
+// skills but not a bundle.
+func TestBuildNeedsScript(t *testing.T) {
+	src := source("adp-a")
+	delete(src, "install.sh")
+	if skills, err := BuildSkills(src, "1.0.0"); err != nil || len(skills) != 1 {
+		t.Errorf("BuildSkills: %d skills, %v; want 1", len(skills), err)
+	}
+	if _, err := Build(src, "1.0.0"); err == nil {
+		t.Error("Build passed without install.sh")
+	}
 }
 
 func equalInstalled(a, b Installed) bool {

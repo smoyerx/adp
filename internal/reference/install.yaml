@@ -2,7 +2,7 @@
 # The format, the envelope and the shapes are in common.yaml.
 
 command: "install"
-description: "`adp install [<dir>] [--claude]`: writes the skills of this adp's version, the envelope's version, into the repository at <dir>, or the current directory (#3's spec §2.3). It needs no clone, network or GitHub, and never prompts. Each skill goes to .agents/skills/adp-<name>/, replacing any adp-* directory there, and each adp-* skill this version doesn't have is removed. With --claude, or when .claude/skills/ already has an adp-* entry, each .claude/skills/adp-<name> becomes a relative symbolic link to ../../.agents/skills/adp-<name>, and the adp-* entries for skills this version doesn't have are removed. Nothing not named adp-* is touched. When an installed skill's metadata.adp-version is newer than this version, it writes nothing and gives the error install-downgrade; reinstalling the same version is allowed. A <dir> that isn't a directory is an error."
+description: "`adp install [<dir>] [--claude]`: writes the skills of this adp's version, the envelope's version, and the install script, into the repository at <dir>, or the current directory (#3's spec §2.3). It needs no clone, network or GitHub, and never prompts. Each skill goes to .agents/skills/adp-<name>/, replacing any adp-* directory there, and each adp-* skill this version doesn't have is removed. With --claude, or when .claude/skills/ already has an adp-* entry, each .claude/skills/adp-<name> becomes a relative symbolic link to ../../.agents/skills/adp-<name>, and the adp-* entries for skills this version doesn't have are removed. The install script goes to .adp/install.sh, executable. Nothing else is touched: no skill not named adp-*, and nothing else in .adp/. When an installed skill's metadata.adp-version is newer than this version, it writes nothing and gives the error install-downgrade; reinstalling the same version is allowed. A <dir> that isn't a directory is an error."
 result:
   dir:
     type: "string"
@@ -28,3 +28,7 @@ result:
     type: "boolean"
     always: "true"
     description: "True when the .claude/skills/ links were written: --claude was given, or .claude/skills/ already had an adp-* entry. False when none were written."
+  script:
+    type: "string"
+    always: "true"
+    description: "The path, from dir, of the install script written: .adp/install.sh. It installs the adp the committed skills need."

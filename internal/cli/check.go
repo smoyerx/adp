@@ -25,7 +25,7 @@ var errCheckFailed = errors.New("adp check failed")
 func newCheck(src model.Source, env []string, asJSON *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "check [<PR>]",
-		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, any design.md and ADR files it changes, and the installed skills, for CI",
+		Short: "Check a PR's ADP-Ticket: field, closing-keyword phrases, any design.md and ADR files it changes, and the installed skills and install script, for CI",
 		Long: `adp check checks pull request <PR>, or with no number, the PR of the GitHub Actions
 pull_request event it runs in. It fails when the PR's description has an ADP-Ticket: line that
 isn't valid, more than one ADP-Ticket: line, or a line that names a number that isn't an issue
@@ -39,13 +39,14 @@ status: accepted. An added or changed ADR's frontmatter parses, and its supersed
 ADR at the PR's head. Whatever the PR changes, it also fails when the installed skills at its
 head, in .agents/skills/ and, once it has any adp-* entry, the links in .claude/skills/, aren't
 exactly what adp install of this adp's version commits: none installed, another version, or a
-skill, file or link edited, missing or extra. It passes otherwise, including a PR with no
+skill, file or link edited, missing or extra; or when .adp/install.sh, the install script, is
+missing, edited or not executable. It passes otherwise, including a PR with no
 ADP-Ticket: line. It exits 1 when the check fails.
 
-It reads the PR's current title, description and files, and the installed skills at its head,
-from GitHub, and needs no clone. In
-GitHub Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the
-repository as gh does.`,
+It reads the PR's current title, description and files, and the installed skills and install
+script at its head, from GitHub, and needs no clone. In GitHub
+Actions it takes the repository from GITHUB_REPOSITORY; otherwise it resolves the repository as
+gh does.`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if len(args) > 1 {
 				return errors.New("adp check takes at most one PR number")
@@ -99,7 +100,7 @@ repository as gh does.`,
 					read = append(read, a.Path)
 				}
 			}
-			// The installed skills, on every PR.
+			// The installed skills and install script, on every PR.
 			b, err := bundle.Build(adp.Source, adp.Version())
 			if err != nil {
 				return fmt.Errorf("bug in adp: its skills don't build: %w", err)
@@ -180,7 +181,7 @@ func checkJSON(n int, failures []rules.Finding) map[string]any {
 		case rules.CheckADRInvalid:
 			doc["path"] = f.Path
 			doc["problems"] = problemsJSON(f.Problems)
-		case rules.CheckSkillsDiffer:
+		case rules.CheckSkillsDiffer, rules.CheckScriptDiffers:
 			doc["path"] = f.Path
 		}
 		out = append(out, doc)

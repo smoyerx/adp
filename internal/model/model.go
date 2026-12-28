@@ -100,8 +100,8 @@ type Facts struct {
 	// check, and only when the PR adds or changes an ADR file.
 	HeadPaths []string
 	// HeadSkills is every entry, as Source.HeadDirs gives it, under the
-	// installed skills' directories, .agents/skills/ and .claude/skills/,
-	// at a PR's head; read only by adp check.
+	// directories adp install writes in, .agents/skills/, .claude/skills/
+	// and .adp/, at a PR's head; read only by adp check.
 	HeadSkills []TreeEntry
 	// Viewer is the current user's login; read only by adp implement.
 	Viewer string

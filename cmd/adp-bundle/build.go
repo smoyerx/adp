@@ -18,7 +18,7 @@ func build(src fs.FS, version, out string) ([]string, error) {
 	if errs := checkCodes(src, cli.Codes(), nonCodes); len(errs) > 0 {
 		return nil, joinErrs(errs)
 	}
-	b, err := bundle.Build(src, version)
+	skills, err := bundle.BuildSkills(src, version)
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +26,7 @@ func build(src fs.FS, version, out string) ([]string, error) {
 		return nil, err
 	}
 	var names []string
-	for _, s := range b.Skills {
+	for _, s := range skills {
 		if err := bundle.WriteSkill(out, s); err != nil {
 			return nil, err
 		}

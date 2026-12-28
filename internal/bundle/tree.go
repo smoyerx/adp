@@ -10,9 +10,10 @@ import (
 	"github.com/smoyerx/adp/internal/model"
 )
 
-// Git's modes for a regular file and a symbolic link.
+// Git's modes for a regular file, an executable one and a symbolic link.
 const (
 	ModeFile = "100644"
+	ModeExec = "100755"
 	ModeLink = "120000"
 )
 
@@ -27,10 +28,10 @@ func BlobHash(data []byte) string {
 
 // Tree is what a repository commits when Install writes b into it (#3's
 // design, adp check and the installed skills): each skill's files under
-// .agents/skills/, and, with links, each .claude/skills/ link, by path from
-// the repository's root, ordered by path.
+// .agents/skills/, the install script, and, with links, each .claude/skills/
+// link, by path from the repository's root, ordered by path.
 func Tree(b Bundle, links bool) []model.TreeEntry {
-	var out []model.TreeEntry
+	out := []model.TreeEntry{{Path: ScriptPath, Mode: ModeExec, OID: BlobHash(b.Script)}}
 	for _, s := range b.Skills {
 		for _, p := range s.Paths() {
 			out = append(out, model.TreeEntry{Path: SkillsDir + "/" + s.Name + "/" + p, Mode: ModeFile, OID: BlobHash(s.Files[p])})

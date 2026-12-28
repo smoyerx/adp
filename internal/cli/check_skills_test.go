@@ -6,13 +6,15 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"testing"
 
 	"github.com/smoyerx/adp"
 	"github.com/smoyerx/adp/internal/bundle"
 	"github.com/smoyerx/adp/internal/model"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
-// The fake's installed skills at #40's head (#3's spec §3.3): by default,
+// The fake's installed skills and install script at #40's head (#3's spec §3.3): by default,
 // what adp install of the running version commits, without links.
 
 func (f *fake) HeadDirs(_ context.Context, _ model.Repo, pr model.PR, dirs []string) ([]model.TreeEntry, error) {
@@ -22,8 +24,8 @@ func (f *fake) HeadDirs(_ context.Context, _ model.Repo, pr model.PR, dirs []str
 	if want := f.checkPRs[pr.Number]; want == nil || want.HeadOID != pr.HeadOID || want.HeadRepo != pr.HeadRepo {
 		return nil, fmt.Errorf("fake: no PR #%d at %s in %q", pr.Number, pr.HeadOID, pr.HeadRepo)
 	}
-	if !slices.Equal(dirs, []string{bundle.SkillsDir, bundle.LinksDir}) {
-		return nil, fmt.Errorf("fake: HeadDirs(%q), want the installed skills' directories", dirs)
+	if !slices.Equal(dirs, []string{bundle.SkillsDir, bundle.LinksDir, bundle.ScriptDir}) {
+		return nil, fmt.Errorf("fake: HeadDirs(%q), want the directories adp install writes in", dirs)
 	}
 	entries := f.headSkills
 	if entries == nil {
@@ -125,7 +127,9 @@ func checkSkillsRows() []row {
 		listMD  = list + "/SKILL.md"
 		listCLI = list + "/references/cli.md"
 		link    = ".claude/skills/adp-list"
+		script  = ".adp/install.sh"
 	)
+	scriptDiffers := []string{"script-differs " + script}
 	var otherLinks []string
 	for _, sk := range builtSkills(v).Skills {
 		if sk.Name != "adp-list" {
@@ -213,6 +217,35 @@ func checkSkillsRows() []row {
 		checkRow("K3/links-expected-from-one", ok, nil, skills(installed, with(link, bundle.ModeLink, "../../.agents/skills/adp-list")),
 			fail(differ(otherLinks...))),
 
+		// #288's spec §3.2, W4: the install script missing, edited or not
+		// executable, or a link or directory in its place.
+		checkRow("W4/missing", ok, nil, skills(installed, without(script)), fail(scriptDiffers, "is missing")),
+		checkRow("W4/edited", ok, nil, skills(installed, without(script), with(script, bundle.ModeExec, "edited\n")),
+			fail(scriptDiffers, "isn't the file adp "+v+" installs")),
+		checkRow("W4/not-executable", ok, nil, skills(installed, without(script), with(script, bundle.ModeFile, string(builtSkills(v).Script))),
+			fail(scriptDiffers, "isn't executable")),
+		checkRow("W4/a-link", ok, nil, skills(installed, without(script), with(script, bundle.ModeLink, "elsewhere")), fail(scriptDiffers)),
+		checkRow("W4/a-directory", ok, nil, skills(installed, without(script), with(script+"/x", bundle.ModeFile, "x")), fail(scriptDiffers)),
+		checkRow("W4/no-line", "Bumps a dependency.", nil, skills(installed, without(script)), fail(scriptDiffers)),
+		// After the skills that differ, and never beside the failures that
+		// installing the skills fixes.
+		checkRow("W4/after-skills", ok, nil, and(skills(installed, edited(listCLI, "x"), without(script)), headSkillMD("adp-list", v)),
+			fail(append(differ(listCLI), scriptDiffers...))),
+		checkRow("W4/no-skills", ok, nil, skills(installed, without(".agents"), without(script)), fail([]string{"skills-not-installed"})),
+		checkRow("W4/other-version", ok, nil, and(skills(installedAt("0.2.0", false), without(script)), headSkillMDs("0.2.0")),
+			fail([]string{"skills-version"})),
+
+		// W5: ADP owns only install.sh in .adp/.
+		checkRow("W5", ok, nil, skills(installed, with(".adp/other.yml", bundle.ModeFile, "x"), with(".adp/dir/install.sh", bundle.ModeFile, "x")), pass()),
+
+		// W6: the pin moved without the skills, or the skills without the
+		// pin. Either way adp runs at the pin, and the skills are at
+		// another version.
+		checkRow("W6/only-pin", ok, nil, and(skills(installedAt("0.0.0-a", false)), headSkillMDs("0.0.0-a")),
+			fail([]string{"skills-version"}, "0.0.0-a", v)),
+		checkRow("W6/only-skills", ok, nil, and(skills(installedAt("99.0.0", false)), headSkillMDs("99.0.0")),
+			fail([]string{"skills-version"}, "99.0.0", v)),
+
 		// After the other failures.
 		checkRow("K3/after-field", "ADP-Ticket: #<num>", nil, skills([]model.TreeEntry{}),
 			fail([]string{"pr-field-invalid", "skills-not-installed"})),
@@ -225,3 +258,16 @@ func checkSkillsRows() []row {
 }
 
 func init() { rows = append(rows, checkSkillsRows()...) }
+
+// The hints of #288's W4 and W6, which each row's failures carry (the rows
+// check the code and message).
+func TestScriptAndPinHints(t *testing.T) {
+	for code, want := range map[string]string{
+		rules.CheckScriptDiffers: "Run `adp install`",
+		rules.CheckSkillsVersion: "its pin and the skills move together, in one PR",
+	} {
+		if got := (rules.Finding{Code: code}).Hint(); !strings.Contains(got, want) {
+			t.Errorf("%s's hint is %q, want it to say %q", code, got, want)
+		}
+	}
+}

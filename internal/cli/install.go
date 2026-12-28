@@ -22,10 +22,13 @@ func newInstall(asJSON *bool) *cobra.Command {
 	var claude bool
 	cmd := &cobra.Command{
 		Use:   "install [<dir>] [--claude]",
-		Short: "Write this adp's skills into a repository",
+		Short: "Write this adp's skills and install script into a repository",
 		Long: `adp install writes the skills of its own version into the repository at <dir>, or the
 current directory: each skill to .agents/skills/adp-<name>/. It rewrites every adp-* skill
 there, and removes each one this version doesn't have. It leaves every other skill alone.
+
+It also writes .adp/install.sh, the script that installs the adp these skills need, and touches
+nothing else in .adp/.
 
 With --claude, or when .claude/skills/ already has an adp-* entry, it also makes each
 .claude/skills/adp-<name> a relative symbolic link to the skill's directory, and removes the
@@ -61,7 +64,7 @@ It needs no clone, network or GitHub. Commit what it writes.`,
 			}
 			if *asJSON {
 				return writeJSON(cmd.OutOrStdout(), envelope{Version: adp.Version(), Command: "install",
-					Result: map[string]any{"dir": dir, "skills": got.Skills, "removed": got.Removed, "links": got.Links}})
+					Result: map[string]any{"dir": dir, "skills": got.Skills, "removed": got.Removed, "links": got.Links, "script": bundle.ScriptPath}})
 			}
 			installText(cmd.OutOrStdout(), dir, got)
 			return nil
@@ -79,6 +82,7 @@ func installText(w io.Writer, dir string, got bundle.Installed) {
 	for _, s := range got.Removed {
 		fmt.Fprintf(w, "  removed %s/%s\n", bundle.SkillsDir, s)
 	}
+	fmt.Fprintf(w, "  wrote %s\n", bundle.ScriptPath)
 	if got.Links {
 		fmt.Fprintf(w, "links: %s/, one per skill\n", bundle.LinksDir)
 	} else {

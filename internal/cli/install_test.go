@@ -108,6 +108,37 @@ func installedSkills(t *testing.T, repo string) {
 	}
 }
 
+// releaseScript checks that .adp/install.sh is executable and the same as
+// install.sh at this repository's root, which each release attaches.
+func releaseScript(t *testing.T, repo string) {
+	t.Helper()
+	want, err := os.ReadFile(filepath.Join(sourceRoot, "install.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := filepath.Join(repo, ".adp", "install.sh")
+	got, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("%s isn't the release's install.sh", p)
+	}
+	if fi, err := os.Stat(p); err != nil || fi.Mode() != 0o755 {
+		t.Errorf("%s: %v, %v; want mode 0755", p, fi.Mode(), err)
+	}
+}
+
+// sourceRoot is this repository's root, absolute, since a row may change the
+// working directory.
+var sourceRoot = func() string {
+	dir, err := filepath.Abs("../..")
+	if err != nil {
+		panic(err)
+	}
+	return dir
+}()
+
 func linked(t *testing.T, repo string) {
 	t.Helper()
 	for _, name := range realSkills(t) {
@@ -139,24 +170,46 @@ const newerSkill = "---\nname: adp-list\ndescription: x\nmetadata:\n  adp-versio
 
 var installRows = []row{
 	installRow("I1/cli", []string{"REPO"}, installWant{
-		text:   []string{"wrote .agents/skills/adp-list", "links: none"},
-		result: func(repo string) string { return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":false}` },
+		text: []string{"wrote .agents/skills/adp-list", "wrote .adp/install.sh", "links: none"},
+		result: func(repo string) string {
+			return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":false,"script":".adp/install.sh"}`
+		},
 		after: func(t *testing.T, repo string) {
 			installedSkills(t, repo)
+			releaseScript(t, repo) // #288's W1
 			notLinked(t, repo)
+		},
+	}),
+	installRow("W2/cli", []string{"REPO"}, installWant{
+		setup: func(t *testing.T, repo string) {
+			writeFile(t, filepath.Join(repo, ".adp/install.sh"), "edited\n")
+			writeFile(t, filepath.Join(repo, ".adp/other.yml"), "keep\n")
+		},
+		result: func(repo string) string {
+			return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":false,"script":".adp/install.sh"}`
+		},
+		after: func(t *testing.T, repo string) {
+			releaseScript(t, repo)
+			if got, err := os.ReadFile(filepath.Join(repo, ".adp/other.yml")); string(got) != "keep\n" {
+				t.Errorf("other.yml changed: %q, %v", got, err)
+			}
 		},
 	}),
 	installRow("I1/cwd", nil, installWant{
 		inRepo: true,
-		result: func(repo string) string { return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":false}` },
-		after:  installedSkills,
+		result: func(repo string) string {
+			return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":false,"script":".adp/install.sh"}`
+		},
+		after: installedSkills,
 	}),
 	installRow("I2/cli", []string{"REPO", "--claude"}, installWant{
 		setup: func(t *testing.T, repo string) {
 			writeFile(t, filepath.Join(repo, ".claude/skills/other/SKILL.md"), "keep\n")
 		},
-		text:   []string{"links: .claude/skills/"},
-		result: func(repo string) string { return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":true}` },
+		text: []string{"links: .claude/skills/"},
+		result: func(repo string) string {
+			return `{"dir":"` + repo + `","skills":SKILLS,"removed":[],"links":true,"script":".adp/install.sh"}`
+		},
 		after: func(t *testing.T, repo string) {
 			installedSkills(t, repo)
 			linked(t, repo)
@@ -177,7 +230,7 @@ var installRows = []row{
 		},
 		text: []string{"removed .agents/skills/adp-gone"},
 		result: func(repo string) string {
-			return `{"dir":"` + repo + `","skills":SKILLS,"removed":["adp-gone"],"links":true}`
+			return `{"dir":"` + repo + `","skills":SKILLS,"removed":["adp-gone"],"links":true,"script":".adp/install.sh"}`
 		},
 		after: func(t *testing.T, repo string) {
 			linked(t, repo)
@@ -189,12 +242,17 @@ var installRows = []row{
 	installRow("I4/cli", []string{"REPO", "--claude"}, installWant{
 		setup: func(t *testing.T, repo string) {
 			writeFile(t, filepath.Join(repo, ".agents/skills/adp-list/SKILL.md"), newerSkill)
+			writeFile(t, filepath.Join(repo, ".adp/install.sh"), "newer\n")
 		},
 		code:   "install-downgrade",
 		errMsg: "the installed skills are version 99.0.0, newer than this adp's " + adp.Version(),
 		after: func(t *testing.T, repo string) {
 			if got, _ := os.ReadFile(filepath.Join(repo, ".agents/skills/adp-list/SKILL.md")); string(got) != newerSkill {
 				t.Errorf("adp-list changed:\n%s", got)
+			}
+			// #288's W3.
+			if got, _ := os.ReadFile(filepath.Join(repo, ".adp/install.sh")); string(got) != "newer\n" {
+				t.Errorf("install.sh changed:\n%s", got)
 			}
 			entries, _ := os.ReadDir(filepath.Join(repo, ".agents/skills"))
 			if len(entries) != 1 {

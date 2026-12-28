@@ -10,11 +10,14 @@ import (
 	"github.com/smoyerx/adp/internal/semver"
 )
 
-// SkillsDir and LinksDir are where adp install writes, relative to the
-// repository's directory (#3's spec §2.3).
+// SkillsDir, LinksDir and ScriptPath are where adp install writes, relative
+// to the repository's directory (#3's spec §2.3, #288's spec §2.3). In
+// ScriptDir, only the script is ADP's.
 const (
-	SkillsDir = ".agents/skills"
-	LinksDir  = ".claude/skills"
+	SkillsDir  = ".agents/skills"
+	LinksDir   = ".claude/skills"
+	ScriptDir  = ".adp"
+	ScriptPath = ScriptDir + "/install.sh"
 )
 
 // LinkTarget is the target of the link .claude/skills/<name>: the skill's
@@ -41,9 +44,10 @@ func (e *DowngradeError) Error() string {
 
 // Install writes b into the repository at dir (#3's design, The bundle and
 // adp install): each skill to .agents/skills/<name>/, removing each adp-*
-// skill b doesn't have. It writes the links in .claude/skills/ when claude
+// skill b doesn't have; and the install script to .adp/install.sh,
+// executable. It writes the links in .claude/skills/ when claude
 // is set, or when .claude/skills/ already has an adp-* entry. It touches no
-// entry not named adp-*. If any installed skill's metadata.adp-version is
+// other entry in those directories. If any installed skill's metadata.adp-version is
 // greater than b's version, it writes nothing and returns a *DowngradeError;
 // one that doesn't parse is overwritten.
 func Install(dir string, b Bundle, claude bool) (Installed, error) {
@@ -92,6 +96,9 @@ func Install(dir string, b Bundle, claude bool) (Installed, error) {
 			out.Removed = append(out.Removed, name)
 		}
 	}
+	if err := writeScript(dir, b.Script); err != nil {
+		return Installed{}, err
+	}
 	if !out.Links {
 		return out, nil
 	}
@@ -115,6 +122,32 @@ func Install(dir string, b Bundle, claude bool) (Installed, error) {
 		}
 	}
 	return out, nil
+}
+
+// writeScript writes the install script to .adp/install.sh in the repository
+// at dir, executable: first to a temporary file beside it, which is then
+// renamed into place. It touches nothing else in .adp/.
+func writeScript(dir string, script []byte) error {
+	target := filepath.Join(dir, filepath.FromSlash(ScriptPath))
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(filepath.Dir(target), ".install.sh-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name()) // fails once it's renamed
+	_, err = tmp.Write(script)
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), target)
 }
 
 // adpEntries lists the names of dir's entries named adp-*, sorted; none

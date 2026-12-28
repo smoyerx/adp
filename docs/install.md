@@ -38,7 +38,7 @@ From the repository's root, with the `adp` the repository will pin:
 adp install --claude
 ```
 
-- **It writes each skill** to `.agents/skills/adp-<name>/`, from the binary itself, with no network or GitHub access. It takes the repository's directory as an argument when run from elsewhere. It writes only skills: no workflow, no PR template, no labels.
+- **It writes each skill** to `.agents/skills/adp-<name>/`, from the binary itself, with no network or GitHub access. It takes the repository's directory as an argument when run from elsewhere. It also writes `.adp/install.sh`, a script that installs the `adp` the skills need, and nothing else: no workflow, no PR template, no labels.
 - **`--claude` also links each skill** as `.claude/skills/adp-<name>`, a relative symbolic link to its directory in `.agents/skills/`, for harnesses that read `.claude/skills/`, such as Claude Code. Leave it out when no harness the repository uses needs it.
 - **Other skills are left alone,** in both directories. Only `adp-*` entries are ADP's.
 
@@ -61,7 +61,7 @@ A repository's CI must:
 - **have `adp` on PATH,** at the version the repository pins;
 - **give the job a token** that can read the repository's contents, pull requests and issues, through `GH_TOKEN`.
 
-`adp check` reads the pull request and its head from GitHub, and needs no clone. Besides the checks on the PR's `ADP-Ticket:` field, its design and its ADRs, it fails every PR whose committed ADP skills aren't exactly what `adp install` of the running version would write, with `skills-not-installed`, `skills-version` or `skills-differ`; its hint says what to run.
+`adp check` reads the pull request and its head from GitHub, and needs no clone. Besides the checks on the PR's `ADP-Ticket:` field, its design and its ADRs, it fails every PR whose committed ADP skills and `.adp/install.sh` aren't exactly what `adp install` of the running version would write, with `skills-not-installed`, `skills-version`, `skills-differ` or `script-differs`; its hint says what to run.
 
 **The check runs the `adp` the PR's head pins.** So an upgrade PR, which moves the pin and reinstalls the skills, passes in one step. It also means a PR can change its own checker: review a change to the pin like any other change to the repository's tools. ADP installs no workflow and ships no GitHub Action.
 

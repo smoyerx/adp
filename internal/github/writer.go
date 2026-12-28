@@ -87,7 +87,7 @@ func (w *Writer) lookup(ctx context.Context, label string, issue int) error {
 		return fmt.Errorf("repository %s/%s not found, or not visible to this login", w.owner, w.name)
 	}
 	if label != "" && resp.Repository.Label == nil {
-		return fmt.Errorf("the label %s doesn't exist in %s/%s: create it, as the setup checklist says (adp.md §8)", label, w.owner, w.name)
+		return fmt.Errorf("the label %[1]s doesn't exist in %[2]s/%[3]s: create it with `gh label create %[1]s --repo %[2]s/%[3]s`, then try again", label, w.owner, w.name)
 	}
 	w.repoID = resp.Repository.ID
 	if label != "" {

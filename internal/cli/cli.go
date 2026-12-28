@@ -83,7 +83,7 @@ func commandName(root *cobra.Command, args []string) string {
 	if cmd, _, err := root.Find(args); err == nil && cmd != root {
 		return cmd.Name()
 	}
-	return "github.com/smoyerx/adp"
+	return "adp"
 }
 
 type envelope struct {

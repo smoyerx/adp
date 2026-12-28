@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes and the hints are in common.yaml.
 
 command: "adr"
-description: "`adp adr [<N>]`: the write plan for recording an ADR for a ticket (#54's spec §2.7). It never writes, and has no --apply. It decides from the issue's kind, state and PRs, never its status. It takes an open change ticket, whatever its status, or an open quickfix ticket that no PR names, open or merged: then adrs and folder give the evidence. Any other input gives no evidence and a report: no <N> or an open issue outside ADP (adr-no-ticket), an open slice ticket (adr-slice-ticket), an open quickfix ticket that a PR names (quickfix-named-by-pr), or a closed issue (closed-ticket). Findings are listed in every case, and stop it only when the issue has no kind (both-labels): then there is no report and no evidence. A number that is a pull request, or no issue, is an error."
+description: "`adp adr [<N>]`: the write plan for recording an ADR for a ticket. It never writes, and has no --apply. It decides from the issue's kind, state and PRs, never its status. It takes an open change ticket, whatever its status, or an open quickfix ticket that no PR names, open or merged: then adrs and folder give the evidence. Any other input gives no evidence and a report: no <N> or an open issue outside ADP (adr-no-ticket), an open slice ticket (adr-slice-ticket), an open quickfix ticket that a PR names (quickfix-named-by-pr), or a closed issue (closed-ticket). Findings are listed in every case, and stop it only when the issue has no kind (both-labels): then there is no report and no evidence. A number that is a pull request, or no issue, is an error."
 result:
   target:
     type: "object"

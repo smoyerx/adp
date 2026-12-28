@@ -198,3 +198,15 @@ func run(args, env []string, stdin io.Reader, f *fake) Result {
 	}
 	return res
 }
+
+// A call that names no command gives adp as the envelope's command.
+func TestNoCommandName(t *testing.T) {
+	res := Run(context.Background(), []string{"--json", "--no-such-flag"}, nil, nil, refusing{t}, refusing{t})
+	var doc struct{ Command string }
+	if err := json.Unmarshal([]byte(res.Stdout), &doc); err != nil {
+		t.Fatalf("%v\n%s", err, res.Stdout)
+	}
+	if doc.Command != "adp" || res.Code != 1 {
+		t.Errorf("command %q, exit status %d; want adp and 1", doc.Command, res.Code)
+	}
+}

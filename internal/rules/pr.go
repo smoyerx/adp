@@ -20,8 +20,7 @@ const (
 	RefusalDetachedHead   = "detached-head"
 )
 
-// RefusalSpec is one refusal code and its hint. Section names in hints
-// refer to adp.md.
+// RefusalSpec is one refusal code and its hint.
 type RefusalSpec struct {
 	Code string
 	Hint string
@@ -30,7 +29,7 @@ type RefusalSpec struct {
 // Refusals is the catalogue of refusal codes. It is the catalogue's one
 // copy: each refusal carries its hint in the output.
 var Refusals = []RefusalSpec{
-	{RefusalClosingKeyword, "Reword it so that no form of close, fix or resolve comes directly before an issue reference, such as \"`closeout` closes ticket 10\" or \"the ticket (#10) is closed by `closeout`\". The `ADP-Ticket:` field names the ticket, and `closeout` closes it (Closing keywords)."},
+	{RefusalClosingKeyword, "Reword it so that no form of close, fix or resolve comes directly before an issue reference, such as \"`closeout` closes ticket 10\" or \"the ticket (#10) is closed by `closeout`\". The `ADP-Ticket:` field names the ticket, and `closeout` closes it."},
 	{RefusalADPTicketLine, "Remove the `ADP-Ticket:` line from the body: `adp pr` writes the field from `--ticket`."},
 	{RefusalDefaultBranch, "Create a branch for the work, push it, and open the PR from that branch."},
 	{RefusalNotPushed, "Push the branch first, such as with `git push -u origin <branch>`, then open the PR again."},
@@ -44,8 +43,8 @@ const CheckADRInvalid = "adr-invalid"
 // CheckFailures is the catalogue of adp check's failure codes that are
 // neither findings nor refusals, with their hints.
 var CheckFailures = []RefusalSpec{
-	{CheckADRInvalid, "Fix each problem in this PR. An added ADR is `<N>-<slug>.md`, named for the ticket the PR names, with a slug no other ADR named for it has, and starts with `status: accepted` and `superseded_by: null`. A `superseded_by` names an ADR at the PR's head, such as `ADR-12-use-go` (Naming, Frontmatter)."},
-	{CheckSkillsNotInstalled, "Run `adp install` at the repository's root, with `--claude` if its harnesses read `.claude/skills/`, and commit what it writes. A repository that runs `adp check` has adopted ADP, so its skills are committed (Packaging)."},
+	{CheckADRInvalid, "Fix each problem in this PR. An added ADR is `<N>-<slug>.md`, named for the ticket the PR names, with a slug no other ADR named for it has, and starts with `status: accepted` and `superseded_by: null`. A `superseded_by` names an ADR at the PR's head, such as `ADR-12-use-go`."},
+	{CheckSkillsNotInstalled, "Run `adp install` at the repository's root, with `--claude` if its harnesses read `.claude/skills/`, and commit what it writes. A repository that runs `adp check` has adopted ADP, so its skills are committed."},
 	{CheckSkillsVersion, "Run `adp install` from the `adp` version the repository should use, and commit what it writes. If a tool manager also pins `adp`, its pin and the skills move together, in one PR: set the pin to the same version."},
 	{CheckSkillsDiffer, "Run `adp install` again, and commit what it writes: it restores its version's skills and links. Change a skill in ADP's own source, never in the installed copy."},
 	{CheckScriptDiffers, "Run `adp install` at the repository's root, and commit what it writes, keeping `.adp/install.sh` executable: it restores its version's script. Never edit the installed copy."},

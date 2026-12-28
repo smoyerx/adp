@@ -36,9 +36,8 @@ func newPR(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
 		Use:   "pr --ticket <N|none> --title <title> --body-file <file> [--draft]",
 		Short: "Open a PR from the current branch, with its ADP-Ticket: field",
 		Long: `adp pr opens a pull request from the current branch to the default branch. Its
-description is the shape adp.md §5 gives (PRs and the ADP-Ticket: field): a Metadata
-section with the line ADP-Ticket: #<N>, or ADP-Ticket: none, then a Description section
-with the file's text (- reads standard input).
+description has a Metadata section with the line ADP-Ticket: #<N>, or ADP-Ticket: none,
+then a Description section with the file's text (- reads standard input).
 
 It refuses, opening nothing and giving every reason it found, when the title or the file
 has a closing-keyword phrase, such as "fixes" before an issue reference; when the file has

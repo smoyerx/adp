@@ -1,0 +1,43 @@
+# Temporary: runs the setup action on this PR. Removed before merging.
+name: adp-setup-trial
+
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+
+jobs:
+  # As an adopter uses it: by commit, with no checkout step.
+  by-commit:
+    runs-on: ubuntu-latest
+    steps:
+      - id: setup
+        continue-on-error: true
+        uses: smoyerx/adp/setup@666de9e78a9564f7946b0958abcde8329b87fe36
+      - name: See what it left
+        if: always()
+        run: |
+          echo "outcome: ${{ steps.setup.outcome }}"
+          echo "workspace:"; ls -A
+          command -v adp || echo "no adp on PATH"
+          test "${{ steps.setup.outcome }}" = failure
+          test -z "$(ls -A)"
+  # By local path, in a workspace that already has a checkout.
+  by-path:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: setup
+        continue-on-error: true
+        uses: ./setup
+      - name: See what it left
+        if: always()
+        run: |
+          echo "outcome: ${{ steps.setup.outcome }}"
+          git status --short
+          test "${{ steps.setup.outcome }}" = failure
+          test -z "$(git status --porcelain)"

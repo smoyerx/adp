@@ -1,0 +1,41 @@
+# Installs the adp that a repository's committed ADP skills need, after
+# verifying it, and puts it on PATH for the job's later steps. It takes no
+# inputs: the skills name the version. It runs nothing else, so the workflow
+# runs adp check in a step of its own.
+#
+# The workflow needs no checkout step before it. Use it at the full commit of
+# a release's tag, never at a branch.
+name: Set up adp
+description: Installs the adp that the repository's committed ADP skills need, and puts it on PATH.
+
+runs:
+  using: composite
+  steps:
+    # Only the skills, at the pull request's head, or at the commit the
+    # workflow runs on when there's no pull request. The run's id keeps the
+    # directory's name clear of anything already in the workspace.
+    - name: Read the committed skills
+      uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        path: .adp-setup-${{ github.run_id }}
+        sparse-checkout: /.agents/skills/
+        sparse-checkout-cone-mode: false
+        persist-credentials: false
+    # The script is this action's own, never the repository's copy, which a
+    # pull request can edit. It reads only the version from the skills, and
+    # refuses anything but a release version.
+    - name: Install adp
+      shell: sh
+      working-directory: .adp-setup-${{ github.run_id }}
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        dir=$RUNNER_TEMP/adp-bin
+        # On this step's PATH too, so the script doesn't say to add it.
+        PATH=$dir:$PATH sh "$GITHUB_ACTION_PATH/../install.sh" --dir "$dir"
+        printf '%s\n' "$dir" >>"$GITHUB_PATH"
+    - name: Remove the checkout
+      if: always()
+      shell: sh
+      run: rm -rf ".adp-setup-$GITHUB_RUN_ID"

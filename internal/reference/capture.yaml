@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes and the hints are in common.yaml.
 
 command: "capture"
-description: "`adp capture` without --apply: the write plan for filing an issue outside ADP (#86's spec §2.3). Read-only. It takes no <N> and reads no issue: it reads the default branch's head commit. Its one write creates an issue with no label, which stays outside ADP until adp quickfix <N> or adp spec <N> adopts it. When the default branch's head commit has an issue template, the warning issue-templates says so. Given an <N>, it is a usage error. `adp capture --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and no label, in one request, and gives its number and url; it never refuses. A failed write gives the error write-failed. Exit status 0 only once the write is made."
+description: "`adp capture` without --apply: the write plan for filing an issue outside ADP. Read-only. It takes no <N> and reads no issue: it reads the default branch's head commit. Its one write creates an issue with no label, which stays outside ADP until adp quickfix <N> or adp spec <N> adopts it. When the default branch's head commit has an issue template, the warning issue-templates says so. Given an <N>, it is a usage error. `adp capture --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and no label, in one request, and gives its number and url; it never refuses. A failed write gives the error write-failed. Exit status 0 only once the write is made."
 result:
   target:
     type: "object"

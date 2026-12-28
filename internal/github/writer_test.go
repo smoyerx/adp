@@ -101,16 +101,22 @@ func TestLookupIsCached(t *testing.T) {
 	}
 }
 
-func TestMissingLabel(t *testing.T) {
-	c := &writeClient{t: t, answers: []fakeResponse{
-		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
-	}}
-	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
-	if err == nil || !strings.Contains(err.Error(), "adp:quickfix") || !strings.Contains(err.Error(), "setup checklist") {
-		t.Fatalf("err = %v, want one naming the label and the setup checklist", err)
-	}
-	if len(c.sent) != 1 {
-		t.Errorf("sent %d requests; a missing label stops before any mutation", len(c.sent))
+// M1: a missing label stops before any mutation, naming the label and giving
+// the command that creates it (#288's spec §3.3).
+func TestM1MissingLabel(t *testing.T) {
+	for _, label := range []string{model.LabelChange, model.LabelQuickfix} {
+		t.Run(label, func(t *testing.T) {
+			c := &writeClient{t: t, answers: []fakeResponse{
+				{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
+			}}
+			_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: label})
+			if err == nil || !strings.Contains(err.Error(), "the label "+label+" doesn't exist") || !strings.Contains(err.Error(), "`gh label create "+label+" --repo o/r`") {
+				t.Fatalf("err = %v, want one naming the label and the command that creates it", err)
+			}
+			if len(c.sent) != 1 {
+				t.Errorf("sent %d requests; a missing label stops before any mutation", len(c.sent))
+			}
+		})
 	}
 }
 

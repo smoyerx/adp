@@ -54,7 +54,6 @@ const (
 )
 
 // HintSpec is one hint a write plan gives: a stable code and its text.
-// Section names in hints refer to adp.md.
 type HintSpec struct {
 	Code string
 	Hint string
@@ -66,20 +65,20 @@ type HintSpec struct {
 var Hints = []HintSpec{
 	{HintAlreadyADPTicket, "Work on a change goes in its slices, and new work gets its own quickfix."},
 	{HintClosedStaysClosed, "A closed ticket stays closed; file a new quickfix that mentions it."},
-	{HintQuickfixNamedByPR, "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow (Switching paths)."},
+	{HintQuickfixNamedByPR, "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow."},
 	{HintChangeTicket, "Pick a slice ticket that is Ready to start (`list <change>`)."},
 	{HintBlocked, "Finish each blocker: run `closeout` on its change once its work is done. A blocking slice with no ticket needs `tickets` first, or a design amendment marking it dropped."},
-	{HintClosedTicket, "If it's a change ticket closed by mistake while its work continues, reopen it (Status). Otherwise file a quickfix, or a new change, that mentions it."},
+	{HintClosedTicket, "If it's a change ticket closed by mistake while its work continues, reopen it. Otherwise file a quickfix, or a new change, that mentions it."},
 	{HintSliceTicket, "Re-run on its change ticket."},
 	{HintInProgress, "Merge or close its open PR, then re-run."},
 	{HintReadyToStart, "Implement it (`implement`), or drop it (`abandon` on the ticket)."},
-	{HintNeedsTickets, "Run `tickets`; or mark the slice dropped in a design amendment PR (§4)."},
+	{HintNeedsTickets, "Run `tickets`; or mark the slice dropped in a design amendment PR."},
 	{HintNotDesigned, "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."},
 	{HintNothingToClose, "Nothing to close."},
 	{HintNothingDelivered, "Run `abandon` on the change ticket."},
 	{HintOutsideADP, "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."},
 	{HintNothingToAbandon, "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."},
-	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label (§8) and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
+	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
 	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},
 	{HintADRNoTicket, "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."},
 	{HintADRSliceTicket, "Give its change ticket: a change's ADRs are named for the change."},
@@ -90,7 +89,7 @@ var Hints = []HintSpec{
 	{HintDesignMerged, "Amend `design.md` by a normal PR naming the change ticket, opened with `pr`; once it merges, re-run `tickets`."},
 	{HintDesignTakesChange, "`design` takes a change ticket. To start a change, run `spec`."},
 	{HintTicketsNotDesigned, "Merge the spec and design PRs, then re-run."},
-	{HintTicketsClosedChange, "If it was closed by mistake while its work continues, reopen it (Status). Otherwise there is nothing to create, and new work becomes a quickfix or a new change."},
+	{HintTicketsClosedChange, "If it was closed by mistake while its work continues, reopen it. Otherwise there is nothing to create, and new work becomes a quickfix or a new change."},
 	{HintTicketsTakesChange, "`tickets` takes a change ticket."},
 	{HintEverySliceHasTicket, "Nothing to create. After a design amendment adds a slice, re-run `tickets`."},
 }

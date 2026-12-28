@@ -2,7 +2,7 @@
 # The format, the envelope and the shapes are in common.yaml.
 
 command: "check"
-description: "`adp check [<PR>]`: whether a pull request passes the CI check (adp.md §7 Packaging). Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current title and description and the files it changes, the entries under .agents/skills/, .claude/skills/ and .adp/ at its head, with the SKILL.md of each installed skill that differs, and, when it adds or changes an ADR file, the list of files at its head, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
+description: "`adp check [<PR>]`: whether a pull request passes the CI check. Given no number, it checks the PR of the GitHub Actions pull_request event it runs in. It reads the PR's current title and description and the files it changes, the entries under .agents/skills/, .claude/skills/ and .adp/ at its head, with the SKILL.md of each installed skill that differs, and, when it adds or changes an ADR file, the list of files at its head, and needs no clone. It exits 1 when the check fails, with this result still printed; a document with error instead of result means it couldn't answer. A PR that is a number but not a PR, or an issue, is an error."
 result:
   pr:
     type: "integer"

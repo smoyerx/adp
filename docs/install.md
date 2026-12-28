@@ -11,7 +11,7 @@ The two always match exactly: a skill refuses to work with any other version of 
 
 `adp` runs on Linux and macOS, on amd64 and arm64. It needs the [GitHub CLI](https://cli.github.com), `gh`, logged in with `gh auth login`. Use a recent `gh`: the skills need its support for sub-issues and issue dependencies, and the install script needs `gh release verify-asset`.
 
-**In the examples,** `0.1.0-rc.6` is the version a repository adopts, and `0.2.0` stands for a later one it upgrades to. Use the versions you want from [ADP's releases](https://github.com/smoyerx/adp/releases). Run every command from the repository's root.
+**In the examples,** `0.1.0-rc.7` is the version a repository adopts, and `0.2.0` stands for a later one it upgrades to. Use the versions you want from [ADP's releases](https://github.com/smoyerx/adp/releases). Run every command from the repository's root.
 
 ## Adopting
 
@@ -49,7 +49,7 @@ curl -fsSL https://github.com/smoyerx/adp/releases/latest/download/install.sh | 
 `latest` is never a prerelease, so this works only once ADP has a stable release. Until then, or to choose a version, name it in both places:
 
 ```bash
-curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.7/install.sh | sh -s -- 0.1.0-rc.7
 ```
 
 The script checks that `adp` is exactly what ADP released before installing it. It puts `adp` in `~/.local/bin`, and if that directory isn't on your PATH, it prints the line to add to your shell's profile.
@@ -58,10 +58,10 @@ That's all you need. **Optionally,** if you or your organization prefer to verif
 
 ```bash
 dir=$(mktemp -d)
-gh release download v0.1.0-rc.6 --repo smoyerx/adp --pattern install.sh --dir "$dir"
-gh release verify-asset v0.1.0-rc.6 "$dir/install.sh" --repo smoyerx/adp
+gh release download v0.1.0-rc.7 --repo smoyerx/adp --pattern install.sh --dir "$dir"
+gh release verify-asset v0.1.0-rc.7 "$dir/install.sh" --repo smoyerx/adp
 less "$dir/install.sh"
-sh "$dir/install.sh" 0.1.0-rc.6
+sh "$dir/install.sh" 0.1.0-rc.7
 ```
 
 #### With a tool that installs from GitHub releases
@@ -69,10 +69,10 @@ sh "$dir/install.sh" 0.1.0-rc.6
 With mise:
 
 ```bash
-mise use github:smoyerx/adp@0.1.0-rc.6
+mise use github:smoyerx/adp@0.1.0-rc.7
 ```
 
-This adds the pin to the repository's `mise.toml`. Name an exact version, never `latest`. With another tool, pin the release `v0.1.0-rc.6` of `smoyerx/adp`. Its archives are named `adp_<version>_<os>_<arch>.tar.gz`, such as `adp_0.1.0-rc.6_linux_amd64.tar.gz`, with `adp` at the top level, and `checksums.txt` has their SHA-256 checksums.
+This adds the pin to the repository's `mise.toml`. Name an exact version, never `latest`. With another tool, pin the release `v0.1.0-rc.7` of `smoyerx/adp`. Its archives are named `adp_<version>_<os>_<arch>.tar.gz`, such as `adp_0.1.0-rc.7_linux_amd64.tar.gz`, with `adp` at the top level, and `checksums.txt` has their SHA-256 checksums.
 
 #### With a tool that sets up a shell
 
@@ -81,7 +81,7 @@ The shell's startup hook runs the script, which keeps an `adp` for this reposito
 ```bash
 echo '/.tools/' >> .gitignore
 export PATH="$PWD/.tools/bin:$PATH"
-curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6 --dir .tools/bin
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.7/install.sh | sh -s -- 0.1.0-rc.7 --dir .tools/bin
 ```
 
 The optional commands in [the script alone](#with-the-script-alone) work here too, with `--dir .tools/bin` added to the last one.
@@ -278,7 +278,7 @@ jobs:
   adp-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: smoyerx/adp/setup@53a66cf60f3ebfce2e75c6d2e4f61564108fde29 # v0.1.0-rc.6
+      - uses: smoyerx/adp/setup@1aa3922f91d5909e3d9cf133f1a857984fbeb53c # v0.1.0-rc.7
       - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -289,7 +289,7 @@ The action installs the `adp` that the PR's own skills need, and puts it on PATH
 **Pin the action to the full commit of a release's tag, never to a branch.** This command gives the commit:
 
 ```bash
-gh api repos/smoyerx/adp/commits/v0.1.0-rc.6 --jq .sha
+gh api repos/smoyerx/adp/commits/v0.1.0-rc.7 --jq .sha
 ```
 
 The action's version is independent of `adp`'s: upgrading one never requires moving the other. Dependabot can keep the pin current, with its `github-actions` ecosystem.

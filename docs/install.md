@@ -1,78 +1,271 @@
 # Installing ADP in a repository
 
-This is for a repository's owner: how to adopt ADP, keep it at one version, upgrade it, and have CI hold pull requests to it.
+This is for a repository's owner: how to adopt ADP, upgrade it, and have CI hold pull requests to it.
 
-A repository that uses ADP has two things at one version:
+A repository that uses ADP needs two things at one version:
 
-- **The installed skills,** which `adp install` writes into `.agents/skills/adp-<name>/` and the repository commits. Cloning the repository is how every developer and agent gets them.
-- **The `adp` binary,** at the same version, on the PATH of every developer, agent and CI job that works in the repository. The repository pins it, with whatever tool it uses for its other developer tools.
+- **The skills,** which `adp install` writes and the repository commits. Cloning the repository is how every developer and agent gets them.
+- **The `adp` command-line tool,** which the skills run. It isn't committed, so each developer, agent and CI job installs it.
 
-The two always match exactly: each skill runs `adp` with `--skill-version`, and `adp` refuses any other version.
+The two always match exactly: a skill refuses to work with any other version of `adp`. **The committed skills are the pin.** They name the version, and ADP's install script and GitHub action read it from them, so nothing else has to.
 
-## Getting `adp`
+`adp` runs on Linux and macOS, on amd64 and arm64. It needs the [GitHub CLI](https://cli.github.com), `gh`, logged in with `gh auth login`. Use a recent `gh`: the skills need its support for sub-issues and issue dependencies, and the install script needs `gh release verify-asset`.
 
-Each release of ADP is a GitHub release of the repository ADP is published from, here called ADP's repository, tagged `vX.Y.Z`, or `vX.Y.Z-rc.N` for a prerelease. Its assets are:
-
-- `adp_<version>_<os>_<arch>.tar.gz`, one archive for each of `linux` and `darwin`, on `amd64` and `arm64`, holding the `adp` binary, its `LICENSE`, and `THIRD_PARTY_NOTICES`, the licenses of the third-party code compiled into it. `<version>` is the tag without its `v`, such as `adp_0.1.0-rc.1_linux_amd64.tar.gz`.
-- `checksums.txt`, each archive's SHA-256 in `sha256sum`'s format.
-
-By hand, with the GitHub CLI:
-
-```bash
-gh release download v0.1.0-rc.1 --repo <ADP's repository> \
-  --pattern 'adp_0.1.0-rc.1_linux_amd64.tar.gz' --pattern checksums.txt
-sha256sum --check --ignore-missing checksums.txt
-tar -xzf adp_0.1.0-rc.1_linux_amd64.tar.gz adp
-./adp --version
-```
-
-- **Supplying the version the repository pins is the owner's job,** to developers, agents and CI alike, by whatever tool suits the repository: mise, devbox, Nix, a dev container, or a script. ADP takes no position on which.
-- **An agent's non-interactive shell must find the pinned `adp` too,** not only the developer's interactive shell, so set it up where both look.
-- **`adp` and the skills also need the GitHub CLI (`gh`),** at a version that supports sub-issues and dependencies, with the developer's login.
+**In the examples,** `0.1.0-rc.6` is the version a repository adopts, and `0.2.0` stands for a later one it upgrades to. Use the versions you want from [ADP's releases](https://github.com/smoyerx/adp/releases). Run every command from the repository's root.
 
 ## Adopting
 
-From the repository's root, with the `adp` the repository will pin:
+### 1. Choose a setup
+
+The setup decides how everyone gets `adp`:
+
+| Setup | Choose it when | What names the version |
+|---|---|---|
+| **The script alone** | The repository has no tool manager, or has one that can't do either of the below | The skills |
+| **A tool that installs from GitHub releases,** such as mise | The repository already uses one | The tool's pin, which moves together with the skills |
+| **A tool that sets up a shell,** such as Nix or devbox | The repository already uses one | The skills |
+
+### 2. Create the labels
+
+```bash
+gh label create adp:change
+gh label create adp:quickfix
+```
+
+ADP finds its issues by these labels, so never rename or delete them.
+
+### 3. Get `adp`
+
+Follow the part for your setup, then check that `adp --version` gives the version you chose. Check it in your agent too, by asking it to run the same command: an agent's shell may not read the profile that yours does.
+
+#### With the script alone
+
+One line downloads the script from the newest stable release and runs it:
+
+```bash
+curl -fsSL https://github.com/smoyerx/adp/releases/latest/download/install.sh | sh -s -- latest
+```
+
+`latest` is never a prerelease, so this works only once ADP has a stable release. Until then, or to choose a version, name it in both places:
+
+```bash
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6
+```
+
+The script checks that `adp` is exactly what ADP released before installing it. It puts `adp` in `~/.local/bin`, and if that directory isn't on your PATH, it prints the line to add to your shell's profile.
+
+That's all you need. **Optionally,** if you or your organization prefer to verify and read a script before running it, use these commands instead of the one line:
+
+```bash
+dir=$(mktemp -d)
+gh release download v0.1.0-rc.6 --repo smoyerx/adp --pattern install.sh --dir "$dir"
+gh release verify-asset v0.1.0-rc.6 "$dir/install.sh" --repo smoyerx/adp
+less "$dir/install.sh"
+sh "$dir/install.sh" 0.1.0-rc.6
+```
+
+#### With a tool that installs from GitHub releases
+
+With mise:
+
+```bash
+mise use github:smoyerx/adp@0.1.0-rc.6
+```
+
+This adds the pin to the repository's `mise.toml`. Name an exact version, never `latest`. With another tool, pin the release `v0.1.0-rc.6` of `smoyerx/adp`. Its archives are named `adp_<version>_<os>_<arch>.tar.gz`, such as `adp_0.1.0-rc.6_linux_amd64.tar.gz`, with `adp` at the top level, and `checksums.txt` has their SHA-256 checksums.
+
+#### With a tool that sets up a shell
+
+The shell's startup hook runs the script, which keeps an `adp` for this repository in a directory of its own, `.tools/bin`. For the first one, ignore that directory in git and run the script from the release:
+
+```bash
+echo '/.tools/' >> .gitignore
+export PATH="$PWD/.tools/bin:$PATH"
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.6/install.sh | sh -s -- 0.1.0-rc.6 --dir .tools/bin
+```
+
+The optional commands in [the script alone](#with-the-script-alone) work here too, with `--dir .tools/bin` added to the last one.
+
+Then add the hook. With Nix, in the `mkShell` of the repository's `flake.nix` or `shell.nix`:
+
+```nix
+packages = [ pkgs.gh ];
+shellHook = ''
+  root=$(git rev-parse --show-toplevel)
+  export PATH="$root/.tools/bin:$PATH"
+  "$root/.adp/install.sh" --dir "$root/.tools/bin"
+'';
+```
+
+With devbox, in `devbox.json`:
+
+```json
+{
+  "packages": ["gh@latest"],
+  "shell": {
+    "init_hook": [
+      "export PATH=\"$DEVBOX_PROJECT_ROOT/.tools/bin:$PATH\"",
+      "\"$DEVBOX_PROJECT_ROOT/.adp/install.sh\" --dir \"$DEVBOX_PROJECT_ROOT/.tools/bin\""
+    ]
+  }
+}
+```
+
+The hook runs `.adp/install.sh`, which the next step writes. When the right `adp` is already there, it downloads nothing and works offline. Start agents from inside this shell, so that they find the same `adp`.
+
+### 4. Run `adp install`
 
 ```bash
 adp install --claude
 ```
 
-- **It writes each skill** to `.agents/skills/adp-<name>/`, from the binary itself, with no network or GitHub access. It takes the repository's directory as an argument when run from elsewhere. It also writes `.adp/install.sh`, a script that installs the `adp` the skills need, and nothing else: no workflow, no PR template, no labels.
-- **`--claude` also links each skill** as `.claude/skills/adp-<name>`, a relative symbolic link to its directory in `.agents/skills/`, for harnesses that read `.claude/skills/`, such as Claude Code. Leave it out when no harness the repository uses needs it.
-- **Other skills are left alone,** in both directories. Only `adp-*` entries are ADP's.
+- **It writes each skill** to `.agents/skills/adp-<name>/`, and the install script to `.adp/install.sh`. It writes nothing else, and leaves other skills and any other file in `.adp/` alone.
+- **`--claude` also links each skill** into `.claude/skills/`, for agents that read that directory, such as Claude Code. Leave it out if the repository uses no such agent. See [Agents that read both skill directories](#agents-that-read-both-skill-directories).
 
-Commit what it writes, pin `adp` at the same version, and set up CI as below, in one PR.
+### 5. Add the CI workflow
+
+Add the workflow for your setup from [CI](#ci), as `.github/workflows/adp-check.yml`. [Why to require the check](#why-to-require-the-check) says what you risk without it.
+
+### 6. Merge it all as one PR
+
+```bash
+git switch -c adopt-adp
+git add .agents/skills .adp/install.sh .github/workflows/adp-check.yml
+```
+
+Also add what your setup and options changed: `.claude/skills` if you used `--claude`, `mise.toml` with mise, or `.gitignore` and the file with the hook. Then:
+
+```bash
+git commit -m "Adopt ADP"
+git push -u origin adopt-adp
+gh pr create --title "Adopt ADP" --body "Adds ADP's skills, its install script and the adp-check workflow."
+```
+
+`adp-check` runs on this PR. Merge the PR once the check passes.
+
+### 7. Make `adp-check` a required check
+
+Do this after the merge. GitHub needs a recent run of the check, and requiring it sooner would block every PR that doesn't have the workflow.
+
+1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
+2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
+3. Select the rule that requires status checks to pass, and add `adp-check` to it.
+4. Save the ruleset.
+
+A repository that uses branch protection rules instead has the same setting there. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+
+### 8. Update the PRs that were already open
+
+Merge the default branch into each PR that was open before step 6, before that PR merges. This is needed once, even for a PR that has nothing to do with ADP: `adp-check` gives it no result until it's edited or pushed to, and then fails, since its branch has no skills.
+
+```bash
+gh pr list
+gh pr update-branch <number>
+```
+
+If a PR has conflicts, its author merges the default branch by hand.
+
+## After adopting
+
+Every developer needs `gh`, logged in, and `adp` at the skills' version:
+
+- **The script alone:** run `.adp/install.sh`. With no version named, it installs the one the skills need. A skill that finds the wrong `adp`, or none, offers to run it.
+- **mise:** run `mise install`.
+- **Nix or devbox:** enter the shell.
+
+**Working in repositories on different versions.** With the script alone, there's one `adp` for all of them, so run `.adp/install.sh` when you switch to another repository. A tool manager, or a shell with its own `.tools/bin`, switches by itself.
 
 ## Upgrading
 
-An upgrade is one PR: run `adp install` from the new version, and move the pin to it.
+An upgrade is one PR that moves everything to the new version. **Read the release notes first.** While the major version is 0, a new minor version (the Y of `X.Y.Z`) reads some existing files or GitHub state differently, and its notes say what a repository does about it. A new patch version (Z) needs nothing beyond the upgrade itself. A prerelease, such as `0.2.0-rc.1`, comes before the version it leads to, `0.2.0`.
 
-- **Read the release notes first.** While the major version is 0, a new minor version (the Y of `X.Y.Z`) reads some existing artifact or GitHub state differently, and its notes say what changed and what a repository does about it. A new patch version (Z) changes nothing a repository has to act on. A prerelease, such as `0.1.0-rc.1`, comes before the version it leads to, `0.1.0`.
-- **Links are kept.** When `.claude/skills/` already has an `adp-*` link, `adp install` writes the links without `--claude`.
-- **It replaces every ADP skill,** removing any the new version doesn't have, with its link. A local edit to an ADP skill is overwritten, and the PR's diff shows it.
-- **It refuses to move a repository to an older version.** When an installed skill's version is newer than the running `adp`, it writes nothing and exits with the error `install-downgrade`, naming both versions. Reinstalling the same version is allowed, and restores the release's files.
+Start a branch:
+
+```bash
+git switch -c upgrade-adp
+```
+
+Then follow the part for your setup.
+
+### Upgrade with the script alone
+
+```bash
+.adp/install.sh 0.2.0
+adp install
+git add .agents/skills .adp/install.sh
+```
+
+### Upgrade with a tool that installs from GitHub releases
+
+With mise:
+
+```bash
+mise use github:smoyerx/adp@0.2.0
+mise exec -- adp install
+git add .agents/skills .adp/install.sh mise.toml
+```
+
+The pin and the skills move together. If a PR moves only one of them, `adp-check` fails and names both versions.
+
+### Upgrade with a tool that sets up a shell
+
+Inside the shell:
+
+```bash
+.adp/install.sh 0.2.0 --dir .tools/bin
+adp install
+git add .agents/skills .adp/install.sh
+```
+
+The hook needs no change. Run both commands in the same shell: entering a new one before `adp install` puts the old version back, since the skills still name it.
+
+### Open the upgrade PR
+
+If the repository has ADP's links in `.claude/skills`, run `git add .claude/skills` too: `adp install` updates them without `--claude`. Then:
+
+```bash
+git commit -m "Upgrade ADP to 0.2.0"
+git push -u origin upgrade-adp
+gh pr create --title "Upgrade ADP to 0.2.0" --body "Moves ADP's skills and install script to 0.2.0."
+```
+
+The workflow needs no change, and `adp-check` runs the new version on this PR.
+
+- **`adp install` replaces every ADP skill,** and removes any that the new version doesn't have. A local edit to one is overwritten, and the PR's diff shows it.
+- **It refuses to move a repository to an older version.** It writes nothing, and names both versions. Running it again at the same version is fine, and restores the release's files.
+
+### After the upgrade merges
+
+Each developer pulls it, then gets the new `adp` as in [After adopting](#after-adopting): with `.adp/install.sh`, with `mise install`, or by leaving the shell and entering it again.
+
+**Then start a new agent session.** A session that was open before the pull can go on using the old skills and finding the old `adp`.
 
 ## CI
 
-A repository's CI must:
+### Why to require the check
 
-- **run `adp check` on every pull request,** under the check name `adp-check`, and the repository makes `adp-check` a required status check;
-- **have `adp` on PATH,** at the version the repository pins;
-- **give the job a token** that can read the repository's contents, pull requests and issues, through `GH_TOKEN`.
+Run `adp check` on every PR, as a required check. This is strongly recommended. It checks the PR's `ADP-Ticket:` line, which names the PR's ticket, and any design and decision records (ADRs) the PR changes. It also checks that the committed skills and `.adp/install.sh` are exactly the release's.
 
-`adp check` reads the pull request and its head from GitHub, and needs no clone. Besides the checks on the PR's `ADP-Ticket:` field, its design and its ADRs, it fails every PR whose committed ADP skills and `.adp/install.sh` aren't exactly what `adp install` of the running version would write, with `skills-not-installed`, `skills-version`, `skills-differ` or `script-differs`; its hint says what to run.
+ADP works without it, but then nothing stops a PR that was opened or edited by hand from merging with a problem, and some problems go unreported afterward:
 
-**The check runs the `adp` the PR's head pins.** So an upgrade PR, which moves the pin and reinstalls the skills, passes in one step. It also means a PR can change its own checker: review a change to the pin like any other change to the repository's tools. ADP installs no workflow.
+- A closing keyword, such as "fixes" before an issue's number, closes a ticket early, so work that depends on it looks ready to start.
+- A merged PR whose `ADP-Ticket:` line isn't valid is ignored, so finished work can still look ready to start.
+- An ADR that isn't valid, or an edited skill or install script, goes unnoticed.
 
-An example workflow, `.github/workflows/adp-check.yml`. It's an example, not part of ADP: the toolchain setup is the repository's own.
+The check can't tell a forgotten `ADP-Ticket:` line from a PR that isn't ADP work, so reviewers still look for one.
+
+If you work alone and open every PR with the skills, the risk is lower, since the skills check their own PRs. The recommendation is the same: one edit on GitHub skips those checks, and you add the workflow only once. A check that runs but isn't required shows problems without blocking them.
+
+### Workflow with the setup action
+
+For the script alone, and for a tool that sets up a shell:
 
 ```yaml
 name: adp-check
 
 on:
   pull_request:
-    # edited: the check reads the PR's description, so run it again when that changes.
+    # edited: the check reads the PR's description, so it runs again when that changes.
     types: [opened, edited, synchronize, reopened]
 
 permissions:
@@ -85,17 +278,87 @@ jobs:
   adp-check:
     runs-on: ubuntu-latest
     steps:
-      # The repository's own toolchain setup goes here: put the adp it pins
-      # on PATH, such as by checking out the PR and running its tool manager.
+      - uses: smoyerx/adp/setup@53a66cf60f3ebfce2e75c6d2e4f61564108fde29 # v0.1.0-rc.6
       - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}
 ```
 
+The action installs the `adp` that the PR's own skills need, and puts it on PATH. It needs no checkout step.
+
+**Pin the action to the full commit of a release's tag, never to a branch.** This command gives the commit:
+
+```bash
+gh api repos/smoyerx/adp/commits/v0.1.0-rc.6 --jq .sha
+```
+
+The action's version is independent of `adp`'s: upgrading one never requires moving the other. Dependabot can keep the pin current, with its `github-actions` ecosystem.
+
+### Workflow with mise
+
+CI uses the same pin as developers:
+
+```yaml
+name: adp-check
+
+on:
+  pull_request:
+    # edited: the check reads the PR's description, so it runs again when that changes.
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  # mise looks for the release's attestations.
+  attestations: read
+
+jobs:
+  # The job's name is the check's name.
+  adp-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: mise.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: github:smoyerx/adp
+      - run: adp check
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
+
+With another tool that pins `adp`, replace the two `uses:` steps with that tool's own.
+
+### Other CI systems
+
+In a job that runs for each pull request, with the PR's head checked out and `gh` installed, set `GH_TOKEN` to a token that can only read the repository's contents, pull requests and issues. Then run:
+
+```bash
+.adp/install.sh --dir "$HOME/adp-bin"
+"$HOME/adp-bin/adp" check <PR number>
+```
+
+It exits 1 when the check fails. Report the result to GitHub under the name `adp-check`. This runs the PR's own copy of the script, which the PR can edit, so give the job no other credentials.
+
+### What a PR can change
+
+The check runs the `adp` that the PR's own files name, so an upgrade PR passes in one step. It also means that a PR can change which version checks it, and can edit the workflow. Review a change to the skills' version, a tool's pin or the workflow as you would any change to the repository's tools.
+
+## GitHub's auto-close setting
+
+By default, GitHub closes an issue when a PR with a closing keyword for it merges. Turning that off is an optional safeguard against closing a ticket early. In **Settings**, under **General**, in the **Issues** section, clear **Auto-close issues with merged linked pull requests**.
+
+ADP doesn't depend on this setting, so leave it on if the repository uses auto-close for other work.
+
 ## Install only published releases
 
-A release is published only after ADP's own tests pass on its exact files. A tag in ADP's repository with no published release isn't a release: don't install or pin it. Its version may be tagged again later, on other code, or skipped.
+A release is published only after ADP's own tests pass on its exact files, and can't change afterward. A tag with no published release isn't a release, so don't install or pin it. The install script can't install `0.1.0-rc.1` to `0.1.0-rc.5`, which have no attestation to verify.
 
-## Harnesses that read both directories
+## Agents that read both skill directories
 
-With the `.claude/skills/` links, each ADP skill can be found in two places: in `.agents/skills/`, and through its link in `.claude/skills/`. A harness that reads both directories might load each skill twice. Whether it does depends on the harness and its version, so check the harnesses the repository uses before adding the links, and again after upgrading one.
+With `--claude`, each skill can be found in two places: in `.agents/skills/`, and through its link in `.claude/skills/`. An agent that reads both directories might load each skill twice. Whether it does depends on the agent and its version, so check the ones the repository uses before adding the links, and again after upgrading one.

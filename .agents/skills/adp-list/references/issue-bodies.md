@@ -12,7 +12,7 @@ Every ADP skill that drafts an issue's body follows this file: `adp-capture` for
     - `## Evidence`, such as an error message, a commit or a PR
 
     When a part isn't known, say so, such as "Not known yet", rather than leaving the section out. A body from a brainstorm leaves all four out.
-- **It stays thin.** Each section is a few lines, and no spec or design text is copied in (adp.md §5, *Tickets are thin*). A change ticket's body is a summary, since its Intent goes in `spec.md`. `adp spec` appends a pointer to the change folder after the body, so don't write one.
+- **It stays thin.** Each section is a few lines, and no spec or design text is copied in. A change ticket's body is a summary, since its Intent goes in `spec.md`. `adp spec` appends a pointer to the change folder after the body, so don't write one.
 - **No metadata lines,** such as `ADP-Ticket:` or `ADP-Slice:`, and no closing-keyword phrase, as [Write the title and the body](pull-requests.md#2-write-the-title-and-the-body) defines it.
 
 ## 2. Examples

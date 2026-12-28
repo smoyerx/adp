@@ -46,6 +46,8 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*.
 
+**Install script** — The script that installs the `adp` a repository's installed skills need, or the version it's given, after verifying it. `adp install` writes it to `.adp/install.sh`, which the repository commits, and each release includes it. *Avoid:* installer. Contrast `adp install`, which writes the skills and this script into a repository.
+
 **Installed skills** — The ADP skills `adp install` writes into a repository's `.agents/skills/`, which the repository commits. Their version is the repository's ADP version, and `adp check` fails unless they are exactly what the running `adp` would install.
 
 **Kind** — Which ADP issue an issue is: change ticket, slice ticket, quickfix ticket, or outside ADP. Given by ADP labels and, for a slice ticket, its sub-issue link and `ADP-Slice:` line; never by a change folder or ADR name.
@@ -113,6 +115,8 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 **Runner repository** — The repository in the test organization where every remote-tier run executes, holding the tier's write credentials. It is never marked, and never deleted by the tier. It is configuration, never named in ADP's code. Contrast *home repository* and *throwaway repository*.
 
 **Scenario table** — The `adp` CLI's test cases: rows of a starting state, a command and its result, run offline against fixtures. Also the regression suite for later changes to adp.md. Contrast *GitHub contract suite*.
+
+**Setup action** — The GitHub Action ADP ships, which runs its own copy of the install script to put the `adp` a repository's installed skills need on a job's PATH. It doesn't run `adp check`. *Avoid:* ADP action, check action.
 
 **Skill command** — The `adp` command named for a skill, which makes that skill's input decision and prints its write plan: `adp spec`, `adp design`, `adp adr`, `adp tickets`, `adp quickfix`, `adp capture`, `adp implement`, `adp closeout` and `adp abandon`. Read-only without `--apply`; `adp design` and `adp adr` never write. Contrast *write command*, the ones that can. *Avoid:* check, which is `adp check`'s.
 

@@ -6,10 +6,13 @@ Every ADP skill follows this file whenever it runs `adp`. The CLI does the mecha
 
 Every `adp` call passes `--skill-version <v>`, with `<v>` the version the skill's SKILL.md requires. A CLI at any other version refuses before doing anything. Every JSON document has a top-level `version`, the CLI's version as a bare string, such as `0.1.0`: the one field that stays the same across versions.
 
-Check each call's output before reading anything else from it:
+Check each call's output before reading anything else from it. If it's a JSON document whose `version` is exactly the required version, read its `result` or `error` as below.
 
-- If it isn't a JSON document, or its `version` isn't the required version, exactly, **stop**. Don't run any other `adp` command, and don't read GitHub to answer in its place. Tell the developer: "This skill needs the `adp` CLI at version <required>, but found <the document's `version`, or none>. Install `adp` <required>, then run the skill again."
-- Otherwise, read its `result` or `error` as below.
+Otherwise, including when `adp` isn't found, act on nothing in the output. Run no other `adp` command, and don't read GitHub to answer in its place. Then:
+
+1. **Offer the install script.** Tell the developer: "This skill needs the `adp` CLI at version <required>, but found <the document's `version`, or none>." If the repository has `.adp/install.sh`, offer to run it, and wait for their answer: it installs the `adp` the committed skills need. If it has none, go to step 3.
+2. **If they agree,** run `.adp/install.sh` from the repository's root, with no arguments, then the same `adp` command again, and check its output the same way. If the version is now right, carry on with the skill.
+3. **If the version is still wrong, or they decline,** stop. Pass on what the script said, if it ran. Tell the developer to get `adp` <required>, if the script didn't install it, and then to start a new agent session and run the skill again: a session keeps the PATH it started with, so this one can go on finding the old `adp`.
 
 ## Calling the CLI
 

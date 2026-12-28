@@ -1,15 +1,17 @@
 ---
 name: adp-adr
 description: Records one decision as an ADR (architecture decision record) for an ADP change ticket, in one PR. Use it when someone wants to record, write up, document or supersede a decision made for a change, such as a choice of tool or approach. For a decision with no ticket yet, or on a quickfix ticket, use adp-quickfix with --adr. During a design, adp-design records its decisions itself.
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.5"
+  adp-version: "0.1.0-rc.6"
 ---
 
 # adp-adr
 
 Records one decision as an ADR, named for the change ticket it belongs to, in one PR. The ticket is the open change ticket the decision belongs to. The skill never creates or changes a ticket. It drafts the ADR, and merging its PR accepts it.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.5**.
+This skill requires the `adp` CLI at version **0.1.0-rc.6**.
 
 ## 1. Record the ADR
 

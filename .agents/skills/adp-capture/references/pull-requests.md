@@ -39,7 +39,7 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
 ```bash
 git push -u origin <branch>
-adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.5 <<'EOF'
+adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.6 <<'EOF'
 <body>
 EOF
 ```
@@ -60,13 +60,13 @@ Never open the PR another way to get around a refusal, and never ask the develop
 
 ## 5. Check the PR
 
-Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` field isn't valid, whose title or description has a closing-keyword phrase, whose `design.md` doesn't fit the slice format, or whose ADR files aren't valid: an added ADR named for a ticket other than the one the PR names, or with a slug another ADR named for that ticket has, and an ADR whose frontmatter doesn't parse or whose `superseded_by` names no ADR. On every PR, it also fails when the repository's committed ADP skills aren't exactly what the running `adp` would install. `adp pr` guards the field and the phrases when it opens a PR, but a later `gh pr edit` skips that guard. So run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
+Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` field isn't valid, whose title or description has a closing-keyword phrase, whose `design.md` doesn't fit the slice format, or whose ADR files aren't valid: an added ADR named for a ticket other than the one the PR names, or with a slug another ADR named for that ticket has, and an ADR whose frontmatter doesn't parse or whose `superseded_by` names no ADR. On every PR, it also fails when the repository's committed ADP skills and install script aren't exactly what the running `adp` would install. `adp pr` guards the field and the phrases when it opens a PR, but a later `gh pr edit` skips that guard. So run the same check yourself, following [Calling the CLI](cli.md#calling-the-cli):
 
 - once a PR that changes a `design.md`, or adds or changes an ADR, is open, and after each later push that changes one;
 - after any `gh pr edit` of a PR's title or description.
 
 ```bash
-adp check <PR> --json --skill-version 0.1.0-rc.5
+adp check <PR> --json --skill-version 0.1.0-rc.6
 ```
 
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.

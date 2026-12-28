@@ -1,0 +1,29 @@
+# Tests the setup action, on every PR, by running the one in the PR's own
+# source: it installs the adp that the PR's committed skills need, from its
+# published release, with the PR's own install.sh. adp-check doesn't use the
+# action, since this repository pins adp with mise.
+name: adp-setup
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  adp-setup:
+    runs-on: ubuntu-latest
+    steps:
+      # Needed only because the action is used by a local path. A workflow
+      # that uses it by commit has no checkout step.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: ./setup
+      - name: Check that adp is on PATH, at the skills' version
+        run: |
+          want=$(sed -n 's/^ *adp-version: *"\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' .agents/skills/adp-list/SKILL.md)
+          got=$(adp --version)
+          echo "The skills need adp $want; adp on PATH is $got"
+          [ -n "$want" ] && [ "$got" = "$want" ]

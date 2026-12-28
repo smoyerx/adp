@@ -1,19 +1,21 @@
 ---
 name: adp-tickets
 description: Files an ADP change's slice tickets from its merged design, as sub-issues with their blocked-by dependencies, after one confirmation. Use it when someone wants to create, file or generate a change's slice tickets, turn a merged design into tickets, or bring the tickets in line after a design amendment adds a slice, even when gh issue create looks simpler.
+license: MIT
+compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.5"
+  adp-version: "0.1.0-rc.6"
 ---
 
 # adp-tickets
 
 Creates a change's slice tickets from its merged `design.md`: one for each slice that isn't dropped and has no ticket yet, each a sub-issue of the change ticket, with a native blocked-by dependency for each of its blockers that isn't dropped. It never edits or closes an existing ticket. The skill writes to GitHub only through `adp tickets --apply`, after the developer confirms the whole write plan. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.5**.
+This skill requires the `adp` CLI at version **0.1.0-rc.6**.
 
 ## 1. Check the change ticket
 
-Run `adp tickets <N> --json --skill-version 0.1.0-rc.5` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp tickets <N> --json --skill-version 0.1.0-rc.6` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
@@ -41,7 +43,7 @@ Ask for one confirmation of the whole write plan. The developer can't deselect a
 Once the developer confirms, run the apply with every slice the write plan creates a ticket for, comma-separated:
 
 ```bash
-adp tickets <N> --apply --create S<n>[,S<n>…] --json --skill-version 0.1.0-rc.5
+adp tickets <N> --apply --create S<n>[,S<n>…] --json --skill-version 0.1.0-rc.6
 ```
 
 The blocked-by dependencies aren't named: they follow from the slices.

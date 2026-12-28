@@ -8,9 +8,10 @@ on:
   pull_request:
     # What reaches the build or the tests: the Go source, the skills'
     # source, the glossary, which bundle.go embeds and every skill copies,
-    # benchmarks/, whose tests go test runs, and the third-party notices,
-    # which a test compares with the modules compiled in. Other docs and
-    # CLAUDE.md reach neither.
+    # the install script, the setup action, benchmarks/, whose tests go test
+    # runs, the third-party notices, which a test compares with the modules
+    # compiled in, and adp-release.yml, one of whose steps a test runs.
+    # Other docs and CLAUDE.md reach neither.
     paths:
       - "*.go"
       - "go.mod"
@@ -21,9 +22,12 @@ on:
       - "references/**"
       - "benchmarks/**"
       - "docs/glossary.md"
+      - "install.sh"
+      - "setup/**"
       - ".goreleaser.yaml"
       - "THIRD_PARTY_NOTICES"
       - ".github/workflows/adp-test.yml"
+      - ".github/workflows/adp-release.yml"
   workflow_call:
 
 permissions:
@@ -44,6 +48,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
+      # The runner's image has shellcheck.
+      - name: Lint the install script
+        run: shellcheck install.sh
       - run: go mod download
       # The local tier's rule (#51's spec §2.1): no network and no token.
       # The vet and tests run in a network namespace with only loopback up,

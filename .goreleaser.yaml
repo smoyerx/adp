@@ -47,3 +47,7 @@ release:
   draft: true
   prerelease: auto
   header: "{{ .TagContents }}"
+  # The install script, as a file of its own, which the release's
+  # attestation covers.
+  extra_files:
+    - glob: install.sh

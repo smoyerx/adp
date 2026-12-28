@@ -136,10 +136,11 @@ jobs:
           run="" skip=""
           # The live suite runs when a PR changes what reaches the build or
           # the live tests: the Go source, the skills' source, the glossary,
-          # which bundle.go embeds and every skill copies, and the build's
-          # configuration. Other docs, benchmarks/ and CLAUDE.md reach
-          # neither; adp-test runs the benchmarks' own tests.
-          if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|docs/glossary\.md|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
+          # which bundle.go embeds and every skill copies, the install
+          # script, and the build's configuration. Other docs, benchmarks/
+          # and CLAUDE.md reach neither; adp-test runs the benchmarks' own
+          # tests.
+          if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|docs/glossary\.md|install\.sh|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
             run="$run live"
           else
             skip="$skip live"
@@ -166,7 +167,7 @@ jobs:
           for s in $SKIP; do
             case "$s" in
               contract) paths='`internal/contract/**`' ;;
-              live) paths='the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `docs/glossary.md`, `.goreleaser.yaml`, `mise.toml`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
+              live) paths='the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `docs/glossary.md`, `install.sh`, `.goreleaser.yaml`, `mise.toml`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \

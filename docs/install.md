@@ -28,7 +28,6 @@ tar -xzf adp_0.1.0-rc.1_linux_amd64.tar.gz adp
 
 - **Supplying the version the repository pins is the owner's job,** to developers, agents and CI alike, by whatever tool suits the repository: mise, devbox, Nix, a dev container, or a script. ADP takes no position on which.
 - **An agent's non-interactive shell must find the pinned `adp` too,** not only the developer's interactive shell, so set it up where both look.
-- **When ADP's repository is private, its release assets need a GitHub token** to download, on developers' machines and in CI.
 - **`adp` and the skills also need the GitHub CLI (`gh`),** at a version that supports sub-issues and dependencies, with the developer's login.
 
 ## Adopting
@@ -88,8 +87,6 @@ jobs:
     steps:
       # The repository's own toolchain setup goes here: put the adp it pins
       # on PATH, such as by checking out the PR and running its tool manager.
-      # When ADP's repository is private, the download needs a token that
-      # can read its releases.
       - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}

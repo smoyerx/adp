@@ -22,6 +22,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/`, and ADP's vocabulary from the glossary, into each skill (ADR `209-copy-references-and-vocabulary-into-each-skill`).
 - `internal/reference/`: the JSON reference document, the CLI's JSON contract with the skills. Its YAML describes each field of the `--json` output, and the CLI embeds it to print each document's reference section. Read it when writing or changing a skill.
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
+- `install.sh`: the install script. Each release includes it as a file of its own.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 - `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier. `benchmarks/routing/README.md` runs the routing benchmark.
 
@@ -29,6 +30,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 
 ```bash
 go vet ./... && go test ./...                        # offline; what adp-test.yml runs
+shellcheck install.sh                                # adp-test.yml runs this too
 ```
 
 - **This repository uses ADP from a release, like any other** (#3's spec §2.7). The skills in the root `.agents/skills/adp-*/`, with their links in `.claude/skills/`, are what `adp install` of that release wrote, and the `adp` on PATH is the version the root `mise.toml` pins. Never build `adp` onto PATH, and never edit the installed skills: `adp-check` fails a PR whose skills differ from the release's. Edit `skills/` and `references/`; the change reaches this repository's skills with the next release, as an upgrade PR (`docs/install.md`, Upgrading).
@@ -49,6 +51,9 @@ git push origin v0.1.0-rc.1
 ```
 
 - **The tag is annotated,** and its message is the release's notes. For a Y bump, they say what changed and what a repository does about it.
+- **A published release can't change.** Releases are immutable, so neither its files nor its tag can be replaced: a fault is corrected by the next release.
+- **Release file names and the archive layout are a promise:** `adp_<version>_<os>_<arch>.tar.gz` with `adp` at its top level, `checksums.txt`, `install.sh`, and the tag `v<version>`. Copies of `install.sh` in other repositories depend on them. If one has to change, the release notes say what adopters update first.
+- **A fork changes the `REPOSITORY` line in `install.sh`** to its own `owner/name` before its first release. `adp-release.yml` builds nothing while the line names another repository.
 - **Run any deferred routing benchmark first.** If a PR merged since the last release deferred the routing benchmark, run it before tagging, with `--before <last release tag>`. One run covers every deferred PR. Judge it as [Reading the output](benchmarks/routing/README.md#reading-the-output) says.
 - **After about two months without commits, renew the contract result first.** GitHub turns off a public repository's scheduled workflows after 60 days without activity, which stops the weekly contract run, and the gate accepts the latest contract result however old it is. Run `gh workflow enable adp-remote.yml`, then run the contract suite on the default branch's head, as [Running on demand](cmd/adp-remote/README.md#running-on-demand) says, and tag once it passes.
 - **`adp-release.yml` runs the gate:** the check `adp-release-contract`, which passes only if the contract suite's latest result on the default branch passed and no "Scheduled contract run failed" issue is open; then the local tier on the tagged commit, a draft built by GoReleaser, and the remote tier's live suite on the draft's archives, as the check `adp-release-live`. When both checks pass, `adp-remote.yml` publishes the draft, as a prerelease for a tag with a suffix. `cmd/adp-remote/README.md` has the details.

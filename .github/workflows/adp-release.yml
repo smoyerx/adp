@@ -1,5 +1,6 @@
 # Releases ADP from a tag (#3's design, Releases). A maintainer pushes a
-# tag vX.Y.Z or vX.Y.Z-rc.N; this workflow posts the check
+# tag vX.Y.Z or vX.Y.Z-rc.N; this workflow checks that install.sh installs
+# this repository's releases, then posts the check
 # adp-release-contract, its verdict on the contract suite's latest result on
 # the default branch and on any open "Scheduled contract run failed" issue,
 # and stops if it failed. Then it runs the local tier on the tagged commit,
@@ -24,9 +25,12 @@ on:
 permissions: {}
 
 jobs:
-  # Refuses a tag that isn't a release tag, before anything is built.
+  # Refuses a tag that isn't a release tag, and an install script that
+  # installs another repository's releases, before anything is built.
   tag:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Check the tag
         env:
@@ -37,6 +41,18 @@ jobs:
             exit 1
           fi
           echo "Releasing $TAG"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A fork that hasn't changed the line would release a script that
+      # installs the original's adp.
+      - name: Check the install script's repository
+        run: |
+          repository=$(sed -n 's/^REPOSITORY=//p' install.sh)
+          if [ "$repository" != "$GITHUB_REPOSITORY" ]; then
+            echo "install.sh installs releases of \"$repository\", not $GITHUB_REPOSITORY: change its REPOSITORY line. Nothing is built"
+            exit 1
+          fi
 
   # The release's contract verdict (#204's design, The release gate): the
   # check adp-release-contract on the tagged commit, posted with this

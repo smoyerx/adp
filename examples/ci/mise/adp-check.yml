@@ -1,3 +1,5 @@
+# Copy to .github/workflows/adp-check.yml. For a repository that pins adp in
+# mise.toml.
 name: adp-check
 
 on:

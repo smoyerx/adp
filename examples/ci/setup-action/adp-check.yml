@@ -1,3 +1,5 @@
+# Copy to .github/workflows/adp-check.yml. For a repository that gets adp from
+# .adp/install.sh, run by hand or by a Nix or devbox shell.
 name: adp-check
 
 on:

@@ -15,7 +15,7 @@
 #   contract if it changes the contract suite. Each suite not run is posted
 #   as passed, "Not needed", so both checks are always posted.
 # - schedule, weekly: live and contract, in one run, on the default
-#   branch's head.
+#   branch's head. If its dispatch job fails, the dispatch-alert job alerts.
 # - schedule, daily: the sweep, which deletes the marked repositories that
 #   failed or interrupted runs left behind. It posts no check.
 # - workflow_dispatch: the suites given, for the commit given, or sweep.
@@ -289,6 +289,39 @@ jobs:
             gh workflow run adp-runner.yml -R "$RUNNER" -f commit="$INPUT_COMMIT" -f check_runs="$CHECK_RUNS" \
               -f build_run="$build_run"
             echo "Dispatched $RUNNER's adp-runner for $INPUT_COMMIT ($CHECK_RUNS), with the build of run $build_run"
+          fi
+
+  # Alerts someone when the weekly run's dispatch job fails, at any step
+  # (#176). The alert job below can't: it starts from a completed check, and
+  # here there may be none. It opens or comments on the same issue, which the
+  # release gate reads, so a release can't pass on an older contract result
+  # meanwhile. The daily sweep's failure says nothing about the contract
+  # suite, so it raises no alert. It uses only gh, so that a download that
+  # failed the dispatch job can't fail this one too.
+  dispatch-alert:
+    needs: dispatch
+    if: >-
+      failure() &&
+      github.event_name == 'schedule' &&
+      github.event.schedule != '43 4 * * *'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TITLE: Scheduled contract run failed
+    steps:
+      - name: Open or comment on the alert issue
+        run: |
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="The weekly run failed in its dispatch job, so the contract suite didn't run: $url"
+          n=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$TITLE\" in:title" \
+            --json number,title --jq "[.[] | select(.title == \"$TITLE\")][0].number // empty")
+          if [ -n "$n" ]; then
+            gh issue comment "$n" -R "$GITHUB_REPOSITORY" --body "$body"
+            echo "Commented on #$n"
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$TITLE" --body "$body"
           fi
 
   # Alerts someone when a contract run of the default branch's head fails,

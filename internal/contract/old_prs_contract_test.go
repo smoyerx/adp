@@ -42,16 +42,21 @@ func TestReaderReadsOldPRs(t *testing.T) {
 	out := strings.TrimSpace(gh(t, "pr", "create", "--base", base, "--head", head, "--title", "old PR", "--body", "ADP-Ticket: none"))
 
 	r := github.NewReader(newRecorder(t), owner, name)
-	prs, err := r.OpenPRs(ctx)
-	if err != nil {
-		t.Fatalf("OpenPRs: %v", err)
-	}
-	i := slices.IndexFunc(prs, func(pr model.PR) bool { return strings.HasSuffix(out, "/"+num(pr.Number)) })
-	if i < 0 {
-		t.Fatalf("OpenPRs lacks the PR %s", out)
-	}
-	pr := prs[i]
 	headOID := strings.TrimSpace(gh(t, "api", "repos/{owner}/{repo}/git/ref/heads/"+head, "--jq", ".object.sha"))
+	// The list of open PRs can lag the PR's creation by a few seconds.
+	var pr model.PR
+	eventually(t, "the list of open PRs to have "+out+" at "+headOID, func() (bool, any) {
+		prs, err := r.OpenPRs(ctx)
+		if err != nil {
+			t.Fatalf("OpenPRs: %v", err)
+		}
+		i := slices.IndexFunc(prs, func(pr model.PR) bool { return strings.HasSuffix(out, "/"+num(pr.Number)) })
+		if i < 0 {
+			return false, prs
+		}
+		pr = prs[i]
+		return pr.HeadOID == headOID, pr
+	})
 	if pr.Title != "old PR" || pr.HeadOID != headOID || pr.BaseOID == "" {
 		t.Fatalf("OpenPRs gave %+v, want its title, head %s and a base commit", pr, headOID)
 	}
@@ -114,14 +119,32 @@ func TestReaderReadsOldPRs(t *testing.T) {
 		t.Errorf("CheckRuns = %+v, want one that succeeded, with its app", runs)
 	}
 	postPass(t, mergeBase)
-	statuses, err := r.CommitStatuses(ctx, []string{pr.HeadOID, mergeBase}, "adp-check")
-	if err != nil {
-		t.Fatalf("CommitStatuses: %v", err)
-	}
-	if len(statuses) != 1 || statuses[mergeBase] != "SUCCESS" {
-		t.Errorf("CommitStatuses = %v, want only %s, SUCCESS", statuses, mergeBase)
-	}
+	// GraphQL can lag the REST read that postPass waits for.
+	eventually(t, "only "+mergeBase+" to have an adp-check status, SUCCESS", func() (bool, any) {
+		statuses, err := r.CommitStatuses(ctx, []string{pr.HeadOID, mergeBase}, "adp-check")
+		if err != nil {
+			t.Fatalf("CommitStatuses: %v", err)
+		}
+		return len(statuses) == 1 && statuses[mergeBase] == "SUCCESS", statuses
+	})
 	if runs, err := github.CheckRuns(ctx, testRepo.rest, owner, name, mergeBase, "adp-check"); err != nil || len(runs) != 0 {
 		t.Errorf("CheckRuns on a commit with only a status = %+v, %v, want none", runs, err)
+	}
+}
+
+// eventually waits up to a minute for read to give what's wanted, and fails
+// with the last thing it read if it never does.
+func eventually(t *testing.T, want string, read func() (ok bool, got any)) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for {
+		ok, got := read()
+		if ok {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("waited a minute for %s; have %+v", want, got)
+		}
+		time.Sleep(3 * time.Second)
 	}
 }

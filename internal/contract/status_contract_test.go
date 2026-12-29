@@ -42,7 +42,8 @@ func openPR(t *testing.T, branch, title, body string) int {
 }
 
 // postPass posts a successful adp-check on a commit through the CLI's
-// writer, and checks that GitHub has it as the commit's only status.
+// writer, and checks that GitHub has it as the commit's only status, once it
+// lists one: a read can lag the post by a few seconds.
 func postPass(t *testing.T, commit string) {
 	t.Helper()
 	if err := newWriter(newRecorder(t)).PostStatus(context.Background(), model.Repo{}, commit, "adp-check", passDescription); err != nil {
@@ -50,9 +51,16 @@ func postPass(t *testing.T, commit string) {
 	}
 	type status struct{ Context, State, Description string }
 	var got struct{ Statuses []status }
-	out := gh(t, "api", "repos/{owner}/{repo}/commits/"+commit+"/status")
-	if err := json.Unmarshal([]byte(out), &got); err != nil {
-		t.Fatalf("the commit's status: %v\n%s", err, out)
+	deadline := time.Now().Add(time.Minute)
+	for {
+		out := gh(t, "api", "repos/{owner}/{repo}/commits/"+commit+"/status")
+		if err := json.Unmarshal([]byte(out), &got); err != nil {
+			t.Fatalf("the commit's status: %v\n%s", err, out)
+		}
+		if len(got.Statuses) > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(3 * time.Second)
 	}
 	if want := []status{{"adp-check", "success", passDescription}}; !slices.Equal(got.Statuses, want) {
 		t.Fatalf("the commit's statuses = %+v, want %+v", got.Statuses, want)

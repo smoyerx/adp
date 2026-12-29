@@ -24,8 +24,7 @@ const RenderAccept = "application/vnd.github.html"
 
 // RenderAnchors reads GitHub's render of the file at path in commit ref and
 // returns its heading anchors (#54's design, GitHub's render of design.md).
-// It's one of the CLI's REST requests, with HeadTree and DirTree, and it
-// only reads.
+// It's a REST request, and it only reads.
 func RenderAnchors(ctx context.Context, client RESTClient, owner, name, path, ref string) ([]string, error) {
 	segments := strings.Split(path, "/")
 	for i, s := range segments {

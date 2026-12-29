@@ -160,6 +160,10 @@ func checkSkillsRows() []row {
 		checkRow("K/no-skills-only-other", ok, nil, skills(nil, with(".agents/skills/other/SKILL.md", bundle.ModeFile, "x")),
 			fail([]string{"skills-not-installed"})),
 
+		// #301's spec, G1: a branch with no ADP skills fails as before; its
+		// hint is TestG1Hint's.
+		checkRow("G1", "Fixes a typo.", nil, skills([]model.TreeEntry{}), fail([]string{"skills-not-installed"}, "ADP isn't installed")),
+
 		// K2: skills at Y; one failure, naming both versions, whatever
 		// else differs.
 		checkRow("K2/all-skills", ok, nil, and(skills(installedAt("0.2.0", true)), headSkillMDs("0.2.0")),
@@ -258,6 +262,17 @@ func checkSkillsRows() []row {
 }
 
 func init() { rows = append(rows, checkSkillsRows()...) }
+
+// #301's spec, G1: the hint gives both reasons for having no skills.
+func TestG1Hint(t *testing.T) {
+	got := (rules.Finding{Code: rules.CheckSkillsNotInstalled}).Hint()
+	for _, want := range []string{"from before the repository adopted ADP, merge the default branch into the PR's branch",
+		"hasn't adopted ADP yet, or the PR removed the skills, run `adp install`", "commit what it writes"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("the hint is %q, want it to say %q", got, want)
+		}
+	}
+}
 
 // The hints of #288's W4 and W6, which each row's failures carry (the rows
 // check the code and message).

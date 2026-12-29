@@ -19,8 +19,9 @@ const (
 	CheckScriptDiffers      = "script-differs"
 )
 
-// SkillDirs are the directories adp check reads at a PR's head, through
-// Source.HeadDirs, into Facts.HeadSkills.
+// SkillDirs are the directories adp install writes in. adp check reads them
+// at a PR's head, through Source.HeadDirs, into Facts.HeadSkills, and adp
+// pass-old-prs reads their entries through Source.DirEntries.
 var SkillDirs = []string{bundle.SkillsDir, bundle.LinksDir, bundle.ScriptDir}
 
 // skillsDiff is how a PR head's installed skills differ from what adp
@@ -42,6 +43,18 @@ func adpName(path, dir string) (name, rest string, ok bool) {
 	return name, rest, true
 }
 
+// IsSkillPath reports whether path is an ADP skill, or a file of one: any
+// adp-* entry in .agents/skills/.
+func IsSkillPath(path string) bool {
+	_, _, ok := adpName(path, bundle.SkillsDir)
+	return ok
+}
+
+// hasSkills reports whether entries, a commit's, have an ADP skill.
+func hasSkills(entries []model.TreeEntry) bool {
+	return slices.ContainsFunc(entries, func(e model.TreeEntry) bool { return IsSkillPath(e.Path) })
+}
+
 func diffSkills(head []model.TreeEntry, b bundle.Bundle) skillsDiff {
 	d := skillsDiff{failures: map[string]string{}}
 	have := map[string]model.TreeEntry{}
@@ -56,7 +69,7 @@ func diffSkills(head []model.TreeEntry, b bundle.Bundle) skillsDiff {
 			links = true
 		}
 	}
-	d.installed = len(headSkills) > 0
+	d.installed = hasSkills(head)
 	want := map[string]model.TreeEntry{}
 	wantSkills := map[string]bool{}
 	for _, e := range bundle.Tree(b, links) {

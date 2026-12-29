@@ -185,19 +185,16 @@ The failure looks different in each setup, but the answer is the same:
 
 Do this only after the adoption PR merges. GitHub needs a recent run of the check, and requiring it sooner would block every PR that doesn't have the workflow.
 
-1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
-2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
-3. Select **Require status checks to pass**. Choose **Add checks**, type `adp-check`, and select it.
-4. Set the check's source, which is the menu beside the added check. It starts on **GitHub Actions**:
-    - **If you posted passes in step 7,** open the menu and select **Any source**. Otherwise the passes don't count, and those PRs stay blocked.
-    - **If you posted none,** leave it on **GitHub Actions**.
-5. Save the ruleset.
+In the repository's settings on GitHub, add `adp-check` as a required status check on the default branch, in a branch ruleset or a branch protection rule. A new ruleset must be active to have any effect.
 
-A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source is the same menu there, and also starts on **GitHub Actions**. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+**Choose which source the check is accepted from.** When `adp-check` runs in GitHub Actions, GitHub sets the source to GitHub Actions by default:
 
-**If you selected Any source,** you can change it back to **GitHub Actions** once the PRs from before adoption have merged or closed.
+- **If you posted passes in step 7,** change the source to any source. The passes don't come from GitHub Actions, so otherwise they don't count, and those PRs stay blocked. You can change it back once those PRs have merged or closed.
+- **If you didn't,** keep GitHub Actions as the source.
 
-**With another CI system,** the menu may start on a different source. The rule is the same: select **Any source** if you posted passes, and otherwise leave it as it is.
+With another CI system, the default source may differ, but the choice is the same: any source if you posted passes, and otherwise the default.
+
+In a private repository, required checks need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
 ## After adopting
 

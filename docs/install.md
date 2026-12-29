@@ -175,7 +175,7 @@ If the PR has conflicts, its author merges the default branch by hand. From then
 
 The failure looks different in each setup, but the answer is the same:
 
-- **With the setup action,** the job fails before `adp check` runs, because the action finds no skills.
+- **With the setup action,** the job fails before `adp check` runs, saying that it "has no ADP skills to read the version from".
 - **With mise, or another tool that pins `adp`,** the job fails because the branch has no pin for `adp`.
 - **With another CI system,** the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result.
 
@@ -189,7 +189,7 @@ Do this only after the adoption PR merges. GitHub needs a recent run of the chec
 4. The added check is labeled **GitHub Actions**, which is a menu. Open it and change it to **Any source**. If you leave it on **GitHub Actions**, the passes from step 7 don't count, and those PRs stay blocked.
 5. Save the ruleset.
 
-A repository that uses branch protection rules instead has the same settings there. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source starts on **GitHub Actions** there too, so change it the same way. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
 **To accept the check only from GitHub Actions,** wait until the PRs from before adoption have merged or closed, then change its source to **GitHub Actions**.
 

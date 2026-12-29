@@ -187,8 +187,7 @@ Do this only after the adoption PR merges. GitHub needs a recent run of the chec
 2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
 3. Select **Require status checks to pass**. Choose **Add checks**, type `adp-check`, and select it.
 4. The added check is labeled **GitHub Actions**, which is a menu. Open it and change it to **Any source**. If you leave it on **GitHub Actions**, the passes from step 7 don't count, and those PRs stay blocked.
-5. Leave **Require branches to be up to date before merging** unselected, as it is by default, while PRs from before adoption are open. With it selected, each of them needs its branch updated, whatever its result.
-6. Save the ruleset.
+5. Save the ruleset.
 
 A repository that uses branch protection rules instead has the same settings there. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 

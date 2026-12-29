@@ -25,7 +25,7 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 |---|---|---|
 | A PR that changes ADP | Live | Merging: `adp-live` is meant to be required |
 | A PR that changes the contract suite | Contract, too, after the live suite | Nothing: `adp-contract` is informational |
-| Weekly, on Mondays, on the default branch's head | Live and contract | Nothing; a failed contract run, or a run over budget, alerts (below) |
+| Weekly, on Mondays, on the default branch's head | Live and contract | Nothing; a failed contract run, a failed dispatch job, or a run over budget, alerts (below) |
 | A release tag | Live, on the draft's artifacts | The release (below) |
 | On demand | As asked | Nothing |
 
@@ -47,7 +47,7 @@ The release never runs the contract suite. `.github/workflows/adp-release.yml` f
 
 It runs **the sweep daily,** from the default branch's head, and on demand. The sweep deletes each repository in the organization that carries the mark (below) and was created more than 6 hours ago: those that a failed or interrupted run left behind. A run never outlasts its job's 120-minute timeout, so the sweep never deletes a running run's repository, and it never deletes a repository without the mark. It posts no check: its log is in the runner repository's Actions.
 
-**The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. If that issue is already open, it comments on it instead. Close it once the cause is fixed. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
+**The alert.** When `adp-contract` fails on the default branch's head, by a test failure or an infrastructure failure, the workflow opens an issue in the home repository titled "Scheduled contract run failed", linking the check. It does the same, linking the workflow run, when the weekly run's dispatch job fails, since then the contract suite didn't run and there may be no check. If that issue is already open, it comments on it instead. Once the cause is fixed, run the contract suite on demand on the default branch's head, then close the issue. A merge to the default branch while a run is in progress means that run raises no alert, since its commit is no longer the head.
 
 **The over-budget alert.** When a check of a run for the default branch's head, `adp-live` or `adp-contract`, or a release run's `adp-release-live`, completes over its run budget (Run budgets, below), the workflow runs `adp-remote alert`. It opens an issue in the home repository titled "\<check\> over its run budget", such as "adp-contract over its run budget", giving the run, the suite, its measures and the budget. If that issue is already open, it comments on it instead. A PR's run, or any run whose commit is no longer the default branch's head when its check completes, raises no alert: its check's summary notes the overrun, and that's all. A release run alerts whatever the head. Close the issue once the creep is dealt with, or the budget is changed. It's separate from "Scheduled contract run failed", and never blocks a release.
 

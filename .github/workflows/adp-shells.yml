@@ -33,9 +33,6 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      # The runner's image has shellcheck.
-      - name: Lint the test script
-        run: shellcheck .github/scripts/test-shell-setup.sh
       # devbox runs on Nix too.
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
         with:

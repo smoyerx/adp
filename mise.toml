@@ -1,12 +1,28 @@
 # This repository's tool pins, for its workflows and maintainers (#3's
-# design, Releases). They're this repository's configuration, not ADP's:
-# go.mod pins Go, and mise runs no tasks.
+# design, Releases). They're this repository's configuration, not ADP's, and
+# mise runs no tasks.
 #
+# Before using a new tool here, pin it below or list it with the reason it
+# isn't pinned. Pin a tool whose version can change a result, such as a
+# linter's findings or a build, and have CI install the pin.
+#
+# Not pinned here:
+# - Go: go.mod pins it, and CI reads it there.
+# - gh: each developer's own, logged in, and ADP has to work with the
+#   versions its adopters have. The contract suite checks for the minimum.
+# - claude: it updates itself, and the routing benchmark reports the version
+#   that ran.
+# - Nix and devbox: adp-shells.yml tests the latest of each on purpose.
+# - System tools, such as git, sh, tar and curl: ADP and its scripts have to
+#   work with the ones a machine has.
+[tools]
+goreleaser = "2.20.3"
+shellcheck = "0.11.0"
+# markdownlint-cli2 runs on Node.js, and nothing else here needs it.
+node = "26.15.1"
+"npm:markdownlint-cli2" = "0.25.0"
 # adp is the release this repository installs (#3's spec §2.7): the
 # committed skills in .agents/skills/ must be the ones `adp install` of this
 # version writes, so an upgrade moves this pin and reinstalls them in one
 # PR.
-[tools]
-goreleaser = "2.20.3"
-shellcheck = "0.11.0"
 "github:smoyerx/adp" = "0.1.0-rc.8"

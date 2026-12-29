@@ -113,6 +113,8 @@ With devbox, in `devbox.json`:
 
 The hook runs `.adp/install.sh`, which the next step writes. When the right `adp` is already there, it downloads nothing and works offline. Start agents from inside this shell, so that they find the same `adp`.
 
+**If the install fails,** such as when `gh` isn't logged in, the script says why and the shell still opens. It has no `adp`, or still has the older one, which the skills refuse to work with. Fix what the script names, then enter the shell again. Running a single command differs: `nix develop -c` runs it anyway, while `devbox run` stops with an error.
+
 ### 4. Run `adp install`
 
 ```bash

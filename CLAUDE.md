@@ -24,6 +24,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills in memory and installs them with the install script, for `adp install` and `cmd/adp-bundle`, which checks the source and builds the skills into a directory.
 - `install.sh`: the install script. Each release includes it as a file of its own, and `adp` embeds it, for `adp install` to write to a repository's `.adp/install.sh`.
 - `setup/action.yml`: the setup action, which installs `adp` in GitHub Actions with the `install.sh` of its own commit.
+- `examples/<group>/<tool>/`: files for a reader to copy, grouped by what they show. `examples/setup/` has ways a repository gets `adp`. Each example stands alone and cites no documentation, and its tests live elsewhere. `docs/install.md` has its own copy of each hook in `examples/setup/`, so change both together.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 - `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier. `benchmarks/routing/README.md` runs the routing benchmark.
 
@@ -40,6 +41,7 @@ shellcheck install.sh                                # adp-test.yml runs this to
 - `goreleaser release --snapshot --clean` builds a test build's archives into `dist/`, which is gitignored.
 - **After changing a dependency or a release platform,** run `go run ./cmd/adp-notices` and commit `THIRD_PARTY_NOTICES`, the license notices each release archive holds. A test fails when it's out of date.
 - `adp-setup.yml` tests the setup action on every PR: it runs the PR's own `setup/action.yml` and `install.sh` against the published release that the committed skills name.
+- `adp-shells.yml` tests the Nix and devbox examples, on PRs that change what it tests, and weekly with the latest of each tool. It isn't a required check. `.github/scripts/test-shell-setup.sh <nix|devbox>` runs the same test on a machine that has the tool.
 - The remote tier's suites run only in a remote run, which `cmd/adp-remote` makes in a throwaway repository, started from `adp-remote.yml`: `-tags contract` (`internal/contract`), the GitHub contract suite, and `-tags live` (`internal/live`), the live tests, read-only against the run's fixtures. Each has a README, and `cmd/adp-remote/README.md` has the one-time setup and the on-demand commands.
 - **The agent updates the runner repository itself,** when a change needs its `adp-runner.yml` or its variables changed, after saying what will change and when. It pushes the workflow straight to the runner's default branch with git, with no PR, since a `gh` token without the `workflow` scope can't write workflow files, and sets variables with `gh variable`. When to copy it is in the README's [One-time setup](cmd/adp-remote/README.md#one-time-setup), step 2.
 

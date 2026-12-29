@@ -145,6 +145,8 @@ gh pr create --title "Adopt ADP" --body "Adds ADP's skills, its install script a
 
 ### 7. Pass the PRs that were already open
 
+**Skip this step if no PRs were open before step 6,** or if there are so few that you'd rather update each one's branch, with `gh pr update-branch <number>`.
+
 A PR that was open before step 6 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
 
 First, see which PRs it would pass, and which it skips and why. This writes nothing:
@@ -186,12 +188,12 @@ Do this only after the adoption PR merges. GitHub needs a recent run of the chec
 1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
 2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
 3. Select **Require status checks to pass**. Choose **Add checks**, type `adp-check`, and select it.
-4. The added check is labeled **GitHub Actions**, which is a menu. Open it and change it to **Any source**. If you leave it on **GitHub Actions**, the passes from step 7 don't count, and those PRs stay blocked.
+4. **Only if you posted passes in step 7,** change the check's source. The added check is labeled **GitHub Actions**, which is a menu: open it and select **Any source**. Otherwise the passes don't count, and those PRs stay blocked. If you posted none, leave it on **GitHub Actions**.
 5. Save the ruleset.
 
-A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source starts on **GitHub Actions** there too, so change it the same way. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source starts on **GitHub Actions** there too. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
-**To accept the check only from GitHub Actions,** wait until the PRs from before adoption have merged or closed, then change its source to **GitHub Actions**.
+**If you selected Any source,** you can change it back to **GitHub Actions** once the PRs from before adoption have merged or closed.
 
 ## After adopting
 

@@ -5,11 +5,8 @@
 # adp is the release this repository installs (#3's spec §2.7): the
 # committed skills in .agents/skills/ must be the ones `adp install` of this
 # version writes, so an upgrade moves this pin and reinstalls them in one
-# PR. The alias keeps where ADP is published here, out of the workflows.
-[tool_alias]
-adp = "github:smoyerx/adp"
-
+# PR.
 [tools]
 goreleaser = "2.20.3"
 shellcheck = "0.11.0"
-adp = "0.1.0-rc.8"
+"github:smoyerx/adp" = "0.1.0-rc.8"

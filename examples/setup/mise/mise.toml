@@ -1,0 +1,3 @@
+[tools]
+# The version must match the repository's ADP skills.
+"github:smoyerx/adp" = "0.1.0-rc.8"

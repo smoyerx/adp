@@ -24,6 +24,7 @@ import (
 // would stop the other tests' direct merges. Those tests cover a repository
 // with no queue, with the same workflow.
 func TestMergeQueueWithRequiredCheck(t *testing.T) {
+	t.Parallel() // with TestCheckRerunsAndRulesetGates, which uses the default branch
 	if testRepo.setup.Visibility != "PUBLIC" {
 		t.Skip("needs a public throwaway repository: GitHub has merge queues in an organization's private repositories only on Enterprise Cloud")
 	}

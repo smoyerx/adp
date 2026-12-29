@@ -58,9 +58,9 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Normal state** — A shape ADP defines exactly, with a status, and that skills act on. Everything else needs attention.
 
-**Old PR** — An open PR whose branch has no ADP skills, usually because it was opened before the repository adopted ADP. `adp pass-old-prs` posts a passing result for the ADP check on each one that changes none of the files ADP installs and has no `ADP-Ticket:` line. *Avoid:* stale PR, which says nobody is working on it.
-
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input.
+
+**Pre-ADP PR** — An open PR whose branch has no ADP skills, usually because it was opened before the repository adopted ADP. `adp pass-old-prs` posts a passing result for the ADP check on each one that changes none of the files ADP installs and has no `ADP-Ticket:` line. *Avoid:* old PR, except in the command's name; a pre-ADP PR can be recent. Also stale PR, which says nobody is working on it.
 
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug.
 

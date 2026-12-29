@@ -16,7 +16,7 @@ A solo developer or a very small team can update every PR. A medium or large tea
 ### Proposed outcome
 
 - **A PR that nobody touches after adoption needs no update.** The owner runs one command, once, and those PRs can merge.
-- **An old PR that gets more work needs one update.** Whoever is working on it merges the default branch into it, once, and the check's failure says so.
+- **A pre-ADP PR that gets more work needs one update.** Whoever is working on it merges the default branch into it, once, and the check's failure says so.
 - **The check still protects the default branch.** A PR that would leave it with skills that don't match the pinned `adp` still fails.
 
 This is narrower than #301's outcome, which says that nobody updates any of those PRs' branches. Updating the ones still being worked on avoids a fallback for every CI system and tool (§2.6).
@@ -42,9 +42,9 @@ None.
 
 ### 2.1 Which PRs qualify
 
-An **old PR** is an open PR whose branch, at its latest commit, has no ADP skills in `.agents/skills/`.
+A **pre-ADP PR** is an open PR whose branch, at its latest commit, has no ADP skills in `.agents/skills/`. The command's name says "old PRs" for short.
 
-An old PR **qualifies** for a pass when both of these also hold:
+A pre-ADP PR **qualifies** for a pass when both of these also hold:
 
 - **It changes none of the files ADP installs:** the ADP skills in `.agents/skills/`, their links in `.claude/skills/`, and `.adp/install.sh`. Adding or deleting one is a change. Merging a PR that changes none of them leaves the default branch's copies as they were.
 - **Its description has no `ADP-Ticket:` line,** valid or not. A PR with one is ADP work, which the check exists for.
@@ -90,7 +90,7 @@ Updating the branch once brings in the skills. From then on it's like any other 
 
 ### 2.4 `adp check` on a branch with no skills
 
-The check still fails such a PR. Its hint covers both reasons for having no skills: on a PR from before ADP was adopted, merge the default branch into it; if the repository hasn't adopted ADP yet, or the PR removed the skills, run `adp install` and commit what it writes.
+The check still fails such a PR. Its hint covers both reasons for having no skills: on a pre-ADP PR, merge the default branch into it; if the repository hasn't adopted ADP yet, or the PR removed the skills, run `adp install` and commit what it writes.
 
 What the check passes and fails doesn't change, and neither does the setup action.
 
@@ -99,12 +99,12 @@ What the check passes and fails doesn't change, and neither does the setup actio
 The adoption steps after the adoption PR merges become:
 
 1. **Pass the PRs that were already open:** run `adp pass-old-prs`, read the list, then run it with `--apply`. `adp-check` isn't required yet, so nothing is blocked meanwhile.
-2. **Make `adp-check` a required check, accepting it from any source.** If the rule accepts it only from GitHub Actions, the posted passes don't count. The step says what GitHub selects by default and what to select. It also says that an owner who wants only GitHub Actions accepted can change it once the old PRs have merged or closed.
+2. **Make `adp-check` a required check, accepting it from any source.** If the rule accepts it only from GitHub Actions, the posted passes don't count. The step says what GitHub selects by default and what to select. It also says that an owner who wants only GitHub Actions accepted can change it once the pre-ADP PRs have merged or closed.
 
 This replaces #288's spec §2.6, steps 7 and 8. The page also says:
 
-- **A team can wait between merging and requiring the check,** and announce the date, so that more old PRs merge first. It then runs the command just before requiring the check.
-- **An old PR that gets more work** needs the default branch merged into it, once, with the command to do it.
+- **A team can wait between merging and requiring the check,** and announce the date, so that more pre-ADP PRs merge first. It then runs the command just before requiring the check.
+- **A pre-ADP PR that gets more work** needs the default branch merged into it, once, with the command to do it.
 - **What that failure looks like in each setup.** The job can fail before `adp check` runs, such as when the setup action finds no skills or a tool finds no pin for `adp`. A CI system that reads its configuration from the PR's branch may not run at all. The answer is the same in each case.
 
 ### 2.6 Out of scope
@@ -117,7 +117,7 @@ This replaces #288's spec §2.6, steps 7 and 8. The page also says:
 
 ### 2.7 `adp.md` and the glossary
 
-This spec PR amends both. `docs/adp.md` §7 (Packaging) names the command as the one write that no skill makes, and §8 (Setup checklist) puts running it before requiring the check. The glossary gains *Old PR*, and its *Write command* and *Apply run* entries cover the command.
+This spec PR amends both. `docs/adp.md` §7 (Packaging) names the command as the one write that no skill makes, and §8 (Setup checklist) puts running it before requiring the check. The glossary gains *Pre-ADP PR*, and its *Write command* and *Apply run* entries cover the command.
 
 ## 3. Scenarios
 
@@ -163,11 +163,11 @@ Each row runs `adp pass-old-prs --apply`.
 
 | Id | Given | Action | Expect | Checked by |
 |---|---|---|---|---|
-| G1 | A PR whose branch has no ADP skills | `adp check` | Fails, as today; the hint says to merge the default branch into a PR from before adoption | Test |
+| G1 | A PR whose branch has no ADP skills | `adp check` | Fails, as today; the hint says to merge the default branch into a pre-ADP PR | Test |
 | G2 | `adp-check` is required from any source; an untouched PR has no result | Post a successful `adp-check` status on its latest commit | The PR goes from blocked to mergeable | Contract |
 | G3 | As G2, with the status posted | A failed `adp-check` check run on the same commit | The PR is blocked | Contract |
 | G4 | A separate repository with an open PR, before it adopts ADP | Follow `docs/install.md`'s steps from adopting to requiring the check, leaving the PR untouched | The PR can merge | Run |
-| G5 | G4, with another untouched old PR that has a posted pass | Push a commit to it, then update its branch | The check fails after the push, and passes after the update | Run |
+| G5 | G4, with another untouched pre-ADP PR that has a posted pass | Push a commit to it, then update its branch | The check fails after the push, and passes after the update | Run |
 | G6 | `docs/install.md` | Read the adoption steps | They cover §2.5, with exact commands, and cite nothing internal to ADP | Review |
 
 G4 and G5 use a published release and an owner's settings, so they're run by hand. That's a gap to close by ADP v1.

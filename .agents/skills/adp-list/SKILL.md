@@ -4,23 +4,23 @@ description: "Shows ADP status, read-only: the open work and what needs attentio
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.7"
+  adp-version: "0.1.0-rc.8"
 ---
 
 # adp-list
 
 Answers ADP status questions with `adp list`, and presents the answer. Read-only: it never writes to GitHub, never edits a file, and never runs a command that does.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.7**.
+This skill requires the `adp` CLI at version **0.1.0-rc.8**.
 
 ## 1. Pick the form
 
 | Asked about | Run |
 |---|---|
-| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.7` |
-| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.7` |
-| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.7` |
-| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.7` (`.` is the root `docs/adr/`) |
+| The open work, or what needs attention | `adp list --json --skill-version 0.1.0-rc.8` |
+| One issue, ticket or change, by number | `adp list <N> --json --skill-version 0.1.0-rc.8` |
+| Only the current changes, and where their folders are | `adp list --changes --json --skill-version 0.1.0-rc.8` |
+| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version 0.1.0-rc.8` (`.` is the root `docs/adr/`) |
 
 A request that names no number and isn't about ADRs gets the overview. `<N>` may have a leading `#`.
 

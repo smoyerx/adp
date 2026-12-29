@@ -4,14 +4,14 @@ description: Opens a pull request that names its ADP ticket, for work no other a
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.7"
+  adp-version: "0.1.0-rc.8"
 ---
 
 # adp-pr
 
 Opens one PR for work that's already on a branch, naming the ticket it belongs to. It opens the PR only through `adp pr`, which writes the PR's `ADP-Ticket:` field and refuses a PR that would break ADP's rules. It never writes the work: an amendment, a fix or a chore is done before this skill opens its PR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.7**.
+This skill requires the `adp` CLI at version **0.1.0-rc.8**.
 
 **Another skill's PR.** If an adp-* skill that opens its own PR is running in this session, such as `adp-implement` at its PR step, follow that skill's step instead, and stop here. Its hand-off depends on it.
 
@@ -19,7 +19,7 @@ This skill requires the `adp` CLI at version **0.1.0-rc.7**.
 
 Choose `--ticket` by what the PR does, following [Which ticket the PR names](references/pull-requests.md#1-which-ticket-the-pr-names). Take the number from the conversation, or from the branch name, which is often `<N>-<kind>` ([Name a new branch](references/branches.md#2-name-a-new-branch)).
 
-For a number, run `adp list <N> --json --skill-version 0.1.0-rc.7`, following [Calling the CLI](references/cli.md#calling-the-cli), and check that its `kind` fits the row for what the PR does: a change ticket for a spec or design amendment, a quickfix ticket for a quickfix's amendment, a slice or quickfix ticket for an implementation. On an `error`, follow [Errors](references/cli.md#errors).
+For a number, run `adp list <N> --json --skill-version 0.1.0-rc.8`, following [Calling the CLI](references/cli.md#calling-the-cli), and check that its `kind` fits the row for what the PR does: a change ticket for a spec or design amendment, a quickfix ticket for a quickfix's amendment, a slice or quickfix ticket for an implementation. On an `error`, follow [Errors](references/cli.md#errors).
 
 Ask the developer when the ticket is unclear, when its kind doesn't fit the row, or when the issue is closed. Use `none` only for work nobody needs to track: anything that needs tracking gets a ticket.
 

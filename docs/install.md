@@ -124,7 +124,7 @@ adp install --claude
 
 ### 5. Add the CI workflow
 
-Add the workflow for your setup from [CI](#ci), as `.github/workflows/adp-check.yml`. [Why to require the check](#why-to-require-the-check) says what you risk without it.
+Add the workflow for your setup from [CI](#ci), as `.github/workflows/adp-check.yml`. [Why to require the check](#why-to-require-the-check) says what you risk without it. If you don't use GitHub Actions, see [Running the check without GitHub Actions](#running-the-check-without-github-actions) instead.
 
 ### 6. Merge it all as one PR
 
@@ -147,7 +147,7 @@ gh pr create --title "Adopt ADP" --body "Adds ADP's skills, its install script a
 
 **Skip this step if no PRs were open before step 6,** or if there are so few that you'd rather update each one's branch, with `gh pr update-branch <number>`.
 
-A PR that was open before step 6 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. It works the same with any CI system. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
+A PR that was open before step 6 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
 
 First, see which PRs it would pass, and which it skips and why. This writes nothing:
 
@@ -179,7 +179,6 @@ The failure looks different in each setup, but the answer is the same:
 
 - **With the setup action,** the job fails before `adp check` runs, saying that it "has no ADP skills to read the version from".
 - **With mise, or another tool that pins `adp`,** the job fails because the branch has no pin for `adp`.
-- **With another CI system,** the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result.
 
 ### 8. Make `adp-check` a required check
 
@@ -192,7 +191,7 @@ In the repository's settings on GitHub, add `adp-check` as a required status che
 - **If you posted passes in step 7,** change the source to any source. The passes don't come from GitHub Actions, so otherwise they don't count, and those PRs stay blocked. You can change it back once those PRs have merged or closed.
 - **If you didn't,** keep GitHub Actions as the source.
 
-With another CI system, the default source may differ, but the choice is the same: any source if you posted passes, and otherwise the default.
+If the check runs elsewhere, see [Running the check without GitHub Actions](#running-the-check-without-github-actions).
 
 In a private repository, required checks need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
@@ -365,9 +364,13 @@ jobs:
 
 With another tool that pins `adp`, replace the two `uses:` steps with that tool's own.
 
-### Other CI systems
+### Running the check without GitHub Actions
 
-In a job that runs for each pull request, with the PR's head checked out and `gh` installed, set `GH_TOKEN` to a token that can only read the repository's contents, pull requests and issues. Then run:
+ADP provides and tests only the GitHub Actions workflows above. But `adp check` is an ordinary command that reads the PR from GitHub, so another CI system can run it.
+
+**Run it when a PR is opened, on every push to it, and when its title or description is edited.** The check reads both. If your system runs only on pushes, an edit can leave an old pass in place, so start the check again by hand after one.
+
+In a job with the PR's head checked out and `gh` installed, set `GH_TOKEN` to a token that can only read the repository's contents, pull requests and issues. Then run:
 
 ```bash
 .adp/install.sh --dir "$HOME/adp-bin"
@@ -375,6 +378,11 @@ In a job that runs for each pull request, with the PR's head checked out and `gh
 ```
 
 It exits 1 when the check fails. Report the result to GitHub under the name `adp-check`. This runs the PR's own copy of the script, which the PR can edit, so give the job no other credentials.
+
+Two of the steps for adopting differ:
+
+- **[Pass the PRs that were already open](#7-pass-the-prs-that-were-already-open):** when one of these PRs gets a new push, the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result. The answer is the same: update the branch once.
+- **[Make `adp-check` a required check](#8-make-adp-check-a-required-check):** the default source may not be GitHub Actions, but the choice is the same. Accept any source if you posted passes, and otherwise keep the default.
 
 ### What a PR can change
 

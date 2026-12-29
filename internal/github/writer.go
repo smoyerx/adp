@@ -1,10 +1,13 @@
 package github
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	"github.com/cli/go-gh/v2/pkg/api"
@@ -15,9 +18,11 @@ import (
 // Writer makes ADP's writes to one repository with GraphQL mutations, in
 // ADP's terms (#32's design, The GitHub writer). It looks up the node ids a
 // write needs in one query before the write's mutation, and keeps them for
-// later writes.
+// later writes. PostStatus alone is a REST request, since GitHub has no
+// mutation for it.
 type Writer struct {
 	client Client
+	rest   RESTClient
 	owner  string
 	name   string
 
@@ -27,9 +32,10 @@ type Writer struct {
 	issues   map[int]string    // issue number → node id
 }
 
-// NewWriter returns a writer for owner/name.
-func NewWriter(client Client, owner, name string) *Writer {
-	return &Writer{client: client, owner: owner, name: name, labels: map[string]string{}, issues: map[int]string{}}
+// NewWriter returns a writer for owner/name. The REST client must ask for
+// JSON.
+func NewWriter(client Client, rest RESTClient, owner, name string) *Writer {
+	return &Writer{client: client, rest: rest, owner: owner, name: name, labels: map[string]string{}, issues: map[int]string{}}
 }
 
 // lookupRepo reads the repository's id, unless it is already known.
@@ -361,4 +367,35 @@ func (w *Writer) CreatePR(ctx context.Context, _ model.Repo, pr model.NewPR) (mo
 		return model.PRRef{}, errors.New("opening a PR on GitHub: no PR number in the response")
 	}
 	return model.PRRef{Number: out.Number, URL: out.URL}, nil
+}
+
+// PostStatus posts a successful commit status with a name and a description
+// on a commit of this repository (#301's design, Posting a pass). GitHub
+// answers a login without access with a 403 or a 404, so both say what
+// access it needs; a rate limit's 403 keeps GitHub's own message.
+func (w *Writer) PostStatus(ctx context.Context, _ model.Repo, commit, name, description string) error {
+	body, err := json.Marshal(map[string]string{"state": "success", "context": name, "description": description})
+	if err != nil {
+		return err
+	}
+	what := fmt.Sprintf("posting %s on commit %s", name, commit)
+	resp, err := w.rest.RequestWithContext(ctx, http.MethodPost,
+		fmt.Sprintf("repos/%s/%s/statuses/%s", w.owner, w.name, url.PathEscape(commit)), bytes.NewReader(body))
+	if err == nil {
+		return resp.Body.Close()
+	}
+	var httpErr *api.HTTPError
+	if errors.As(err, &httpErr) && !rateLimited(httpErr) &&
+		(httpErr.StatusCode == http.StatusForbidden || httpErr.StatusCode == http.StatusNotFound) {
+		return fmt.Errorf("GitHub refused the write (%s), which needs write access to the repository: %w", what, err)
+	}
+	return fmt.Errorf("%s on GitHub: %w", what, err)
+}
+
+// rateLimited reports whether a 403 is one of GitHub's rate limits, by its
+// headers or, for a secondary limit that sends none, its message.
+func rateLimited(e *api.HTTPError) bool {
+	return e.StatusCode == http.StatusForbidden && (e.Headers.Get("Retry-After") != "" ||
+		e.Headers.Get("X-Ratelimit-Remaining") == "0" ||
+		strings.Contains(strings.ToLower(e.Message), "rate limit"))
 }

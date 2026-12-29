@@ -67,12 +67,20 @@ func TestHeadingAnchorsEdgeCases(t *testing.T) {
 // restClient answers one REST request.
 type restClient struct {
 	method, path string
+	sent         string // the request's body
 	body         string
 	err          error
 }
 
-func (c *restClient) RequestWithContext(_ context.Context, method, path string, _ io.Reader) (*http.Response, error) {
+func (c *restClient) RequestWithContext(_ context.Context, method, path string, body io.Reader) (*http.Response, error) {
 	c.method, c.path = method, path
+	if body != nil {
+		sent, err := io.ReadAll(body)
+		if err != nil {
+			return nil, err
+		}
+		c.sent = string(sent)
+	}
 	if c.err != nil {
 		return nil, c.err
 	}

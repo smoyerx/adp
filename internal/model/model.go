@@ -234,6 +234,9 @@ type Writer interface {
 	Comment(ctx context.Context, repo Repo, issue int, body string) error
 	// CreatePR opens a pull request, for adp pr.
 	CreatePR(ctx context.Context, repo Repo, pr NewPR) (PRRef, error)
+	// PostStatus posts a successful commit status with a name and a
+	// description on a commit.
+	PostStatus(ctx context.Context, repo Repo, commit, name, description string) error
 }
 
 // NewIssue is an issue for CreateIssue to create.

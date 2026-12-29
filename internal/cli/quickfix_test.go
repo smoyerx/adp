@@ -76,6 +76,11 @@ func (f *fake) Assign(_ context.Context, _ model.Repo, n int) error {
 	return nil
 }
 
+// PostStatus records the status; no command posts one yet.
+func (f *fake) PostStatus(_ context.Context, _ model.Repo, commit, name, description string) error {
+	return f.record(fmt.Sprintf("status %s on %s|%s", name, commit, description))
+}
+
 // writeWant is what a write row expects.
 type writeWant struct {
 	plan    []string    // run first, as the write plan the apply follows; it must have writes

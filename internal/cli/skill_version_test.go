@@ -93,6 +93,9 @@ func (r refusing) Comment(context.Context, model.Repo, int, string) error {
 func (r refusing) CreatePR(context.Context, model.Repo, model.NewPR) (model.PRRef, error) {
 	return model.PRRef{}, r.wrote("CreatePR")
 }
+func (r refusing) PostStatus(context.Context, model.Repo, string, string, string) error {
+	return r.wrote("PostStatus")
+}
 
 const otherVersion = "9.9.9"
 

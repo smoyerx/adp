@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
 	"strings"
 	"testing"
@@ -46,7 +47,7 @@ func TestCreateIssueOneLookupOneMutation(t *testing.T) {
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
 	}}
-	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
+	n, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
 	if err != nil || n != 31 {
 		t.Fatalf("got %d, %v; want 31", n, err)
 	}
@@ -73,7 +74,7 @@ func TestAddLabel(t *testing.T) {
 		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I30"}}}`},
 		{match: "addLabelsToLabelable", data: `{"addLabelsToLabelable":{"clientMutationId":null}}`},
 	}}
-	if err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix); err != nil {
+	if err := NewWriter(c, nil, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"mutation", `"labelableId":"I30"`, `"labelIds":["L1"]`} {
@@ -93,7 +94,7 @@ func TestLookupIsCached(t *testing.T) {
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":32}}}`},
 	}}
-	w := NewWriter(c, "o", "r")
+	w := NewWriter(c, nil, "o", "r")
 	for _, want := range []int{31, 32} {
 		if n, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix}); err != nil || n != want {
 			t.Fatalf("got %d, %v; want %d", n, err, want)
@@ -109,7 +110,7 @@ func TestM1MissingLabel(t *testing.T) {
 			c := &writeClient{t: t, answers: []fakeResponse{
 				{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
 			}}
-			_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: label})
+			_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: label})
 			if err == nil || !strings.Contains(err.Error(), "the label "+label+" doesn't exist") || !strings.Contains(err.Error(), "`gh label create "+label+" --repo o/r`") {
 				t.Fatalf("err = %v, want one naming the label and the command that creates it", err)
 			}
@@ -125,7 +126,7 @@ func TestMissingIssue(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":null}}`, err: notFound},
 	}}
-	err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 99, model.LabelQuickfix)
+	err := NewWriter(c, nil, "o", "r").AddLabel(context.Background(), repo, 99, model.LabelQuickfix)
 	var nie *model.NotIssueError
 	if !errors.As(err, &nie) || nie.Number != 99 {
 		t.Fatalf("err = %v, want a NotIssueError for #99", err)
@@ -144,7 +145,7 @@ func TestRefusedWrite(t *testing.T) {
 				{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I30"}}}`},
 				{match: "addLabelsToLabelable", err: refusal},
 			}}
-			err := NewWriter(c, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix)
+			err := NewWriter(c, nil, "o", "r").AddLabel(context.Background(), repo, 30, model.LabelQuickfix)
 			if err == nil || !strings.Contains(err.Error(), "GitHub refused the write") {
 				t.Fatalf("err = %v, want GitHub refused the write", err)
 			}
@@ -157,7 +158,7 @@ func TestOtherWriteError(t *testing.T) {
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
 		{match: "createIssue", err: errors.New("boom")},
 	}}
-	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
+	_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
 	if err == nil || !strings.Contains(err.Error(), "boom") || strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err = %v", err)
 	}
@@ -171,7 +172,7 @@ func TestCreatePR(t *testing.T) {
 		{match: "createPullRequest", data: `{"createPullRequest":{"pullRequest":{"number":45,"url":"https://github.com/o/r/pull/45"}}}`},
 	}}
 	pr := model.NewPR{Base: "main", Head: "work", Title: "T", Body: "## Metadata\nADP-Ticket: #11\n", Draft: true}
-	got, err := NewWriter(c, "o", "r").CreatePR(context.Background(), repo, pr)
+	got, err := NewWriter(c, nil, "o", "r").CreatePR(context.Background(), repo, pr)
 	if err != nil || got != (model.PRRef{Number: 45, URL: "https://github.com/o/r/pull/45"}) {
 		t.Fatalf("got %+v, %v", got, err)
 	}
@@ -191,7 +192,7 @@ func TestCreatePRRefused(t *testing.T) {
 		{match: `{ id }`, data: `{"repository":{"id":"R1"}}`},
 		{match: "createPullRequest", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
 	}}
-	_, err := NewWriter(c, "o", "r").CreatePR(context.Background(), repo, model.NewPR{Base: "main", Head: "work", Title: "T"})
+	_, err := NewWriter(c, nil, "o", "r").CreatePR(context.Background(), repo, model.NewPR{Base: "main", Head: "work", Title: "T"})
 	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (opening a PR from work)") {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
 	}
@@ -205,7 +206,7 @@ func TestAssign(t *testing.T) {
 		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
 		{match: "addAssigneesToAssignable", data: `{"addAssigneesToAssignable":{"clientMutationId":null}}`},
 	}}
-	if err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 11); err != nil {
+	if err := NewWriter(c, nil, "o", "r").Assign(context.Background(), repo, 11); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.sent) != 2 || strings.Contains(c.sent[0], "mutation") || !strings.Contains(c.sent[0], `"number":11`) {
@@ -225,7 +226,7 @@ func TestAssignUser(t *testing.T) {
 		{match: `user(login: $login) { id }`, data: `{"user":{"id":"U7"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
 		{match: "addAssigneesToAssignable", data: `{"addAssigneesToAssignable":{"clientMutationId":null}}`},
 	}}
-	if err := NewWriter(c, "o", "r").AssignUser(context.Background(), 11, "machine"); err != nil {
+	if err := NewWriter(c, nil, "o", "r").AssignUser(context.Background(), 11, "machine"); err != nil {
 		t.Fatal(err)
 	}
 	if len(c.sent) != 2 || strings.Contains(c.sent[0], "viewer") || !strings.Contains(c.sent[0], `"login":"machine"`) || !strings.Contains(c.sent[0], `"number":11`) {
@@ -243,7 +244,7 @@ func TestAssignUserUnknownLogin(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `user(login: $login)`, data: `{"user":null,"repository":{"id":"R1","issue":{"id":"I11"}}}`, err: notFound},
 	}}
-	err := NewWriter(c, "o", "r").AssignUser(context.Background(), 11, "nobody")
+	err := NewWriter(c, nil, "o", "r").AssignUser(context.Background(), 11, "nobody")
 	if err == nil || !strings.Contains(err.Error(), "nobody") {
 		t.Fatalf("err = %v, want one naming the login", err)
 	}
@@ -254,7 +255,7 @@ func TestAssignMissingIssue(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":null}}`, err: notFound},
 	}}
-	err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 99)
+	err := NewWriter(c, nil, "o", "r").Assign(context.Background(), repo, 99)
 	var nie *model.NotIssueError
 	if !errors.As(err, &nie) || nie.Number != 99 {
 		t.Fatalf("err = %v, want a NotIssueError for #99", err)
@@ -267,7 +268,7 @@ func TestAssignRefused(t *testing.T) {
 		{match: `viewer { id }`, data: `{"viewer":{"id":"U1"},"repository":{"id":"R1","issue":{"id":"I11"}}}`},
 		{match: "addAssigneesToAssignable", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
 	}}
-	err := NewWriter(c, "o", "r").Assign(context.Background(), repo, 11)
+	err := NewWriter(c, nil, "o", "r").Assign(context.Background(), repo, 11)
 	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (assigning the current user to #11)") {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
 	}
@@ -279,7 +280,7 @@ func TestCloseThenCommentShareOneLookup(t *testing.T) {
 		{match: "closeIssue", data: `{"closeIssue":{"clientMutationId":null}}`},
 		{match: "addComment", data: `{"addComment":{"clientMutationId":null}}`},
 	}}
-	w := NewWriter(c, "o", "r")
+	w := NewWriter(c, nil, "o", "r")
 	if err := w.Close(context.Background(), repo, 10, model.CloseCompleted); err != nil {
 		t.Fatal(err)
 	}
@@ -306,7 +307,7 @@ func TestCloseNotPlanned(t *testing.T) {
 		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I11"}}}`},
 		{match: "closeIssue", data: `{"closeIssue":{"clientMutationId":null}}`},
 	}}
-	if err := NewWriter(c, "o", "r").Close(context.Background(), repo, 11, model.CloseNotPlanned); err != nil {
+	if err := NewWriter(c, nil, "o", "r").Close(context.Background(), repo, 11, model.CloseNotPlanned); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(c.sent[1], `"stateReason":"NOT_PLANNED"`) {
@@ -319,7 +320,7 @@ func TestCloseMissingIssue(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":null}}`, err: notFound},
 	}}
-	err := NewWriter(c, "o", "r").Close(context.Background(), repo, 99, model.CloseCompleted)
+	err := NewWriter(c, nil, "o", "r").Close(context.Background(), repo, 99, model.CloseCompleted)
 	var nie *model.NotIssueError
 	if !errors.As(err, &nie) || nie.Number != 99 {
 		t.Fatalf("err = %v, want a NotIssueError for #99", err)
@@ -331,7 +332,7 @@ func TestCloseRefused(t *testing.T) {
 		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I11"}}}`},
 		{match: "closeIssue", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
 	}}
-	err := NewWriter(c, "o", "r").Close(context.Background(), repo, 11, model.CloseCompleted)
+	err := NewWriter(c, nil, "o", "r").Close(context.Background(), repo, 11, model.CloseCompleted)
 	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (closing #11 as completed)") {
 		t.Fatalf("err = %v, want GitHub refused the write", err)
 	}
@@ -344,7 +345,7 @@ func TestCreateIssueWithParent(t *testing.T) {
 		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","issue":{"id":"I10"}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
 	}}
-	n, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Parent: 10})
+	n, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Parent: 10})
 	if err != nil || n != 13 {
 		t.Fatalf("got %d, %v; want 13", n, err)
 	}
@@ -370,7 +371,7 @@ func TestCreateIssueWithLabelAndParent(t *testing.T) {
 		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I10"}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
 	}}
-	if _, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix, Parent: 10}); err != nil {
+	if _, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix, Parent: 10}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(c.sent[0], `issue(number: $number)`) {
@@ -388,7 +389,7 @@ func TestCreateIssueMissingParent(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
 		{match: `issue(number: $number)`, data: `{"repository":{"id":"R1","issue":null}}`, err: notFound},
 	}}
-	_, err := NewWriter(c, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Parent: 99})
+	_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Parent: 99})
 	var notIssue *model.NotIssueError
 	if !errors.As(err, &notIssue) || notIssue.Number != 99 {
 		t.Fatalf("err = %v, want #99 isn't an issue", err)
@@ -404,7 +405,7 @@ func TestAddBlockedBy(t *testing.T) {
 		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I12"}}}`},
 		{match: "addBlockedBy", data: `{"addBlockedBy":{"clientMutationId":null}}`},
 	}}
-	w := NewWriter(c, "o", "r")
+	w := NewWriter(c, nil, "o", "r")
 	if _, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Parent: 10}); err != nil {
 		t.Fatal(err)
 	}
@@ -427,8 +428,61 @@ func TestAddBlockedByRefused(t *testing.T) {
 		{match: `issue(number: $number) { id }`, data: `{"repository":{"issue":{"id":"I12"}}}`},
 		{match: "addBlockedBy", err: &api.GraphQLError{Errors: []api.GraphQLErrorItem{{Type: "FORBIDDEN", Message: "no"}}}},
 	}}
-	err := NewWriter(c, "o", "r").AddBlockedBy(context.Background(), repo, 13, 12)
+	err := NewWriter(c, nil, "o", "r").AddBlockedBy(context.Background(), repo, 13, 12)
 	if err == nil || !strings.Contains(err.Error(), "GitHub refused the write (marking #13 as blocked by #12)") {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// PostStatus is one REST request, to the commit's statuses, with no lookup.
+func TestPostStatus(t *testing.T) {
+	c := &restClient{body: `{"id":1,"state":"success"}`}
+	if err := NewWriter(&writeClient{t: t}, c, "o", "r").PostStatus(context.Background(), repo, "abc123", "adp-check", "Why it passes"); err != nil {
+		t.Fatal(err)
+	}
+	if c.method != "POST" || c.path != "repos/o/r/statuses/abc123" {
+		t.Errorf("sent %s %s", c.method, c.path)
+	}
+	var got map[string]string
+	if err := json.Unmarshal([]byte(c.sent), &got); err != nil {
+		t.Fatalf("body %q: %v", c.sent, err)
+	}
+	want := map[string]string{"state": "success", "context": "adp-check", "description": "Why it passes"}
+	if !maps.Equal(got, want) {
+		t.Errorf("body = %v, want %v", got, want)
+	}
+}
+
+// GitHub refuses a login without access with a 403 or a 404, which say what
+// access posting needs. A rate limit's 403, and any other failure, don't.
+func TestPostStatusFails(t *testing.T) {
+	const access = "needs write access to the repository"
+	for _, tt := range []struct {
+		name    string
+		err     error
+		message string
+		refused bool
+	}{
+		{"403", &api.HTTPError{StatusCode: 403, Message: "Resource not accessible"}, "Resource not accessible", true},
+		{"404", &api.HTTPError{StatusCode: 404, Message: "Not Found"}, "Not Found", true},
+		{"primary rate limit", &api.HTTPError{StatusCode: 403, Message: "Slow down",
+			Headers: http.Header{"X-Ratelimit-Remaining": {"0"}}}, "Slow down", false},
+		{"secondary rate limit", &api.HTTPError{StatusCode: 403, Message: "Slow down",
+			Headers: http.Header{"Retry-After": {"60"}}}, "Slow down", false},
+		{"rate limit by its message", &api.HTTPError{StatusCode: 403,
+			Message: "You have exceeded a secondary rate limit"}, "You have exceeded a secondary rate limit", false},
+		{"422", &api.HTTPError{StatusCode: 422, Message: "No commit found for SHA: abc123"}, "No commit found", false},
+		{"no response", errors.New("boom"), "boom", false},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			err := NewWriter(&writeClient{t: t}, &restClient{err: tt.err}, "o", "r").PostStatus(context.Background(), repo, "abc123", "adp-check", "d")
+			if err == nil || !errors.Is(err, tt.err) || !strings.Contains(err.Error(), tt.message) ||
+				!strings.Contains(err.Error(), "posting adp-check on commit abc123") {
+				t.Fatalf("err = %v, want one naming the write, with GitHub's message %q", err, tt.message)
+			}
+			if got := strings.Contains(err.Error(), access); got != tt.refused {
+				t.Errorf("err = %v; says it %s: %v, want %v", err, access, got, tt.refused)
+			}
+		})
 	}
 }

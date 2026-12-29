@@ -1,9 +1,10 @@
-# Lints the repository's Markdown, with the markdownlint-cli2 that the root
-# mise.toml pins and the rules in .markdownlint-cli2.yaml. It lints every
-# file, not only the PR's, since a change to the rules or the pin can fail
-# any of them. It's separate from adp-test.yml, which skips PRs that change
-# only documentation. It isn't a required check: GitHub leaves one pending
-# on a PR whose files the paths below leave out.
+# Lints the repository's Markdown and its GitHub Actions workflows, with the
+# linters that the root mise.toml pins: markdownlint-cli2, with the rules in
+# .markdownlint-cli2.yaml, and actionlint. It lints every file, not only the
+# PR's, since a change to the rules or a pin can fail any of them. It's
+# separate from adp-test.yml, which skips PRs that change only
+# documentation. It isn't a required check: GitHub leaves one pending on a
+# PR whose files the paths below leave out.
 name: adp-lint
 
 on:
@@ -12,7 +13,10 @@ on:
       - "**/*.md"
       - "**/.markdownlint-cli2.yaml"
       - "mise.toml"
-      - ".github/workflows/adp-lint.yml"
+      - ".github/workflows/**"
+      - "examples/ci/**"
+      - "cmd/adp-remote/adp-runner.yml"
+      - "internal/remote/assets/.github/workflows/**"
 
 permissions:
   contents: read
@@ -30,3 +34,21 @@ jobs:
           install_args: node npm:markdownlint-cli2
       - name: Lint the Markdown
         run: markdownlint-cli2 "**/*.md"
+  workflows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          # actionlint runs shellcheck on each run: script, and skips that
+          # without saying so when shellcheck isn't installed.
+          install_args: actionlint shellcheck
+      # actionlint finds only .github/workflows/ itself, so the paths name
+      # the workflows kept elsewhere too.
+      - name: Lint the workflows
+        run: >-
+          actionlint .github/workflows/*.yml examples/ci/*/*.yml
+          cmd/adp-remote/adp-runner.yml
+          internal/remote/assets/.github/workflows/*.yml

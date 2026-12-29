@@ -116,9 +116,11 @@ jobs:
               esac
             done
           fi
-          echo "suites=$suites" >> "$GITHUB_OUTPUT"
-          echo "runner_owner=${RUNNER%%/*}" >> "$GITHUB_OUTPUT"
-          echo "runner_name=${RUNNER#*/}" >> "$GITHUB_OUTPUT"
+          {
+            echo "suites=$suites"
+            echo "runner_owner=${RUNNER%%/*}"
+            echo "runner_name=${RUNNER#*/}"
+          } >> "$GITHUB_OUTPUT"
       # On a PR, each suite runs only if the PR changes its paths; the others
       # are posted as "Not needed". The paths come from the PR's files, not
       # on.pull_request.paths, which can't post a check when it doesn't run.
@@ -164,6 +166,8 @@ jobs:
           GH_TOKEN: ${{ steps.checks.outputs.token }}
           SKIP: ${{ steps.pr.outputs.skip }}
         run: |
+          # The backticks are Markdown, for the check's summary.
+          # shellcheck disable=SC2016
           for s in $SKIP; do
             case "$s" in
               contract) paths='`internal/contract/**`' ;;

@@ -33,6 +33,8 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 ```bash
 go vet ./... && go test ./...                        # offline; what adp-test.yml runs
 shellcheck install.sh .github/scripts/*.sh           # adp-test.yml runs this too
+# adp-lint.yml runs this; it also runs shellcheck on the workflows' scripts
+actionlint .github/workflows/*.yml examples/ci/*/*.yml cmd/adp-remote/adp-runner.yml internal/remote/assets/.github/workflows/*.yml
 ```
 
 - **This repository uses ADP from a release, like any other** (#3's spec §2.7). The skills in the root `.agents/skills/adp-*/`, with their links in `.claude/skills/`, and `.adp/install.sh` are what `adp install` of that release wrote, and the `adp` on PATH is the version the root `mise.toml` pins. Never build `adp` onto PATH, and never edit the installed skills or script: `adp-check` fails a PR whose copies differ from the release's. Edit `skills/`, `references/` and the root `install.sh`; the change reaches the installed copies with the next release, as an upgrade PR (`docs/install.md`, Upgrading).

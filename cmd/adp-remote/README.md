@@ -82,6 +82,7 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Contents | Read and write | push the first commit and the live tests' fixtures; the contract suite's branches, files and merges |
     | Issues | Read and write | the suites' issues, labels and assignments |
     | Pull requests | Read and write | the contract suite's PRs, and the live tests' fixture PR |
+    | Commit statuses | Read and write | post the contract suite's `adp-check` commit statuses |
     | Workflows | Read and write | push the stub `adp-check` workflow |
     | Actions | Read | list the stub `adp-check`'s runs |
     | Metadata | Read | required by GitHub |

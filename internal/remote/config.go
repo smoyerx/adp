@@ -97,6 +97,7 @@ var RunnerPermissions = map[string]string{
 	"contents":       "write",
 	"issues":         "write",
 	"pull_requests":  "write",
+	"statuses":       "write",
 	"workflows":      "write",
 	"actions":        "read",
 	"metadata":       "read",

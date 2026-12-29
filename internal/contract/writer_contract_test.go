@@ -21,7 +21,7 @@ import (
 // together (#32's design, GitHub seam).
 
 func newWriter(rec *recorder) *github.Writer {
-	return github.NewWriter(rec, testRepo.repo.Owner, testRepo.repo.Name)
+	return github.NewWriter(rec, testRepo.rest, testRepo.repo.Owner, testRepo.repo.Name)
 }
 
 func mutations(rec *recorder) int {

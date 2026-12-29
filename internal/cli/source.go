@@ -78,7 +78,7 @@ func (s *source) connect(ctx context.Context, r repository.Repository) (model.Re
 		return model.Repo{}, fmt.Errorf("can't set up a GitHub client for %s: %w", r.Host, err)
 	}
 	s.reader = github.NewReader(client, r.Owner, r.Name)
-	s.writer = github.NewWriter(client, r.Owner, r.Name)
+	s.writer = github.NewWriter(client, s.api, r.Owner, r.Name)
 	branch, oid, err := s.reader.Repo(ctx)
 	if err != nil {
 		return model.Repo{}, err
@@ -225,4 +225,12 @@ func (w writer) CreatePR(ctx context.Context, repo model.Repo, pr model.NewPR) (
 		return model.PRRef{}, err
 	}
 	return c.CreatePR(ctx, repo, pr)
+}
+
+func (w writer) PostStatus(ctx context.Context, repo model.Repo, commit, name, description string) error {
+	c, err := w.client()
+	if err != nil {
+		return err
+	}
+	return c.PostStatus(ctx, repo, commit, name, description)
 }

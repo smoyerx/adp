@@ -199,6 +199,10 @@ func (r *recorder) CreatePR(_ context.Context, _ model.Repo, pr model.NewPR) (mo
 	return model.PRRef{}, r.call("pr " + pr.Head)
 }
 
+func (r *recorder) PostStatus(_ context.Context, _ model.Repo, commit, name, _ string) error {
+	return r.call("status " + name + " on " + commit)
+}
+
 func TestApplyOrderAndResult(t *testing.T) {
 	w := &recorder{}
 	writes := []Write{{Op: OpLabel, Issue: 30, Label: "x"}, {Op: OpCreate, Label: "y", Title: "T"}}

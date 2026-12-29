@@ -18,7 +18,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket, or that changes a founding document for a quickfix, naming the quickfix ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement` opens one first when its plan finds a gap in the spec, the design or a founding document. A design amendment that adds slices is followed by a `tickets` run.
 
-**Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. *Avoid:* execute, commit; commit is git's.
+**Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. `adp pass-old-prs` alone names no writes: its apply run makes every write its rule gives at that moment. *Avoid:* execute, commit; commit is git's.
 
 **Blocked-by dependency** — GitHub's native link saying one issue is blocked by another. `tickets` writes one for each blocker of a slice it creates a ticket for, so GitHub's own views show the order, and never refreshes or removes it. ADP never reads it: a slice's blockers come from `Blocked by:` in `design.md`. *Avoid:* blocker, which is a slice.
 
@@ -58,6 +58,8 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Normal state** — A shape ADP defines exactly, with a status, and that skills act on. Everything else needs attention.
 
+**Old PR** — An open PR whose branch has no ADP skills, usually because it was opened before the repository adopted ADP. `adp pass-old-prs` posts a passing result for the ADP check on each one that changes none of the files ADP installs and has no `ADP-Ticket:` line. *Avoid:* stale PR, which says nobody is working on it.
+
 **Outside ADP** — An issue that isn't a change, slice or quickfix ticket, and doesn't have a shape that needs attention; or a PR with no `ADP-Ticket:` line, or `ADP-Ticket: none`. Some skills take an issue outside ADP as input.
 
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug.
@@ -80,7 +82,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Warning** — Something a skill names, with its hint, asking whether to continue, such as a ticket assigned to someone else. Not a finding: it takes away no status and blocks nothing.
 
-**Write command** — An `adp` command that can write to GitHub, given `--apply`: `adp spec`, `adp tickets`, `adp quickfix`, `adp capture`, `adp implement`, `adp closeout` or `adp abandon`. Each prints a write plan, and writes only when applied. *Avoid:* describing them as `gh` wrappers; they're ADP's actions.
+**Write command** — An `adp` command that can write to GitHub, given `--apply`: `adp spec`, `adp tickets`, `adp quickfix`, `adp capture`, `adp implement`, `adp closeout`, `adp abandon` or `adp pass-old-prs`. Each prints a write plan, and writes only when applied. A skill runs each one except `adp pass-old-prs`, which a repository's owner runs when adopting ADP. *Avoid:* describing them as `gh` wrappers; they're ADP's actions.
 
 **Write plan** — What an `adp` command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan.
 

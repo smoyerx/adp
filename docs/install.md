@@ -11,7 +11,7 @@ The two always match exactly: a skill refuses to work with any other version of 
 
 `adp` runs on Linux and macOS, on amd64 and arm64. It needs the [GitHub CLI](https://cli.github.com), `gh`, logged in with `gh auth login`. Use a recent `gh`: the skills need its support for sub-issues and issue dependencies, and the install script needs `gh release verify-asset`.
 
-**In the examples,** `0.1.0-rc.7` is the version a repository adopts, and `0.2.0` stands for a later one it upgrades to. Use the versions you want from [ADP's releases](https://github.com/smoyerx/adp/releases). Run every command from the repository's root.
+**In the examples,** `0.1.0-rc.8` is the version a repository adopts, and `0.2.0` stands for a later one it upgrades to. Use the versions you want from [ADP's releases](https://github.com/smoyerx/adp/releases). Run every command from the repository's root.
 
 ## Adopting
 
@@ -49,7 +49,7 @@ curl -fsSL https://github.com/smoyerx/adp/releases/latest/download/install.sh | 
 `latest` is never a prerelease, so this works only once ADP has a stable release. Until then, or to choose a version, name it in both places:
 
 ```bash
-curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.7/install.sh | sh -s -- 0.1.0-rc.7
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.8/install.sh | sh -s -- 0.1.0-rc.8
 ```
 
 The script checks that `adp` is exactly what ADP released before installing it. It puts `adp` in `~/.local/bin`, and if that directory isn't on your PATH, it prints the line to add to your shell's profile.
@@ -58,10 +58,10 @@ That's all you need. **Optionally,** if you or your organization prefer to verif
 
 ```bash
 dir=$(mktemp -d)
-gh release download v0.1.0-rc.7 --repo smoyerx/adp --pattern install.sh --dir "$dir"
-gh release verify-asset v0.1.0-rc.7 "$dir/install.sh" --repo smoyerx/adp
+gh release download v0.1.0-rc.8 --repo smoyerx/adp --pattern install.sh --dir "$dir"
+gh release verify-asset v0.1.0-rc.8 "$dir/install.sh" --repo smoyerx/adp
 less "$dir/install.sh"
-sh "$dir/install.sh" 0.1.0-rc.7
+sh "$dir/install.sh" 0.1.0-rc.8
 ```
 
 #### With a tool that installs from GitHub releases
@@ -69,10 +69,10 @@ sh "$dir/install.sh" 0.1.0-rc.7
 With mise:
 
 ```bash
-mise use github:smoyerx/adp@0.1.0-rc.7
+mise use github:smoyerx/adp@0.1.0-rc.8
 ```
 
-This adds the pin to the repository's `mise.toml`. Name an exact version, never `latest`. With another tool, pin the release `v0.1.0-rc.7` of `smoyerx/adp`. Its archives are named `adp_<version>_<os>_<arch>.tar.gz`, such as `adp_0.1.0-rc.7_linux_amd64.tar.gz`, with `adp` at the top level, and `checksums.txt` has their SHA-256 checksums.
+This adds the pin to the repository's `mise.toml`. Name an exact version, never `latest`. With another tool, pin the release `v0.1.0-rc.8` of `smoyerx/adp`. Its archives are named `adp_<version>_<os>_<arch>.tar.gz`, such as `adp_0.1.0-rc.8_linux_amd64.tar.gz`, with `adp` at the top level, and `checksums.txt` has their SHA-256 checksums.
 
 #### With a tool that sets up a shell
 
@@ -81,7 +81,7 @@ The shell's startup hook runs the script, which keeps an `adp` for this reposito
 ```bash
 echo '/.tools/' >> .gitignore
 export PATH="$PWD/.tools/bin:$PATH"
-curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.7/install.sh | sh -s -- 0.1.0-rc.7 --dir .tools/bin
+curl -fsSL https://github.com/smoyerx/adp/releases/download/v0.1.0-rc.8/install.sh | sh -s -- 0.1.0-rc.8 --dir .tools/bin
 ```
 
 The optional commands in [the script alone](#with-the-script-alone) work here too, with `--dir .tools/bin` added to the last one.
@@ -143,27 +143,56 @@ gh pr create --title "Adopt ADP" --body "Adds ADP's skills, its install script a
 
 `adp-check` runs on this PR. Merge the PR once the check passes.
 
-### 7. Make `adp-check` a required check
+### 7. Pass the PRs that were already open
 
-Do this after the merge. GitHub needs a recent run of the check, and requiring it sooner would block every PR that doesn't have the workflow.
+A PR that was open before step 6 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
 
-1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
-2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
-3. Select the rule that requires status checks to pass, and add `adp-check` to it.
-4. Save the ruleset.
-
-A repository that uses branch protection rules instead has the same setting there. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
-
-### 8. Update the PRs that were already open
-
-Merge the default branch into each PR that was open before step 6, before that PR merges. This is needed once, even for a PR that has nothing to do with ADP: `adp-check` gives it no result until it's edited or pushed to, and then fails, since its branch has no skills.
+First, see which PRs it would pass, and which it skips and why. This writes nothing:
 
 ```bash
-gh pr list
+adp pass-old-prs
+```
+
+Then post the passes:
+
+```bash
+adp pass-old-prs --apply
+```
+
+This works the list out again, and passes every PR that qualifies at that moment. Running it again is always safe: it posts only what's missing.
+
+It passes a PR whose branch has no ADP skills, that changes none of the files `adp install` writes, and that has no `ADP-Ticket:` line in its description. For each PR it skips, it says what to do, if anything.
+
+**You can wait before the next step.** Nothing is blocked until the check is required. A team with many open PRs can announce a date, so that more of them merge first, then run the command again just before requiring the check.
+
+**A PR that gets more work needs one update.** A pass belongs to one commit, so after a new push the check runs, and fails because the branch has no ADP skills. Editing the PR's title or description can also start the check, with the same result. Merge the default branch into the PR, once:
+
+```bash
 gh pr update-branch <number>
 ```
 
-If a PR has conflicts, its author merges the default branch by hand.
+If the PR has conflicts, its author merges the default branch by hand. From then on it's like any other PR.
+
+The failure looks different in each setup, but the answer is the same:
+
+- **With the setup action,** the job fails before `adp check` runs, because the action finds no skills.
+- **With mise, or another tool that pins `adp`,** the job fails because the branch has no pin for `adp`.
+- **With another CI system,** the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result.
+
+### 8. Make `adp-check` a required check
+
+Do this only after the adoption PR merges. GitHub needs a recent run of the check, and requiring it sooner would block every PR that doesn't have the workflow.
+
+1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
+2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
+3. Select **Require status checks to pass**. Choose **Add checks**, type `adp-check`, and select it.
+4. The added check is labeled **GitHub Actions**, which is a menu. Open it and change it to **Any source**. If you leave it on **GitHub Actions**, the passes from step 7 don't count, and those PRs stay blocked.
+5. Leave **Require branches to be up to date before merging** unselected, as it is by default, while PRs from before adoption are open. With it selected, each of them needs its branch updated, whatever its result.
+6. Save the ruleset.
+
+A repository that uses branch protection rules instead has the same settings there. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+
+**To accept the check only from GitHub Actions,** wait until the PRs from before adoption have merged or closed, then change its source to **GitHub Actions**.
 
 ## After adopting
 
@@ -278,7 +307,7 @@ jobs:
   adp-check:
     runs-on: ubuntu-latest
     steps:
-      - uses: smoyerx/adp/setup@1aa3922f91d5909e3d9cf133f1a857984fbeb53c # v0.1.0-rc.7
+      - uses: smoyerx/adp/setup@0d0e4dd13434504aa3d3d090bac4261f0a22466f # v0.1.0-rc.8
       - run: adp check
         env:
           GH_TOKEN: ${{ github.token }}
@@ -289,7 +318,7 @@ The action installs the `adp` that the PR's own skills need, and puts it on PATH
 **Pin the action to the full commit of a release's tag, never to a branch.** This command gives the commit:
 
 ```bash
-gh api repos/smoyerx/adp/commits/v0.1.0-rc.7 --jq .sha
+gh api repos/smoyerx/adp/commits/v0.1.0-rc.8 --jq .sha
 ```
 
 The action's version is independent of `adp`'s: upgrading one never requires moving the other. Dependabot can keep the pin current, with its `github-actions` ecosystem.

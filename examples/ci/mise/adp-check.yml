@@ -1,0 +1,37 @@
+# Copy to .github/workflows/adp-check.yml. For a repository that pins adp in
+# mise.toml.
+name: adp-check
+
+on:
+  pull_request:
+    # edited: the check reads the PR's description, so it runs again when that changes.
+    types: [opened, edited, synchronize, reopened]
+  # For a merge queue. In a repository without one, this never runs.
+  merge_group:
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  # mise looks for the release's attestations.
+  attestations: read
+
+jobs:
+  # The job's name is the check's name.
+  adp-check:
+    # In a merge queue the job is skipped, which GitHub counts as a pass.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          sparse-checkout: mise.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          install_args: github:smoyerx/adp
+      - run: adp check
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -94,6 +94,7 @@ func mergeRefused(t *testing.T, n int) bool {
 // earlier failed runs don't block once the latest passes. One PR and one
 // sequence of edits check both, with the merge checks where they apply.
 func TestCheckRerunsAndRulesetGates(t *testing.T) {
+	t.Parallel() // with the merge queue test only: both mostly wait for GitHub
 	ticket := newIssue(t, "ticket", "Ticket.")
 	valid, invalid := "ADP-Ticket: #"+num(ticket), "ADP-Ticket: banana"
 	p, branch := newPRWithFiles(t, "reruns", invalid, nil)

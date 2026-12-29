@@ -10,8 +10,10 @@ const goodWorkflow = `name: adp-check
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 jobs:
   adp-check:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - run: echo ok
@@ -119,6 +121,12 @@ func TestProblems(t *testing.T) {
 		{"workflow without edited", func(s *Setup) {
 			s.Workflow = []byte(strings.Replace(goodWorkflow, "edited, ", "", 1))
 		}, "adp-check.yml"},
+		{"workflow without merge_group", func(s *Setup) {
+			s.Workflow = []byte(strings.Replace(goodWorkflow, "  merge_group:\n", "", 1))
+		}, "doesn't run on merge_group"},
+		{"workflow that runs its job on merge_group", func(s *Setup) {
+			s.Workflow = []byte(strings.Replace(goodWorkflow, "    if: github.event_name == 'pull_request'\n", "", 1))
+		}, "isn't skipped on merge_group"},
 		{"label missing", func(s *Setup) { s.Labels = []string{"adp:change"} }, "adp:quickfix"},
 		{"old gh", func(s *Setup) { s.GhVersion = "gh version 2.99.0 (2026-06-01)" }, "2.103.3"},
 		{"unreadable gh version", func(s *Setup) { s.GhVersion = "" }, "2.103.3"},

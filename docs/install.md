@@ -195,6 +195,8 @@ In the repository's settings on GitHub, add `adp-check` as a required status che
 
 If the check runs elsewhere, see [Running the check without GitHub Actions](#running-the-check-without-github-actions).
 
+**If the branch has a merge queue,** or you plan to turn one on, check that the workflow handles it first: see [Merge queues](#merge-queues).
+
 In a private repository, required checks need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
 ## After adopting
@@ -299,6 +301,8 @@ on:
   pull_request:
     # edited: the check reads the PR's description, so it runs again when that changes.
     types: [opened, edited, synchronize, reopened]
+  # For a merge queue. In a repository without one, this never runs.
+  merge_group:
 
 permissions:
   contents: read
@@ -308,6 +312,8 @@ permissions:
 jobs:
   # The job's name is the check's name.
   adp-check:
+    # In a merge queue the job is skipped, which GitHub counts as a pass.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: smoyerx/adp/setup@0d0e4dd13434504aa3d3d090bac4261f0a22466f # v0.1.0-rc.8
@@ -337,6 +343,8 @@ on:
   pull_request:
     # edited: the check reads the PR's description, so it runs again when that changes.
     types: [opened, edited, synchronize, reopened]
+  # For a merge queue. In a repository without one, this never runs.
+  merge_group:
 
 permissions:
   contents: read
@@ -348,6 +356,8 @@ permissions:
 jobs:
   # The job's name is the check's name.
   adp-check:
+    # In a merge queue the job is skipped, which GitHub counts as a pass.
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -366,6 +376,17 @@ jobs:
 
 With another tool that pins `adp`, replace the two `uses:` steps with that tool's own.
 
+### Merge queues
+
+The workflows above work with and without a GitHub merge queue. A PR has to pass `adp-check` before it can enter the queue. The queue then asks for each required check again, on the `merge_group` event. The job is skipped there, which GitHub counts as a pass, because `adp check` reads the PR itself and not the queue's merged result.
+
+**If your workflow is from before it handled merge queues,** add two things to `.github/workflows/adp-check.yml`, and merge that before you turn on the queue. Otherwise the queue waits for a result that never comes, and no PR merges:
+
+- `merge_group:` under `on:`, beside `pull_request:`.
+- `if: github.event_name == 'pull_request'` in the `adp-check` job.
+
+**Don't edit a PR's title or description while it's in the queue.** The queue doesn't run the check again, so it can merge a PR whose edit would fail it. Take the PR out of the queue first, then add it again once the check passes.
+
 ### Running the check without GitHub Actions
 
 ADP provides and tests only the GitHub Actions workflows above. But `adp check` is an ordinary command that reads the PR from GitHub, so another CI system can run it.
@@ -380,6 +401,8 @@ In a job with the PR's head checked out and `gh` installed, set `GH_TOKEN` to a 
 ```
 
 It exits 1 when the check fails. Report the result to GitHub under the name `adp-check`. This runs the PR's own copy of the script, which the PR can edit, so give the job no other credentials.
+
+**With a merge queue,** also report `adp-check` as passed, without running it, on the head commit of each branch the queue pushes. Their names start with `gh-readonly-queue/`.
 
 Two of the steps for adopting differ:
 

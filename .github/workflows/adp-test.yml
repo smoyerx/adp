@@ -8,6 +8,7 @@ on:
   pull_request:
     # What reaches the build or the tests: the Go source, the skills'
     # source, the glossary, which bundle.go embeds and every skill copies,
+    # examples/ci/, whose workflows a test reads,
     # the install script, the setup action, benchmarks/, whose tests go test
     # runs, the third-party notices, which a test compares with the modules
     # compiled in, and adp-release.yml, one of whose steps a test runs.
@@ -22,6 +23,7 @@ on:
       - "references/**"
       - "benchmarks/**"
       - "docs/glossary.md"
+      - "examples/ci/**"
       - "install.sh"
       - "setup/**"
       - ".goreleaser.yaml"

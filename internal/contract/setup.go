@@ -178,30 +178,34 @@ func requiresCheck(r Ruleset) bool {
 }
 
 // workflowProblem checks the stub adp-check workflow: a job named adp-check
-// run on pull_request opened, edited, synchronize and reopened.
+// run on pull_request opened, edited, synchronize and reopened, and skipped
+// on merge_group.
 func (s Setup) workflowProblem() string {
 	const fix = runSetup
 	if s.Workflow == nil {
 		return "the default branch has no .github/workflows/adp-check.yml: " + fix
 	}
 	var wf struct {
-		On struct {
-			PullRequest struct {
-				Types []string `yaml:"types"`
-			} `yaml:"pull_request"`
-		} `yaml:"on"`
-		Jobs map[string]any `yaml:"jobs"`
+		On   map[string]struct{ Types []string } `yaml:"on"`
+		Jobs map[string]struct{ If string }      `yaml:"jobs"`
 	}
 	if err := yaml.Unmarshal(s.Workflow, &wf); err != nil {
 		return fmt.Sprintf(".github/workflows/adp-check.yml doesn't parse (%v): %s", err, fix)
 	}
-	if _, ok := wf.Jobs["adp-check"]; !ok {
+	job, ok := wf.Jobs["adp-check"]
+	if !ok {
 		return ".github/workflows/adp-check.yml has no job named adp-check: " + fix
 	}
 	for _, typ := range []string{"opened", "edited", "synchronize", "reopened"} {
-		if !slices.Contains(wf.On.PullRequest.Types, typ) {
+		if !slices.Contains(wf.On["pull_request"].Types, typ) {
 			return fmt.Sprintf(".github/workflows/adp-check.yml doesn't run on pull_request %q: %s", typ, fix)
 		}
+	}
+	if _, ok := wf.On["merge_group"]; !ok {
+		return ".github/workflows/adp-check.yml doesn't run on merge_group: " + fix
+	}
+	if job.If != "github.event_name == 'pull_request'" {
+		return ".github/workflows/adp-check.yml's job isn't skipped on merge_group: " + fix
 	}
 	return ""
 }

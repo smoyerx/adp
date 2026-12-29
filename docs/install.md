@@ -188,12 +188,16 @@ Do this only after the adoption PR merges. GitHub needs a recent run of the chec
 1. In the repository on GitHub, open **Settings**, then **Rulesets** in the sidebar.
 2. Open the ruleset that covers the default branch. If there is none, create a branch ruleset, set its enforcement status to **Active**, and target the default branch.
 3. Select **Require status checks to pass**. Choose **Add checks**, type `adp-check`, and select it.
-4. **Only if you posted passes in step 7,** make sure the check is accepted from any source. The added check is labeled with its source, which is a menu: if it names one, such as **GitHub Actions** when the check runs there, open it and select **Any source**. Otherwise the passes don't count, and those PRs stay blocked. If you posted none, leave the source as it is.
+4. Set the check's source, which is the menu beside the added check. It starts on **GitHub Actions**:
+    - **If you posted passes in step 7,** open the menu and select **Any source**. Otherwise the passes don't count, and those PRs stay blocked.
+    - **If you posted none,** leave it on **GitHub Actions**.
 5. Save the ruleset.
 
-A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source is a menu there too. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+A repository that uses branch protection rules instead has the same settings there, under **Require status checks to pass before merging**. The source is the same menu there, and also starts on **GitHub Actions**. In a private repository, both need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
 
-**If you selected Any source,** you can change it back to the source that runs your check, such as **GitHub Actions**, once the PRs from before adoption have merged or closed.
+**If you selected Any source,** you can change it back to **GitHub Actions** once the PRs from before adoption have merged or closed.
+
+**With another CI system,** the menu may start on a different source. The rule is the same: select **Any source** if you posted passes, and otherwise leave it as it is.
 
 ## After adopting
 

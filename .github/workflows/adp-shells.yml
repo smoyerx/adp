@@ -1,0 +1,55 @@
+# Tests the examples in examples/setup/ whose tool sets up a shell, Nix and
+# devbox: each one's startup hook, run by the tool itself, with this commit's
+# install.sh and the published release that the committed skills name. The
+# weekly run catches changes in the tools, so it installs the latest of each,
+# and the examples have no lock files. It's never a required check or part of
+# the release gate, so an outage of either tool blocks nothing.
+name: adp-shells
+
+on:
+  pull_request:
+    paths:
+      - "examples/setup/**"
+      - "install.sh"
+      - ".github/scripts/test-shell-setup.sh"
+      - ".github/workflows/adp-shells.yml"
+  schedule:
+    - cron: "29 8 * * 3"
+
+permissions:
+  contents: read
+
+jobs:
+  shell:
+    name: ${{ matrix.tool }}
+    strategy:
+      fail-fast: false
+      matrix:
+        tool: [nix, devbox]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      # The runner's image has shellcheck.
+      - name: Lint the test script
+        run: shellcheck .github/scripts/test-shell-setup.sh
+      # devbox runs on Nix too.
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+        with:
+          install_url: https://nixos.org/nix/install
+      # Not devbox's own action, which enters the project's shell, and so
+      # runs its hook, before the test does.
+      - name: Install devbox
+        if: matrix.tool == 'devbox'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/devbox-install" https://get.jetify.com/devbox
+          FORCE=1 bash "$RUNNER_TEMP/devbox-install"
+          devbox version
+      - name: Test the example
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOL: ${{ matrix.tool }}
+        run: .github/scripts/test-shell-setup.sh "$TOOL"

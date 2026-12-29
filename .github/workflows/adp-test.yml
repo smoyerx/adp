@@ -12,6 +12,8 @@ on:
     # the install script, the setup action, benchmarks/, whose tests go test
     # runs, the third-party notices, which a test compares with the modules
     # compiled in, and adp-release.yml, one of whose steps a test runs.
+    # Also what shellcheck needs: the scripts it lints, and mise.toml, which
+    # pins it.
     # Other docs and CLAUDE.md reach neither.
     paths:
       - "*.go"
@@ -28,6 +30,8 @@ on:
       - "setup/**"
       - ".goreleaser.yaml"
       - "THIRD_PARTY_NOTICES"
+      - "mise.toml"
+      - ".github/scripts/**"
       - ".github/workflows/adp-test.yml"
       - ".github/workflows/adp-release.yml"
   workflow_call:
@@ -50,9 +54,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache-dependency-path: go.sum
-      # The runner's image has shellcheck.
-      - name: Lint the install script
-        run: shellcheck install.sh
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
+        with:
+          # shellcheck only: the tests build adp from source, never the pinned adp.
+          install_args: shellcheck
+      - name: Lint the scripts
+        run: shellcheck install.sh .github/scripts/*.sh
       - run: go mod download
       # The local tier's rule (#51's spec §2.1): no network and no token.
       # The vet and tests run in a network namespace with only loopback up,

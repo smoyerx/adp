@@ -1,0 +1,4 @@
+# GitHub shows an issue's title as its H1, so the issue template in assets/ starts below it.
+# This file stays out of assets/, whose files are all pushed to each throwaway repository.
+config:
+  MD041: false

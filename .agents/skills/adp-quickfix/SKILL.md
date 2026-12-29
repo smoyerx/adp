@@ -4,7 +4,7 @@ description: "Starts small, single-ticket ADP work on the fast path: a quickfix 
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.7"
+  adp-version: "0.1.0-rc.8"
 ---
 
 # adp-quickfix
@@ -13,11 +13,11 @@ Puts small work on the fast path: one quickfix ticket, its PRs, then `adp-closeo
 
 **With `--adr`,** the work is one decision with no code: the skill takes the ticket the same way, then records the decision as an ADR named for it, in one PR. Use `--adr` when you're asked for it, or to record a decision as a quickfix ADR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.7**.
+This skill requires the `adp` CLI at version **0.1.0-rc.8**.
 
 ## 1. Check the input
 
-Run `adp quickfix --json --skill-version 0.1.0-rc.7` for new work, or `adp quickfix <N> --json --skill-version 0.1.0-rc.7` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp quickfix --json --skill-version 0.1.0-rc.8` for new work, or `adp quickfix <N> --json --skill-version 0.1.0-rc.8` for an existing issue (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`findings`, with no `writes`:** report each finding with its hint, following [Reporting](references/cli.md#reporting), and stop.
@@ -43,12 +43,12 @@ Follow [`references/writes.md`](references/writes.md).
 - **Creating a ticket:** draft a short title that stands on its own, and a body following [`issue-bodies.md`](references/issue-bodies.md). Show both, with the write, and ask the developer to confirm them or edit them. Once they confirm, run:
 
     ```bash
-    adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.7 <<'EOF'
+    adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.8 <<'EOF'
     <body>
     EOF
     ```
 
-- **Adopting #N:** show the write, "add adp:quickfix to #N", and ask the developer to confirm it. Once they confirm, run `adp quickfix <N> --apply --adopt --json --skill-version 0.1.0-rc.7`. The issue's title and body stay as they are.
+- **Adopting #N:** show the write, "add adp:quickfix to #N", and ask the developer to confirm it. Once they confirm, run `adp quickfix <N> --apply --adopt --json --skill-version 0.1.0-rc.8`. The issue's title and body stay as they are.
 
 On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
 

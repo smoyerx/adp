@@ -4,18 +4,18 @@ description: Builds one ADP ticket, a slice of a change or a quickfix, with test
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.7"
+  adp-version: "0.1.0-rc.8"
 ---
 
 # adp-implement
 
 Builds one ticket: a slice ticket of a change, or a quickfix ticket, or an open issue outside ADP that it takes as a quickfix. The skill writes to GitHub only through `adp implement --apply`, after the developer approves the implementation plan, and opens PRs only through `adp pr`. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.7**.
+This skill requires the `adp` CLI at version **0.1.0-rc.8**.
 
 ## 1. Check the input
 
-Run `adp implement <N> --json --skill-version 0.1.0-rc.7` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp implement <N> --json --skill-version 0.1.0-rc.8` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a Blocked slice ticket, and a closed issue.
@@ -52,7 +52,7 @@ If the developer asks for changes, revise the plan and ask again. If they declin
 Once the plan is approved, the first step, before any code, is the apply run, following [`references/writes.md`](references/writes.md):
 
 ```bash
-adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.7
+adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.8
 ```
 
 Add `--label` exactly when the write plan's writes include adding adp:quickfix. Skip the apply when there are no writes.

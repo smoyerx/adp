@@ -1,11 +1,15 @@
 # The stub adp-check the contract suite's PR tests run against: it passes a
-# PR whose description has exactly one valid ADP-Ticket: line.
+# PR whose description has exactly one valid ADP-Ticket: line. Its merge_group
+# trigger and its job's condition are those of the workflows in
+# docs/install.md, so the merge queue test covers them.
 name: adp-check
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+  merge_group:
 jobs:
   adp-check:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Check ADP-Ticket field

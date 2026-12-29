@@ -22,8 +22,8 @@ type Repo struct {
 	HeadOID       string
 }
 
-// TreeEntry is one entry of a git tree that isn't a tree itself: a file,
-// a symbolic link or a submodule, with its path from the repository's
+// TreeEntry is one entry of a git tree: a file, a symbolic link or a
+// submodule, or, only where a read says so, a tree, with its path from the repository's
 // root, its mode as git gives it, such as "100644" or "120000", and its
 // object's hash. A symbolic link's object is the blob of its target.
 type TreeEntry struct {
@@ -63,9 +63,14 @@ type PR struct {
 	Base   string // the base branch's name
 	Body   string
 
+	// Read for adp check, and by OpenPRs.
+	Title   string // the current title
+	HeadOID string // the head commit
+
+	// Read only by OpenPRs.
+	BaseOID string // the base branch's commit
+
 	// Read only for adp check.
-	Title    string   // the current title
-	HeadOID  string   // the head commit
 	HeadRepo string   // the head repository, "owner/name", which may be a fork; "" when it's gone
 	Files    []PRFile // the files it changes
 }
@@ -76,6 +81,21 @@ type PRFile struct {
 	// ChangeType is GitHub's: "ADDED", "MODIFIED", "RENAMED", "COPIED",
 	// "CHANGED" or "DELETED".
 	ChangeType string
+}
+
+// CheckResults are the results with one name on a commit: every check run
+// GitHub lists as the latest, and the commit status.
+type CheckResults struct {
+	Runs   []CheckRun
+	Status string // the commit status's state as GraphQL gives it, such as "SUCCESS"; "" for none
+}
+
+// CheckRun is one check run, with GitHub's own words for its status, such
+// as "completed", and its conclusion, such as "success", "" until it
+// completes. App is the id of the app that made it.
+type CheckRun struct {
+	ID, App            int64
+	Status, Conclusion string
 }
 
 // Facts is everything a command decides from.
@@ -142,7 +162,8 @@ type Source interface {
 	// Contents reads files in repo.HeadOID, after Tree. A path that isn't
 	// a file there is left out.
 	Contents(ctx context.Context, repo Repo, paths []string) (map[string][]byte, error)
-	// OpenPRs reads every open PR, whatever its base.
+	// OpenPRs reads every open PR, whatever its base, with its title and its
+	// head and base commits.
 	OpenPRs(ctx context.Context, repo Repo) ([]PR, error)
 	// PR reads PR n with its current description, head commit and changed
 	// files. A number that isn't a PR is a *NotPRError.
@@ -159,6 +180,18 @@ type Source interface {
 	// repository, which may be a fork, ordered by path. A dir that isn't a
 	// directory there gives no entries.
 	HeadDirs(ctx context.Context, repo Repo, pr PR, dirs []string) ([]TreeEntry, error)
+	// DirEntries lists the entries directly in each of dirs at each of
+	// commits, by commit, a directory's entry having the mode "040000" and
+	// its tree's hash. It asks repo itself, which has every PR's head
+	// commit, a fork's PR's included. A dir that isn't a directory there
+	// gives no entries; a commit that isn't there is an error.
+	DirEntries(ctx context.Context, repo Repo, commits, dirs []string) (map[string][]TreeEntry, error)
+	// MergeBase finds the commit where pr's head, pr.HeadOID, left its
+	// base, pr.BaseOID.
+	MergeBase(ctx context.Context, repo Repo, pr PR) (string, error)
+	// CheckResults reads the results called name on each of commits, by
+	// commit.
+	CheckResults(ctx context.Context, repo Repo, commits []string, name string) (map[string]CheckResults, error)
 	// CurrentBranch gives the clone's current branch and its head commit;
 	// the branch is "" on a detached head. It reads only the local clone.
 	CurrentBranch(ctx context.Context) (branch, oid string, err error)

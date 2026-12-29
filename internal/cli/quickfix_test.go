@@ -76,9 +76,15 @@ func (f *fake) Assign(_ context.Context, _ model.Repo, n int) error {
 	return nil
 }
 
-// PostStatus records the status; no command posts one yet.
+// PostStatus records the status, and the commit then has it.
 func (f *fake) PostStatus(_ context.Context, _ model.Repo, commit, name, description string) error {
-	return f.record(fmt.Sprintf("status %s on %s|%s", name, commit, description))
+	if err := f.record(fmt.Sprintf("status %s on %s|%s", name, commit, description)); err != nil {
+		return err
+	}
+	r := f.results[commit]
+	r.Status = "SUCCESS"
+	f.results[commit] = r
+	return nil
 }
 
 // writeWant is what a write row expects.

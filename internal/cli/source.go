@@ -141,6 +141,33 @@ func (s *source) HeadDirs(ctx context.Context, _ model.Repo, pr model.PR, dirs [
 	return out, nil
 }
 
+func (s *source) DirEntries(ctx context.Context, _ model.Repo, commits, dirs []string) (map[string][]model.TreeEntry, error) {
+	return s.reader.DirEntries(ctx, commits, dirs)
+}
+
+func (s *source) MergeBase(ctx context.Context, repo model.Repo, pr model.PR) (string, error) {
+	return github.MergeBase(ctx, s.api, repo.Owner, repo.Name, pr)
+}
+
+func (s *source) CheckResults(ctx context.Context, repo model.Repo, commits []string, name string) (map[string]model.CheckResults, error) {
+	statuses, err := s.reader.CommitStatuses(ctx, commits, name)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]model.CheckResults{}
+	for _, c := range commits {
+		if _, done := out[c]; done {
+			continue
+		}
+		runs, err := github.CheckRuns(ctx, s.api, repo.Owner, repo.Name, c, name)
+		if err != nil {
+			return nil, err
+		}
+		out[c] = model.CheckResults{Runs: runs, Status: statuses[c]}
+	}
+	return out, nil
+}
+
 func (s *source) CurrentBranch(ctx context.Context) (string, string, error) {
 	return gitsnap.CurrentBranch(ctx, s.dir)
 }

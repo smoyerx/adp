@@ -61,6 +61,15 @@ func (r refusing) HeadTree(context.Context, model.Repo, model.PR) ([]string, err
 func (r refusing) HeadDirs(context.Context, model.Repo, model.PR, []string) ([]model.TreeEntry, error) {
 	return nil, r.read("HeadDirs")
 }
+func (r refusing) DirEntries(context.Context, model.Repo, []string, []string) (map[string][]model.TreeEntry, error) {
+	return nil, r.read("DirEntries")
+}
+func (r refusing) MergeBase(context.Context, model.Repo, model.PR) (string, error) {
+	return "", r.read("MergeBase")
+}
+func (r refusing) CheckResults(context.Context, model.Repo, []string, string) (map[string]model.CheckResults, error) {
+	return nil, r.read("CheckResults")
+}
 func (r refusing) CurrentBranch(context.Context) (string, string, error) {
 	return "", "", r.read("CurrentBranch")
 }
@@ -149,6 +158,7 @@ func TestSkillVersion(t *testing.T) {
 		{"abandon", "10"},
 		{"pr", "--ticket", "11", "--title", "T", "--body-file", "-"},
 		{"check", "40"},
+		{"pass-old-prs", "--apply"},
 	} {
 		t.Run("V2/"+strings.Join(args, "_"), func(t *testing.T) {
 			r := refusing{t}

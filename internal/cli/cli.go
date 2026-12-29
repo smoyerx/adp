@@ -48,8 +48,9 @@ func Run(ctx context.Context, args, env []string, stdin io.Reader, src model.Sou
 	if err == nil {
 		return Result{Stdout: stdout.String(), Stderr: stderr.String()}
 	}
-	// A failing adp check answered: its report stands, with exit status 1.
-	if errors.Is(err, errCheckFailed) {
+	// A failing adp check, or an adp pass-old-prs that couldn't post every
+	// pass, answered: its report stands, with exit status 1.
+	if errors.Is(err, errCheckFailed) || errors.Is(err, errPassesFailed) {
 		return Result{Stdout: stdout.String(), Stderr: stderr.String(), Code: 1}
 	}
 	// No partial report: drop anything written before the error. The flag
@@ -175,7 +176,8 @@ func newRoot(src model.Source, w model.Writer, env []string, asJSON *bool) *cobr
 		Long: `adp works out ADP kinds and statuses from GitHub and the default branch.
 Its write commands, such as adp quickfix, print a write plan and write nothing; given
 --apply and the writes a human confirmed, they work the write plan out again and make
-those writes only if they still hold. adp pr opens a PR. adp install writes the skills
+those writes only if they still hold. adp pass-old-prs alone names no writes: given --apply,
+it passes every PR that qualifies at that moment. adp pr opens a PR. adp install writes the skills
 into a repository's directory; otherwise adp never changes the working tree, the index or
 any ref.`,
 		Version:       adp.Version(),
@@ -196,7 +198,7 @@ any ref.`,
 		}
 		return fmt.Errorf("this adp is version %s, but --skill-version asks for %s: run .adp/install.sh at the repository's root, or install adp %s with the tool that manages it, then start a new session if this adp is still found", adp.Version(), skillVersion, skillVersion)
 	}
-	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newCapture(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON), newInstall(asJSON))
+	root.AddCommand(newList(src, asJSON), newCheck(src, env, asJSON), newQuickfix(src, w, asJSON), newCapture(src, w, asJSON), newImplement(src, w, asJSON), newCloseout(src, w, asJSON), newAbandon(src, w, asJSON), newPR(src, w, asJSON), newADR(src, asJSON), newSpec(src, w, asJSON), newDesign(src, asJSON), newTickets(src, w, asJSON), newPassOldPRs(src, w, asJSON), newInstall(asJSON))
 	return root
 }
 

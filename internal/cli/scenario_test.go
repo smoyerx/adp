@@ -34,6 +34,13 @@ type fake struct {
 	// commits, without links (check_skills_test.go).
 	headSkills []model.TreeEntry
 
+	// For adp pass-old-prs (pass_old_prs_test.go): each commit's entries
+	// in the directories adp install writes in, each open PR's merge base,
+	// by its head, and each commit's adp-check results.
+	entries    map[string][]model.TreeEntry
+	mergeBases map[string]string
+	results    map[string]model.CheckResults
+
 	// As a Writer (quickfix_test.go): each call, in order, and the call,
 	// from 1, that fails.
 	calls  []string
@@ -221,6 +228,10 @@ func base() *fake {
 		errs:      map[string]error{},
 		checkPRs:  map[int]*model.PR{},
 		headFiles: map[string][]byte{},
+
+		entries:    map[string][]model.TreeEntry{},
+		mergeBases: map[string]string{},
+		results:    map[string]model.CheckResults{},
 
 		branch:      "work",
 		localHead:   "w0rk",
@@ -494,6 +505,9 @@ type row struct {
 
 	// adp pr rows (pr_test.go).
 	pr *prWant
+
+	// adp pass-old-prs rows (pass_old_prs_test.go).
+	passOld *passOldWant
 
 	// adp install rows (install_test.go).
 	install *installWant
@@ -1181,6 +1195,10 @@ func runRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		runCheckRow(t, ref, r, f, seen)
 		return
 	}
+	if r.passOld != nil {
+		runPassOldRow(t, ref, r, f, seen)
+		return
+	}
 	if r.install != nil {
 		runInstallRow(t, ref, r, f, seen)
 		return
@@ -1417,7 +1435,7 @@ func TestVersionAndHelp(t *testing.T) {
 			t.Errorf("adp --version: exit %d, stdout %q", res.Code, res.Stdout)
 		}
 	})
-	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {"check", "--help"}, {"quickfix", "--help"}, {}} {
+	for _, args := range [][]string{{"--help"}, {"list", "--help"}, {"help", "list"}, {"check", "--help"}, {"quickfix", "--help"}, {"pass-old-prs", "--help"}, {}} {
 		t.Run("E10/"+strings.Join(args, "_"), func(t *testing.T) {
 			res := Run(context.Background(), args, nil, nil, nil, nil)
 			if res.Code != 0 || !strings.Contains(res.Stdout, "Usage:") {

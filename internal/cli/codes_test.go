@@ -13,6 +13,7 @@ func TestCodes(t *testing.T) {
 		"both-labels",        // rules.Catalogue
 		"closing-keyword",    // rules.Refusals
 		"adr-invalid",        // rules.CheckFailures
+		"has-ticket-line",    // rules.Skips
 		"spec-merged",        // plan.Hints
 		"assigned-to-other",  // plan.Warnings
 		"pr-refused",         // the error codes

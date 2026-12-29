@@ -191,10 +191,11 @@ func prJSON(n int, state, base, body string) string {
 	return `{"number":` + itoa(n) + `,"state":"` + state + `","baseRefName":"` + base + `","body":` + string(b) + `}`
 }
 
+// It is also #301's spec Q5's reads: every open PR, over more than one page.
 func TestOpenPRsWithPaging(t *testing.T) {
 	c := &fakeClient{t: t, responses: []fakeResponse{
 		{match: `"after":null`, data: `{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":true,"endCursor":"p1"},"nodes":[` +
-			prJSON(40, "OPEN", "main", "ADP-Ticket: #11") + `]}}}`},
+			`{"title":"Pay","headRefOid":"beef","baseRefOid":"ba5e",` + prJSON(40, "OPEN", "main", "ADP-Ticket: #11")[1:] + `]}}}`},
 		{match: `"after":"p1"`, data: `{"repository":{"pullRequests":{"pageInfo":{"hasNextPage":false},"nodes":[` +
 			prJSON(41, "OPEN", "release-1", "") + `]}}}`},
 	}}
@@ -202,12 +203,19 @@ func TestOpenPRsWithPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11"}, {Number: 41, State: "OPEN", Base: "release-1"}}
+	want := []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #11", Title: "Pay", HeadOID: "beef", BaseOID: "ba5e"},
+		{Number: 41, State: "OPEN", Base: "release-1"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("OpenPRs = %+v, want %+v", got, want)
 	}
-	if !strings.Contains(c.queries[0], "states: OPEN") {
-		t.Errorf("query doesn't ask for open PRs only: %s", c.queries[0])
+	for _, want := range []string{"states: OPEN", "title headRefOid baseRefOid"} {
+		if !strings.Contains(c.queries[0], want) {
+			t.Errorf("query lacks %q: %s", want, c.queries[0])
+		}
+	}
+	// Nothing filters by draft, base or fork (#301's spec, P2 to P4).
+	if !strings.Contains(c.queries[0], "pullRequests(states: OPEN, first: 100, after: $after)") {
+		t.Errorf("query may leave open PRs out: %s", c.queries[0])
 	}
 }
 

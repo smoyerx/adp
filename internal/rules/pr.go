@@ -44,7 +44,7 @@ const CheckADRInvalid = "adr-invalid"
 // neither findings nor refusals, with their hints.
 var CheckFailures = []RefusalSpec{
 	{CheckADRInvalid, "Fix each problem in this PR. An added ADR is `<N>-<slug>.md`, named for the ticket the PR names, with a slug no other ADR named for it has, and starts with `status: accepted` and `superseded_by: null`. A `superseded_by` names an ADR at the PR's head, such as `ADR-12-use-go`."},
-	{CheckSkillsNotInstalled, "Run `adp install` at the repository's root, with `--claude` if its harnesses read `.claude/skills/`, and commit what it writes. A repository that runs `adp check` has adopted ADP, so its skills are committed."},
+	{CheckSkillsNotInstalled, "If the PR is from before the repository adopted ADP, merge the default branch into the PR's branch, which brings the skills in. If the repository hasn't adopted ADP yet, or the PR removed the skills, run `adp install` at the repository's root, with `--claude` if its harnesses read `.claude/skills/`, and commit what it writes."},
 	{CheckSkillsVersion, "Run `adp install` from the `adp` version the repository should use, and commit what it writes. If a tool manager also pins `adp`, its pin and the skills move together, in one PR: set the pin to the same version."},
 	{CheckSkillsDiffer, "Run `adp install` again, and commit what it writes: it restores its version's skills and links. Change a skill in ADP's own source, never in the installed copy."},
 	{CheckScriptDiffers, "Run `adp install` at the repository's root, and commit what it writes, keeping `.adp/install.sh` executable: it restores its version's script. Never edit the installed copy."},

@@ -2,7 +2,8 @@
 // ADP's writes. The Reader sends only queries, never a mutation (#1's spec
 // §2.9); only the Writer (writer.go) sends mutations, and only in an apply
 // run (#32's spec §2.8). The REST requests, GitHub's render of a file
-// (render.go, #54's design) and the trees API (tree.go), only read.
+// (render.go, #54's design), the trees API (tree.go), and a merge base and
+// check runs (old_prs.go), only read, except the Writer's PostStatus.
 package github
 
 import (
@@ -453,19 +454,26 @@ type prNode struct {
 	State       string
 	BaseRefName string
 	Body        string
+
+	// Not in every query.
+	Title      string
+	HeadRefOID string
+	BaseRefOID string
 }
 
 func (p *prNode) pr() model.PR {
-	return model.PR{Number: p.Number, State: p.State, Base: p.BaseRefName, Body: p.Body}
+	return model.PR{Number: p.Number, State: p.State, Base: p.BaseRefName, Body: p.Body,
+		Title: p.Title, HeadOID: p.HeadRefOID, BaseOID: p.BaseRefOID}
 }
 
-// OpenPRs reads every open PR in the repository, whatever its base.
+// OpenPRs reads every open PR in the repository, whatever its base, with
+// its title and its head and base commits.
 func (r *Reader) OpenPRs(ctx context.Context) ([]model.PR, error) {
 	const q = `query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 100, after: $after) {
       pageInfo { hasNextPage endCursor }
-      nodes { number state baseRefName body }
+      nodes { number state baseRefName body title headRefOid baseRefOid }
     }
   }
 }`
@@ -616,8 +624,6 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 				IssueOrPullRequest *struct {
 					TypeName string `json:"__typename"`
 					prNode
-					Title          string
-					HeadRefOID     string `json:"headRefOid"`
 					HeadRepository *struct {
 						Owner struct{ Login string }
 						Name  string
@@ -648,7 +654,6 @@ func (r *Reader) PR(ctx context.Context, n int) (model.PR, error) {
 		}
 		if after == nil {
 			out = node.pr()
-			out.Title, out.HeadOID = node.Title, node.HeadRefOID
 			if h := node.HeadRepository; h != nil {
 				out.HeadRepo = h.Owner.Login + "/" + h.Name
 			}

@@ -1,0 +1,81 @@
+# The JSON reference document for the `adp` CLI: `adp pass-old-prs`.
+# The format, the envelope and the shapes are in common.yaml.
+
+command: "pass-old-prs"
+description: "`adp pass-old-prs [--apply]`: the open PRs from before the repository adopted ADP, which get a passing adp-check so that requiring the check doesn't block them. A repository's owner runs it, and no skill does. Without --apply it writes nothing. With --apply it names no writes: it works the list out again from current state and posts a pass on every PR that qualifies then. It exits 1 when any pass couldn't be posted, with this result still printed; a document with error instead of result means it couldn't answer, and posted nothing."
+result:
+  applied:
+    type: "boolean"
+    always: "true"
+    description: "True when the run was given --apply, so passes were posted; false when it only lists them."
+  passes:
+    type: "array"
+    always: "true"
+    description: "The open PRs that qualify, by number: those a run with --apply would pass, or, when applied is true, those it passed. Empty for none."
+    items:
+      type: "object"
+      always: "true"
+      description: "One PR."
+      fields:
+        number:
+          type: "integer"
+          always: "true"
+          description: "The PR's number."
+        title:
+          type: "string"
+          always: "true"
+          description: "The PR's current title."
+        commit:
+          type: "string"
+          always: "true"
+          description: "The PR's latest commit when it was read, which the pass is for. A later push needs a result of its own."
+  failed:
+    type: "array"
+    always: "true"
+    description: "The PRs that qualify but whose pass couldn't be posted, by number. Running the command again posts what's missing. Always empty when applied is false."
+    items:
+      type: "object"
+      always: "true"
+      description: "One PR."
+      fields:
+        number:
+          type: "integer"
+          always: "true"
+          description: "The PR's number."
+        title:
+          type: "string"
+          always: "true"
+          description: "The PR's current title."
+        commit:
+          type: "string"
+          always: "true"
+          description: "The PR's latest commit when it was read, which has no pass."
+        message:
+          type: "string"
+          always: "true"
+          description: "Why the pass couldn't be posted, for people."
+  skipped:
+    type: "array"
+    always: "true"
+    description: "Every other open PR, by number, each with the first reason that applies. Empty for none."
+    items:
+      type: "object"
+      always: "true"
+      description: "One PR."
+      fields:
+        number:
+          type: "integer"
+          always: "true"
+          description: "The PR's number."
+        title:
+          type: "string"
+          always: "true"
+          description: "The PR's current title."
+        code:
+          type: "string"
+          always: "true"
+          description: "Why it's skipped, the first that applies of: \"has-skills\" (its branch has an adp-* entry in .agents/skills/), \"changes-installed-files\" (an adp-* entry in .agents/skills/ or .claude/skills/, or .adp/install.sh, differs between its head and the commit where its branch left its base), \"has-ticket-line\" (its description has an ADP-Ticket: line, valid or not), or, from the results named adp-check on its latest commit, each app's newest check run and the commit status: \"check-running\" (one hasn't finished), \"check-failed\" (all have finished, and one didn't pass) or \"already-passes\" (all passed)."
+        hint:
+          type: "string"
+          always: "true"
+          description: "What to do about it, fixed for the code."

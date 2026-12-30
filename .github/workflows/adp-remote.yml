@@ -157,7 +157,7 @@ jobs:
       - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: checks
         with:
-          app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
+          client-id: ${{ vars.ADP_DISPATCH_APP_CLIENT_ID }}
           private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
           permission-checks: write
       - name: Post the checks not needed
@@ -255,7 +255,7 @@ jobs:
         id: runner
         if: steps.run.outputs.suites != ''
         with:
-          app-id: ${{ vars.ADP_DISPATCH_APP_ID }}
+          client-id: ${{ vars.ADP_DISPATCH_APP_CLIENT_ID }}
           private-key: ${{ secrets.ADP_DISPATCH_APP_KEY }}
           owner: ${{ steps.in.outputs.runner_owner }}
           repositories: ${{ steps.in.outputs.runner_name }}

@@ -112,16 +112,16 @@ func testEnv(t *testing.T) map[string]string {
 	_, runnerKey := testKey(t)
 	_, dispatchKey := testKey(t)
 	return map[string]string{
-		"ADP_HOME_REPO":            "home-owner/home",
-		"ADP_RUNNER_APP_ID":        "11",
-		"ADP_RUNNER_APP_KEY":       string(runnerKey),
-		"ADP_DISPATCH_APP_ID":      "22",
-		"ADP_DISPATCH_APP_KEY":     string(dispatchKey),
-		"ADP_ASSIGNEES":            "machine-user,org-owner",
-		"ADP_THROWAWAY_VISIBILITY": "",
-		"GITHUB_REPOSITORY":        "test-org/adp-runner",
-		"GITHUB_RUN_ID":            "900",
-		"GITHUB_RUN_ATTEMPT":       "1",
+		"ADP_HOME_REPO":              "home-owner/home",
+		"ADP_RUNNER_APP_CLIENT_ID":   "Iv23liRunner",
+		"ADP_RUNNER_APP_KEY":         string(runnerKey),
+		"ADP_DISPATCH_APP_CLIENT_ID": "Iv23liDispatch",
+		"ADP_DISPATCH_APP_KEY":       string(dispatchKey),
+		"ADP_ASSIGNEES":              "machine-user,org-owner",
+		"ADP_THROWAWAY_VISIBILITY":   "",
+		"GITHUB_REPOSITORY":          "test-org/adp-runner",
+		"GITHUB_RUN_ID":              "900",
+		"GITHUB_RUN_ATTEMPT":         "1",
 	}
 }
 

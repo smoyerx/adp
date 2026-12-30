@@ -70,7 +70,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely.
 
-**Slug** — The words after the number in a change folder's or an ADR's name, such as `card-refunds` in `31-card-refunds`. A change folder's slug is worked out from its change ticket's title when `spec` creates or adopts the ticket, and never changes, even when the title is edited. An ADR's slug is chosen when it's written, unique among the ADRs named for its ticket.
+**Slug** — The words after the number in a change folder's or an ADR's name, such as `card-refunds` in `31-card-refunds`. A change folder's slug is worked out from its change ticket's title when `spec` adopts the ticket, and never changes, even when the title is edited. An ADR's slug is chosen when it's written, unique among the ADRs named for its ticket.
 
 **Slice** — One `### S<n>: <title>` section of a change's `design.md`: a unit of the change's work, with a `Blocked by:` field, built under its own slice ticket. Its *blockers* are the slices in its `Blocked by:` that aren't finished. Contrast *slice ticket*, the issue that tracks it.
 
@@ -90,7 +90,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **ADP's vocabulary** — The glossary's terms that what ships uses: the skills, the shared references and the `adp` CLI's output. The bundle carries only these, as each skill's `references/glossary.md`; every other term is for developing ADP only. *Avoid:* project glossary, which is the whole scope glossary.
 
-**Boundary line** — A sentence in an adp-* skill's description that sends a request near its edge to another skill, such as "To write an issue down for later without ADP tracking it, use adp-capture". The only text in a description aimed at near-misses. *Avoid:* redirect, which a skill's body does at run time.
+**Boundary line** — A sentence in an adp-* skill's description that sends a request near its edge to another skill, such as "For work that has no issue yet, use adp-capture first". The only text in a description aimed at near-misses. *Avoid:* redirect, which a skill's body does at run time.
 
 **Bundle** — ADP's skills and the shared `references/` they use, built from one source tree into self-contained skills, each named `adp-<name>`, at the same version as the `adp` CLI, which carries it and writes it into a repository with `adp install`. *Avoid:* plugin, which is one harness's packaging.
 

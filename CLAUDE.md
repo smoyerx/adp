@@ -50,13 +50,17 @@ actionlint .github/workflows/*.yml examples/ci/*/*.yml cmd/adp-remote/adp-runner
 
 ## Cutting a release
 
-A maintainer cuts a release by pushing a release tag, `vX.Y.Z` or `vX.Y.Z-rc.N`, with the version chosen by #3's spec §2.1 (`docs/changes/3-adp-release-and-installation/spec.md`). Merging a PR cuts nothing.
+A maintainer cuts a release by pushing a release tag, `vX.Y.Z` or `vX.Y.Z-rc.N`, choosing its version by the rules below. Merging a PR cuts nothing.
 
 ```bash
 git tag -a v0.1.0-rc.1 -m "<release notes>" <commit on the default branch>
 git push origin v0.1.0-rc.1
 ```
 
+- **The version says what an upgrade costs a repository.** The maintainer who tags the release chooses it, and nothing computes it. While the major version is 0:
+    - **Y goes up** when the new version reads some existing artifact or GitHub state differently from the version before it, such as a changed format or rule that can give in-flight work a finding.
+    - **Z goes up** for everything else, such as fixes, guidance and wording in the skills, and new commands.
+    - **N counts from 1** for each target version, and goes up with each prerelease of it.
 - **The tag is annotated,** and its message is the release's notes. For a Y bump, they say what changed and what a repository does about it.
 - **A published release can't change.** Releases are immutable, so neither its files nor its tag can be replaced: a fault is corrected by the next release.
 - **Release file names and the archive layout are a promise:** `adp_<version>_<os>_<arch>.tar.gz` with `adp` at its top level, `checksums.txt`, `install.sh`, and the tag `v<version>`. Copies of `install.sh` in other repositories depend on them. If one has to change, the release notes say what adopters update first.
@@ -74,6 +78,7 @@ git push origin v0.1.0-rc.1
 
 - **Each rule lives in one place.** Other places point to a rule rather than restating it. Before editing `docs/adp.md`, a skill or a reference, grep for every place that states the rule or relies on its meaning, and say what each place becomes. A line can change meaning without its wording changing.
 - **Normal case exact, everything else to a human.** Specify the normal shapes exactly. Anything else is "needs attention", with a hint. Don't add rules for individual edge cases or new machinery when a hint will do.
+- **A review acts only on what matters.** When reviewing ADP's documents, skills or references, act only on findings that would make a skill take a wrong action or get stuck, and on true contradictions between rules. Note or drop wording nits, and never start another review pass for them.
 - **Cite another file's step or section by a heading link,** such as [Check the PR](references/pull-requests.md#5-check-the-pr), never by its number in prose. Within one file, numbers are fine. Where callers would cite a range of steps or splice a step of their own into a shared procedure, the shared file says what each caller follows instead, as `references/adr.md`'s table does. `adp-bundle` fails on a link or fragment that doesn't resolve, on a prose citation, and on a code the CLI doesn't give.
 - **What a release shows stands on its own.** The CLI's messages, hints, help and JSON field descriptions, `install.sh`, `setup/action.yml` and the skills with their references never cite ADP's own documents, specs, designs, ADRs, issues or sections, since an adopter doesn't have them. A message says what to do itself, with the exact command where there is one. The test `TestM2NoCitations` fails on such a citation, except a section named only by its title, such as "(Status)", which review looks for.
 - **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.

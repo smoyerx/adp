@@ -14,9 +14,9 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any scope. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited.
 
-**ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, `implement`'s plan and review; never a gate.
+**ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, the implementation plan and review; never a gate.
 
-**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket, or that changes a founding document for a quickfix, naming the quickfix ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement` opens one first when its plan finds a gap in the spec, the design or a founding document. A design amendment that adds slices is followed by a `tickets` run.
+**Amendment** — A normal PR that changes a merged `spec.md` or `design.md`, naming the change ticket, or that changes a founding document for a quickfix, naming the quickfix ticket. `spec` and `design` act only before their file merges, and point to an amendment after. `implement`, or `quickfix` for a founding document, opens one first when its plan finds a gap. A design amendment that adds slices is followed by a `tickets` run.
 
 **Apply run** — A write command run with `--apply`, naming the writes a human confirmed. It works the write plan out again from current state and makes the named writes only if they all still hold; otherwise it refuses and writes nothing. `adp pass-old-prs` alone names no writes: its apply run makes every write its rule gives at that moment. *Avoid:* execute, commit; commit is git's.
 
@@ -44,7 +44,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Hint** — The suggested next step a finding, report, warning or refusal carries, fixed for its code: for a finding, how to resolve it; for a warning, what to weigh before continuing. It helps, but is never a complete list of fixes.
 
-**Implementation plan** — The plan `implement` works out in the agent's plan mode, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*.
+**Implementation plan** — The plan `implement` or `quickfix` works out, in the agent's plan mode where there is one, which a human approves before any code is written. It includes the write plan's writes, so its approval covers them. It lives only in the session. Contrast *write plan*.
 
 **Install script** — The script that installs the `adp` a repository's installed skills need, or the version it's given, after verifying it. `adp install` writes it to `.adp/install.sh`, which the repository commits, and each release includes it. *Avoid:* installer. Contrast `adp install`, which writes the skills and this script into a repository.
 
@@ -84,7 +84,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Write command** — An `adp` command that can write to GitHub, given `--apply`: `adp spec`, `adp tickets`, `adp quickfix`, `adp capture`, `adp implement`, `adp closeout`, `adp abandon` or `adp pass-old-prs`. Each prints a write plan, and writes only when applied. A skill runs each one except `adp pass-old-prs`, which a repository's owner runs when adopting ADP. *Avoid:* describing them as `gh` wrappers; they're ADP's actions.
 
-**Write plan** — What an `adp` command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or `implement`'s implementation plan.
+**Write plan** — What an `adp` command reports without `--apply`: the writes it would make, each with its evidence, and any warnings, reports, stops and findings. Read-only and never stored. A human confirms it, and the apply run makes only the confirmed writes, and only if they still hold. *Avoid:* plan alone, which could be read as the spec, the design, or the implementation plan.
 
 ## For developing ADP
 

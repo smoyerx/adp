@@ -4,6 +4,11 @@ The routing benchmark measures whether an agent picks the right adp-\* skill fro
 
 It's a benchmark, not a test. A result holds only for the harness version, model and set of competing skills that ran it, so it gives rates, never pass or fail. No test tier and no workflow runs it, and it gates nothing. Its own logic is tested with `go test`, offline, against recorded runs in `testdata/`.
 
+## Changing a skill's description
+
+- **What a description holds.** An adp-\* skill's `description` is the text an agent picks the skill by, so it says three things, in this order: what the skill produces, in one clause, keeping only details that help pick it, such as "read-only" or "one confirmation"; when to use it, in the verbs and situations people use, casual as well as formal, and that it applies even when `gh` alone looks simpler, where that's a likely misroute; and its boundary lines. It leaves out how the skill checks its input and which `adp` commands it runs. It quotes no example request, which could fit it to the routing benchmark's prompts. Its length is a side effect, within the 1,024 characters `adp-bundle` allows. The shape is from [skill-creator's description guidance](https://github.com/anthropics/skills/blob/b0cbd3df1533b396d281a6886d5132f623393a9c/skills/skill-creator/SKILL.md).
+- **Routing benchmark when a description changes.** When a PR changes the `description` of an adp-\* skill, or adds an adp-\* skill, the routing benchmark should run with Claude Code, as [Running a comparison](#running-a-comparison) says, and the PR's body gives its output. A run uses a lot of the developer's usage limits ([Running a comparison](#running-a-comparison) gives its number of runs), so ask the developer before running it. They may defer it, such as when another planned change will run it soon, or when they use another harness. The PR's body then says it was deferred and why. A deferred benchmark runs before the next release, as [Cutting a release](../../RELEASING.md) says.
+
 ## Running a comparison
 
 From the repository root, logged in to Claude Code:

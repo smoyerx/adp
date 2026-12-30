@@ -18,10 +18,10 @@ func TestLoadConfigProblems(t *testing.T) {
 		{"assignees with spaces", func(e map[string]string) { e["ADP_ASSIGNEES"] = "machine-user org-owner" }, ""},
 		{"no home repository", func(e map[string]string) { delete(e, "ADP_HOME_REPO") }, "ADP_HOME_REPO"},
 		{"home repository not owner/name", func(e map[string]string) { e["ADP_HOME_REPO"] = "home" }, "ADP_HOME_REPO"},
-		{"no runner App id", func(e map[string]string) { delete(e, "ADP_RUNNER_APP_ID") }, "ADP_RUNNER_APP_ID"},
+		{"no runner App client ID", func(e map[string]string) { delete(e, "ADP_RUNNER_APP_CLIENT_ID") }, "ADP_RUNNER_APP_CLIENT_ID"},
 		{"no runner App key", func(e map[string]string) { delete(e, "ADP_RUNNER_APP_KEY") }, "ADP_RUNNER_APP_KEY"},
 		{"runner App key not a key", func(e map[string]string) { e["ADP_RUNNER_APP_KEY"] = "secret" }, "ADP_RUNNER_APP_KEY"},
-		{"no dispatch App id", func(e map[string]string) { delete(e, "ADP_DISPATCH_APP_ID") }, "ADP_DISPATCH_APP_ID"},
+		{"no dispatch App client ID", func(e map[string]string) { delete(e, "ADP_DISPATCH_APP_CLIENT_ID") }, "ADP_DISPATCH_APP_CLIENT_ID"},
 		{"no dispatch App key", func(e map[string]string) { delete(e, "ADP_DISPATCH_APP_KEY") }, "ADP_DISPATCH_APP_KEY"},
 		{"one assignee", func(e map[string]string) { e["ADP_ASSIGNEES"] = "machine-user" }, "ADP_ASSIGNEES"},
 		{"no assignees", func(e map[string]string) { delete(e, "ADP_ASSIGNEES") }, "ADP_ASSIGNEES"},
@@ -67,9 +67,9 @@ func TestCheckConfig(t *testing.T) {
 		want string // a substring of the one problem expected; "" for none
 	}{
 		{"installed as the README says", func(*fakeGitHub) {}, ""},
-		{"an App's id or key is wrong", func(f *fakeGitHub) {
+		{"an App's client ID or key is wrong", func(f *fakeGitHub) {
 			f.on("GET /app", 401, `{"message":"A JSON web token could not be decoded"}`)
-		}, "ADP_RUNNER_APP_ID"},
+		}, "ADP_RUNNER_APP_CLIENT_ID"},
 		{"runner App not installed", func(f *fakeGitHub) {
 			delete(f.routes, "GET /orgs/test-org/installation")
 		}, "runner App isn't installed on test-org"},

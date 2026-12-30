@@ -13,8 +13,8 @@ import (
 // Actions gives every job.
 type Config struct {
 	HomeRepo    string // ADP_HOME_REPO, owner/name
-	RunnerApp   App    // ADP_RUNNER_APP_ID, ADP_RUNNER_APP_KEY
-	DispatchApp App    // ADP_DISPATCH_APP_ID, ADP_DISPATCH_APP_KEY
+	RunnerApp   App    // ADP_RUNNER_APP_CLIENT_ID, ADP_RUNNER_APP_KEY
+	DispatchApp App    // ADP_DISPATCH_APP_CLIENT_ID, ADP_DISPATCH_APP_KEY
 	Assignees   []string
 	Visibility  string // public or private
 
@@ -48,7 +48,7 @@ func LoadConfig(getenv func(string) string) (Config, []string) {
 		return v
 	}
 	app := func(prefix string) App {
-		a := App{ID: get(prefix + "_ID")}
+		a := App{ClientID: get(prefix + "_CLIENT_ID")}
 		if k := get(prefix + "_KEY"); k != "" {
 			key, err := ParseKey([]byte(k))
 			if err != nil {
@@ -125,9 +125,9 @@ func CheckConfig(ctx context.Context, api *API, c Config) []string {
 	for _, a := range []struct {
 		name, vars string
 		app        App
-	}{{"runner", "ADP_RUNNER_APP_ID and ADP_RUNNER_APP_KEY", c.RunnerApp}, {"dispatch", "ADP_DISPATCH_APP_ID and ADP_DISPATCH_APP_KEY", c.DispatchApp}} {
+	}{{"runner", "ADP_RUNNER_APP_CLIENT_ID and ADP_RUNNER_APP_KEY", c.RunnerApp}, {"dispatch", "ADP_DISPATCH_APP_CLIENT_ID and ADP_DISPATCH_APP_KEY", c.DispatchApp}} {
 		if err := api.AsApp(ctx, a.app, http.MethodGet, "/app", nil, nil); err != nil {
-			p = append(p, fmt.Sprintf("%s aren't a GitHub App's id and private key (%v)", a.vars, err))
+			p = append(p, fmt.Sprintf("%s aren't a GitHub App's client ID and private key (%v)", a.vars, err))
 		}
 	}
 	if len(p) > 0 {

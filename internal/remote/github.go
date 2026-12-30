@@ -136,7 +136,7 @@ type Installation struct {
 // /orgs/{org}/installation or /repos/{owner}/{repo}/installation, once.
 func (a *API) Installation(ctx context.Context, app App, path string) (Installation, error) {
 	a.mu.Lock()
-	inst, ok := a.installations[app.ID+" "+path]
+	inst, ok := a.installations[app.ClientID+" "+path]
 	a.mu.Unlock()
 	if ok {
 		return inst, nil
@@ -148,7 +148,7 @@ func (a *API) Installation(ctx context.Context, app App, path string) (Installat
 	if a.installations == nil {
 		a.installations = map[string]Installation{}
 	}
-	a.installations[app.ID+" "+path] = inst
+	a.installations[app.ClientID+" "+path] = inst
 	a.mu.Unlock()
 	return inst, nil
 }

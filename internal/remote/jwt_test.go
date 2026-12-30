@@ -43,7 +43,7 @@ func TestParseKey(t *testing.T) {
 func TestAppJWT(t *testing.T) {
 	k, _ := testKey(t)
 	now := time.Unix(1_800_000_000, 0)
-	tok, err := App{ID: "42", Key: k}.JWT(now)
+	tok, err := App{ClientID: "Iv23liClient", Key: k}.JWT(now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +68,7 @@ func TestAppJWT(t *testing.T) {
 	}
 	// GitHub allows at most ten minutes, and the clock may drift, so iat is
 	// back-dated a minute.
-	if claims["iss"] != float64(42) || claims["iat"] != float64(now.Unix()-60) || claims["exp"] != float64(now.Unix()+540) {
+	if claims["iss"] != "Iv23liClient" || claims["iat"] != float64(now.Unix()-60) || claims["exp"] != float64(now.Unix()+540) {
 		t.Errorf("claims %v", claims)
 	}
 	sum := sha256.Sum256([]byte(parts[0] + "." + parts[1]))
@@ -78,7 +78,7 @@ func TestAppJWT(t *testing.T) {
 }
 
 func TestAppJWTUnconfigured(t *testing.T) {
-	if _, err := (App{ID: "42"}).JWT(time.Now()); err == nil {
+	if _, err := (App{ClientID: "Iv23liClient"}).JWT(time.Now()); err == nil {
 		t.Error("JWT without a key succeeded")
 	}
 }

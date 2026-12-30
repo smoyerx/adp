@@ -116,11 +116,11 @@ Actions variables and secrets, all of them here:
 | Where | Variable or secret | Value |
 |---|---|---|
 | Home repository | `ADP_REMOTE_RUNNER` (variable) | the runner repository, `owner/name` |
-| | `ADP_DISPATCH_APP_ID` (variable) | the dispatch App's id |
+| | `ADP_DISPATCH_APP_CLIENT_ID` (variable) | the dispatch App's client ID, on the App's settings page |
 | | `ADP_DISPATCH_APP_KEY` (secret) | the dispatch App's private key |
 | Runner repository | `ADP_HOME_REPO` (variable) | the home repository, `owner/name` |
-| | `ADP_RUNNER_APP_ID` (variable) | the runner App's id |
-| | `ADP_DISPATCH_APP_ID` (variable) | the dispatch App's id |
+| | `ADP_RUNNER_APP_CLIENT_ID` (variable) | the runner App's client ID, on the App's settings page |
+| | `ADP_DISPATCH_APP_CLIENT_ID` (variable) | the dispatch App's client ID, on the App's settings page |
 | | `ADP_ASSIGNEES` (variable) | the machine user's login, then the human member's, comma separated |
 | | `ADP_THROWAWAY_VISIBILITY` (variable) | `public`, the default, or `private` where the plan supports rulesets on private repositories |
 | | `ADP_RUNNER_APP_KEY` (secret) | the runner App's private key |

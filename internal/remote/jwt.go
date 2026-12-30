@@ -10,14 +10,13 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
-	"strconv"
 	"time"
 )
 
-// App is a GitHub App: its id and private key.
+// App is a GitHub App: its client ID and private key.
 type App struct {
-	ID  string
-	Key *rsa.PrivateKey
+	ClientID string
+	Key      *rsa.PrivateKey
 }
 
 // ParseKey parses an App's private key, PEM in PKCS #1, as GitHub gives
@@ -45,15 +44,11 @@ func ParseKey(data []byte) (*rsa.PrivateKey, error) {
 // issued a minute before now, for clock drift, and expiring nine minutes
 // after, within GitHub's ten.
 func (a App) JWT(now time.Time) (string, error) {
-	if a.ID == "" || a.Key == nil {
-		return "", errors.New("the App's id or private key isn't configured")
-	}
-	var iss any = a.ID
-	if n, err := strconv.ParseInt(a.ID, 10, 64); err == nil {
-		iss = n
+	if a.ClientID == "" || a.Key == nil {
+		return "", errors.New("the App's client ID or private key isn't configured")
 	}
 	header, _ := json.Marshal(map[string]string{"alg": "RS256", "typ": "JWT"})
-	claims, _ := json.Marshal(map[string]any{"iat": now.Unix() - 60, "exp": now.Unix() + 540, "iss": iss})
+	claims, _ := json.Marshal(map[string]any{"iat": now.Unix() - 60, "exp": now.Unix() + 540, "iss": a.ClientID})
 	enc := base64.RawURLEncoding
 	signed := enc.EncodeToString(header) + "." + enc.EncodeToString(claims)
 	sum := sha256.Sum256([]byte(signed))

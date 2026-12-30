@@ -30,7 +30,7 @@ type Verdict struct {
 // clearHint says how a maintainer clears a failed verdict.
 const clearHint = "To clear it, fix the cause, run the contract suite on demand on the default branch's head " +
 	"(`gh workflow run adp-remote.yml -f commit=<full sha> -f suites=contract`), close any open " +
-	"\"" + ContractAlertTitle + "\" issue, then tag the release again (`CLAUDE.md`, Cutting a release)."
+	"\"" + ContractAlertTitle + "\" issue, then tag the release again (`RELEASING.md`)."
 
 // Gate decides the release gate's contract condition, from the home
 // repository repo, read with auth (#204's spec §2.5, conditions 3 and 4):

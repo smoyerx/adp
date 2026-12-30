@@ -14,6 +14,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 
 - Commit titles say what the commit changes, in 50 characters or fewer, with no trailing period and no Conventional Commits prefix. Keep process context, such as review passes, in the body.
 - Refer to work by its issue number and title, such as "#3, ADP release and installation", not by informal labels.
+- **`CLAUDE.md` holds only what most sessions need.** Put a rule for an occasional task in the file that task uses, and leave a line here saying when to read it.
 
 ## Where things are
 

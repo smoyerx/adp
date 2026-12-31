@@ -279,9 +279,9 @@ func Quickfix(f *model.Facts, n int, adr bool) WritePlan {
 // given none (#355's design, No issue given).
 func noIssue() Report { return Report{Code: HintNoIssue, Message: "no issue was given"} }
 
-// Implement is adp implement's write plan for issue n (#32's spec §2.4):
-// assign the current user, f.Viewer, to a slice or quickfix ticket that can
-// be started, and also label an outside issue adp:quickfix.
+// Implement is adp implement's write plan for issue n (#355's spec §2.3):
+// assign the current user, f.Viewer, to a slice ticket that can be started.
+// It takes nothing else.
 func Implement(f *model.Facts, n int) WritePlan {
 	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
 	t, findings := target(f, n)
@@ -301,13 +301,17 @@ func Implement(f *model.Facts, n int) WritePlan {
 	case t.Kind.Name == rules.KindChange:
 		report(HintChangeTicket, fmt.Sprintf("#%d is a change ticket", n))
 		return p
-	case t.Kind.Name != rules.KindOutside && t.Status == nil:
-		return p // a finding takes the status away: no writes
-	case t.Status != nil && t.Status.Value == rules.StatusBlocked:
-		report(HintBlocked, fmt.Sprintf("#%d is Blocked by %s", n, strings.Join(t.Status.Blockers, ", ")))
+	case t.Kind.Name == rules.KindQuickfix:
+		report(HintImplementQuickfix, fmt.Sprintf("#%d is a quickfix ticket", n))
 		return p
 	case t.Kind.Name == rules.KindOutside:
-		p.Writes = append(p.Writes, Write{Op: OpLabel, Issue: n, Label: model.LabelQuickfix})
+		report(HintImplementOutsideADP, fmt.Sprintf("#%d is outside ADP", n))
+		return p
+	case t.Status == nil:
+		return p // a finding takes the status away: no writes
+	case t.Status.Value == rules.StatusBlocked:
+		report(HintBlocked, fmt.Sprintf("#%d is Blocked by %s", n, strings.Join(t.Status.Blockers, ", ")))
+		return p
 	}
 	p.Text = &IssueText{Title: f.Issues[n].Title, Body: f.Issues[n].Body}
 	p.assign(f)

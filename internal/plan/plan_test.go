@@ -313,12 +313,12 @@ func TestImplement(t *testing.T) {
 		{"closed slice", func(f *model.Facts) { f.Issues[11].State = "CLOSED" }, 11, "#11 closed-ticket", true},
 		{"closed outside", func(f *model.Facts) { f.Issues[30].State = "CLOSED" }, 30, "#30 closed-ticket", false},
 		{"closed change, closed first", func(f *model.Facts) { f.Issues[10].State = "CLOSED" }, 10, "#10 closed-ticket; open-slice-under-closed-change; open-slice-under-closed-change", false},
-		{"outside", nil, 30, "add adp:quickfix to #30; assign the current user to #30", false},
-		{"outside, viewer assigned", assignees(30, "me"), 30, "add adp:quickfix to #30", false},
-		{"outside, open PR: a finding, no warning", func(f *model.Facts) {
+		{"outside", nil, 30, "#30 implement-outside-adp", false},
+		{"outside, ann: no warning", assignees(30, "ann"), 30, "#30 implement-outside-adp", false},
+		{"outside, open PR: a finding beside the report", func(f *model.Facts) {
 			f.OpenPRs = []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: "ADP-Ticket: #30"}}
-		}, 30, "add adp:quickfix to #30; assign the current user to #30; pr-names-outside-adp", false},
-		{"quickfix", nil, 20, "assign the current user to #20", false},
+		}, 30, "#30 implement-outside-adp; pr-names-outside-adp", false},
+		{"quickfix", nil, 20, "#20 implement-quickfix", false},
 		{"both labels", func(f *model.Facts) { f.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, 30, "both-labels", false},
 		{"duplicate slice id, with ann", func(f *model.Facts) {
 			f.Issues[12].Body = "ADP-Slice: S1"
@@ -381,7 +381,7 @@ func TestCheckImplement(t *testing.T) {
 		t.Errorf("refusals %+v", r)
 	}
 	r = CheckImplement(Implement(facts(), 30), []Write{{Op: OpAssign, Issue: 30}})
-	if len(r) != 1 || r[0].Write.Op != OpLabel || !strings.Contains(r[0].Reason, "not named") {
+	if len(r) != 1 || r[0].Reason != "#30 is outside ADP" {
 		t.Errorf("refusals %+v", r)
 	}
 }

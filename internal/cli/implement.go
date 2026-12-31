@@ -14,23 +14,22 @@ import (
 )
 
 func newImplement(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
-	var apply, assign, label bool
+	var apply, assign bool
 	cmd := &cobra.Command{
-		Use:   "implement <N> [--apply --assign [--label]]",
-		Short: "Plan, or make, the writes that take a ticket for the current user to build",
+		Use:   "implement <N> [--apply --assign]",
+		Short: "Plan, or make, the write that takes a slice ticket for the current user to build",
 		Long: `adp implement prints its write plan and writes nothing. Given an open slice ticket
-that isn't Blocked, or an open quickfix ticket, with a status, the write plan assigns the
-current user to it, unless they already are. Given an open issue outside ADP, it also adds
-adp:quickfix. It warns when the ticket is assigned to someone else, or an open PR names it.
-A change ticket, a Blocked slice ticket or a closed issue gives no writes, with a report
-and its hint. For a slice ticket, it gives the change's folder, spec and design, and the
-slice, to read at the commit it gives. When it takes the issue, it gives the issue's title
-and body.
+with a status that isn't Blocked, the write plan assigns the current user to it, unless
+they already are. It warns when the ticket is assigned to someone else, or an open PR names
+it. It gives the change's folder, spec and design, and the slice, to read at the commit it
+gives, and the ticket's title and body. Anything else gives no writes: a change ticket, a
+quickfix ticket, an issue outside ADP, a Blocked slice ticket or a closed issue gives a
+report and its hint.
 
-With --apply, it makes the writes a human confirmed:
-  adp implement <N> --apply --assign [--label]
-works the write plan out again and makes the writes only if they are still exactly its
-writes, --label naming the adp:quickfix label; otherwise it writes nothing and says why.
+With --apply, it makes the write a human confirmed:
+  adp implement <N> --apply --assign
+works the write plan out again and makes the assignment only if it is still exactly the
+write plan's; otherwise it writes nothing and says why.
 
 Run it inside a clone of the repository. <N> may have a leading #.`,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -45,8 +44,8 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 				return fmt.Errorf("%q isn't an issue number", args[0])
 			}
 			switch {
-			case !apply && (assign || label):
-				return errors.New("--assign and --label go only with --apply")
+			case !apply && assign:
+				return errors.New("--assign goes only with --apply")
 			case !apply:
 				p, err := implementPlan(cmd.Context(), src, n)
 				if err != nil {
@@ -60,18 +59,11 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					planText(cmd.OutOrStdout(), p)
 				}
 				return nil
-			case !assign && !label:
-				return errors.New("--apply needs the writes to make: --assign, and --label when the write plan adds adp:quickfix")
-			case label && !assign:
-				return errors.New("--label goes with --assign")
+			case !assign:
+				return errors.New("--apply needs the write to make: --assign")
 			}
 
-			var named []plan.Write
-			if label {
-				named = append(named, plan.Write{Op: plan.OpLabel, Issue: n, Label: model.LabelQuickfix})
-			}
-			named = append(named, plan.Write{Op: plan.OpAssign, Issue: n})
-			made, err := applyImplement(cmd.Context(), src, w, n, named)
+			made, err := applyImplement(cmd.Context(), src, w, n, []plan.Write{{Op: plan.OpAssign, Issue: n}})
 			if err != nil {
 				return err
 			}
@@ -86,9 +78,8 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 		},
 	}
 	f := cmd.Flags()
-	f.BoolVar(&apply, "apply", false, "make the named writes, if they are still exactly the write plan's")
+	f.BoolVar(&apply, "apply", false, "make the named write, if it is still exactly the write plan's")
 	f.BoolVar(&assign, "assign", false, "with --apply: assign the current user to issue <N>")
-	f.BoolVar(&label, "label", false, "with --apply and --assign: add adp:quickfix to issue <N>")
 	return cmd
 }
 

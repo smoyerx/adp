@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes, the hints and the warnings are in common.yaml.
 
 command: "implement"
-description: "`adp implement <N>` without --apply: the write plan for taking a ticket to build. Read-only. Given an open slice ticket that isn't Blocked, or an open quickfix ticket, with a status, it assigns the current user, unless they already are an assignee, when it has no writes. Given an open issue outside ADP, it adds adp:quickfix, then assigns the current user unless they already are. Those cases may give warnings: the ticket is assigned to someone else (assigned-to-other), or an open PR names it (open-pr). Any other issue gives no writes and a report: a closed issue (closed-ticket), a change ticket (change-ticket), or a Blocked slice ticket (blocked). An issue with no kind, or a slice or quickfix ticket a finding takes the status of, gives no writes and the findings. When the issue is taken, title and body give its text; otherwise both are null. A number that is a pull request, or no issue, is an error. `adp implement <N> --apply --assign [--label]` works the write plan out again and makes the named writes only if they are still exactly the write plan's: --assign names the assign, and --label the adp:quickfix label an issue outside ADP gets. Otherwise it writes nothing and gives the error write-plan-changed. The label is made before the assign. A failed write gives the error write-failed, with each write and whether it was made. Exit status 0 only once every write is made."
+description: "`adp implement <N>` without --apply: the write plan for taking a slice ticket to build. Read-only. Given an open slice ticket with a status that isn't Blocked, it assigns the current user, unless they already are an assignee, when it has no writes. That case may give warnings: the ticket is assigned to someone else (assigned-to-other), or an open PR names it (open-pr). Any other issue gives no writes and a report: a closed issue (closed-ticket), a change ticket (change-ticket), an open quickfix ticket, with or without a status (implement-quickfix), an open issue outside ADP (implement-outside-adp), or a Blocked slice ticket (blocked). An issue with no kind, or a slice ticket a finding takes the status of, gives no writes and the findings. When the ticket is taken, title and body give its text; otherwise both are null. A number that is a pull request, or no issue, is an error. `adp implement <N> --apply --assign` works the write plan out again and makes the assign only if it is still exactly the write plan's. Otherwise it writes nothing and gives the error write-plan-changed. A failed write gives the error write-failed, with the write and whether it was made. Exit status 0 only once the write is made."
 result:
   target:
     type: "object"
@@ -16,7 +16,7 @@ result:
   writes:
     type: "array"
     always: "false"
-    description: "The writes an apply run would make once a human confirms them, in the order made; empty for none. For an issue outside ADP, a label (adp:quickfix), then an assign; otherwise at most an assign. Absent in an apply run."
+    description: "The writes an apply run would make once a human confirms them, in the order made; empty for none. At most one, an assign. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -25,7 +25,7 @@ result:
   warnings:
     type: "array"
     always: "false"
-    description: "What the developer weighs before the writes are made; empty for none. Given only when the ticket is taken, so never with a report, or with a slice or quickfix ticket's findings. assigned-to-other: the ticket is assigned to someone other than the current user; assignees names them. open-pr: an open PR names the ticket; prs lists them. An open PR naming an issue outside ADP is a finding (pr-names-outside-adp), not a warning. Absent in an apply run."
+    description: "What the developer weighs before the writes are made; empty for none. Given only when the ticket is taken, so never with a report, or with a slice ticket's findings. assigned-to-other: the ticket is assigned to someone other than the current user; assignees names them. open-pr: an open PR names the ticket; prs lists them. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -43,7 +43,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding that takes a slice or quickfix ticket's status away gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and its writes are still made. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding that takes a slice ticket's status away gives no writes. Findings about a quickfix ticket, or an issue outside ADP, are listed beside its report. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -88,12 +88,12 @@ result:
     type: "string"
     nullable: "true"
     always: "false"
-    description: "When the issue is taken, its current title, which a skill reads in place of reading the issue: a slice or quickfix ticket with writes or with none, or an issue outside ADP. Null when it isn't taken: a report, or a finding that takes the status away. Absent in an apply run."
+    description: "When the slice ticket is taken, with writes or with none, its current title, which a skill reads in place of reading the issue. Null when it isn't taken: a report, or a finding that takes the status away. Absent in an apply run."
   body:
     type: "string"
     nullable: "true"
     always: "false"
-    description: "When the issue is taken, its current body, which a skill reads in place of reading the issue; empty for none. Null when it isn't taken. Absent in an apply run."
+    description: "When the slice ticket is taken, its current body, which a skill reads in place of reading the issue; empty for none. Null when it isn't taken. Absent in an apply run."
   made:
     type: "array"
     always: "false"

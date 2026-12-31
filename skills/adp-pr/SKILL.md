@@ -17,9 +17,12 @@ This skill requires the `adp` CLI at version **{{adp-version}}**.
 
 ## 1. Check the work
 
-Run `git status`. If the working tree has uncommitted changes, tell the developer what you found and ask whether to commit them first. Commit nothing without asking.
+Run `git status`, and check the branch and the working tree before anything is committed or pushed. Create no branch and commit nothing without asking.
 
-Read what the PR carries, `git log` and `git diff` from the default branch to `HEAD`, so that you can tell what the PR names, and the title and body say what it does.
+- **On a branch other than the default branch:** if there are uncommitted changes, tell the developer what you found and ask whether to commit them first.
+- **On the default branch, or a detached `HEAD`:** if there are no uncommitted changes, and no commits that the default branch on GitHub lacks, say there's no work to open a PR for, and stop. Otherwise, tell the developer what you found, and ask one question: whether to create a branch at `HEAD`, with `git switch -c <name>`, and commit any uncommitted changes there. Give the name, following [Name a new branch](references/branches.md#2-name-a-new-branch), or a few words that sum up the work when no issue is known. If they decline, stop: create no branch, and commit and push nothing. If the local default branch has commits that GitHub's lacks, the new branch carries them: say that the local default branch still has them, and don't reset it.
+
+Read what the PR carries, `git log` and `git diff` from the default branch on GitHub, such as `origin/main`, to `HEAD`, so that you can tell what the PR names, and the title and body say what it does.
 
 ## 2. Decide what the PR names
 

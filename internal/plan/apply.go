@@ -46,7 +46,7 @@ func Apply(ctx context.Context, w model.Writer, repo model.Repo, writes []Write)
 		var err error
 		switch wr.Op {
 		case OpCreate:
-			ordered[i].Issue, err = w.CreateIssue(ctx, repo, model.NewIssue{Title: wr.Title, Body: wr.Body, Label: wr.Label, Parent: wr.Parent})
+			ordered[i].Issue, err = w.CreateIssue(ctx, repo, model.NewIssue{Title: wr.Title, Body: wr.Body, Parent: wr.Parent})
 		case OpLabel:
 			err = w.AddLabel(ctx, repo, wr.Issue, wr.Label)
 		case OpAssign:

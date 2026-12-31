@@ -26,7 +26,7 @@ func Capture(f *model.Facts) WritePlan {
 // plan: a create always holds, so the apply run never refuses (#86's spec
 // §2.3); anything else isn't a write it makes.
 func CheckCapture(p WritePlan, named []Write) []Refusal {
-	if len(named) == 1 && named[0].Op == OpCreate && named[0].Label == "" && named[0].Parent == 0 {
+	if len(named) == 1 && named[0].Op == OpCreate && named[0].Parent == 0 {
 		return nil
 	}
 	return exact(p, named)

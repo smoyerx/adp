@@ -251,8 +251,8 @@ func (e *NotPRError) Error() string {
 // terms: issue numbers, label and branch names, never the tracker's own
 // ids. Only an apply run, or adp pr, calls it (#32's spec §2.3, §2.5).
 type Writer interface {
-	// CreateIssue creates an issue with its title and body, and its label
-	// or parent, in one request, and returns its number.
+	// CreateIssue creates an issue with its title and body, and its
+	// parent if it has one, in one request, and returns its number.
 	CreateIssue(ctx context.Context, repo Repo, issue NewIssue) (int, error)
 	// AddBlockedBy writes a native blocked-by dependency: issue is blocked
 	// by blocker (#54's spec §2.8).
@@ -275,8 +275,7 @@ type Writer interface {
 // NewIssue is an issue for CreateIssue to create.
 type NewIssue struct {
 	Title, Body string
-	Label       string // "" for none
-	Parent      int    // the issue it's a sub-issue of; 0 for none
+	Parent      int // the issue it's a sub-issue of; 0 for none
 }
 
 // CloseReason is why an issue is closed, as GitHub's stateReason.

@@ -34,12 +34,13 @@ func mutations(rec *recorder) int {
 	return n
 }
 
-// #32's spec §2.11: creating an issue with a title, body and label in one
-// request returns its number, and the issue has exactly that label.
-func TestWriterCreatesIssueWithLabelInOneRequest(t *testing.T) {
+// #32's spec §2.11: creating an issue with a title and body in one request
+// returns its number, and the issue has no label (#355's design, No issue
+// given).
+func TestWriterCreatesIssueInOneRequest(t *testing.T) {
 	rec := newRecorder(t)
-	title, body := "writer creates a quickfix ticket", "Body line one.\n\nBody line two."
-	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body, Label: model.LabelQuickfix})
+	title, body := "writer creates an issue", "Body line one.\n\nBody line two."
+	n, err := newWriter(rec).CreateIssue(context.Background(), model.Repo{}, model.NewIssue{Title: title, Body: body})
 	if err != nil {
 		t.Fatalf("CreateIssue: %v", err)
 	}
@@ -48,8 +49,8 @@ func TestWriterCreatesIssueWithLabelInOneRequest(t *testing.T) {
 	}
 
 	issue := readIssues(t, rec, n)[n]
-	if !slices.Equal(issue.Labels, []string{model.LabelQuickfix}) {
-		t.Errorf("labels %q, want exactly [%s]", issue.Labels, model.LabelQuickfix)
+	if len(issue.Labels) != 0 {
+		t.Errorf("labels %q, want none", issue.Labels)
 	}
 	if issue.Body != body || issue.State != "OPEN" {
 		t.Errorf("body %q, state %s; want %q, OPEN", issue.Body, issue.State, body)

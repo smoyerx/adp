@@ -50,4 +50,4 @@ On exit 0, report each write made: each ticket closed as not planned and, for a 
 ## 4. Report
 
 - **A slice ticket:** the change continues. Abandoning a slice never closes the change ticket: `adp-closeout`, or a later `adp-abandon` of the change, does. If the spec or design now promises more than will be delivered, amend it by a normal PR.
-- **Moving a quickfix to the full flow:** start `adp-spec` next, with no issue, and mention the abandoned ticket in the new change ticket's body. A closed ticket stays closed, so `adp-spec` never takes it.
+- **Moving a quickfix to the full flow:** write a new issue with `adp-capture` that mentions the abandoned ticket, then run `adp-spec` on the new issue. A closed ticket stays closed, so `adp-spec` never takes it.

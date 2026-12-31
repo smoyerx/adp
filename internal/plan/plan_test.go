@@ -156,7 +156,7 @@ func TestCheckQuickfix(t *testing.T) {
 		t.Errorf("refusals %+v", r)
 	}
 	// A named write the command doesn't make is refused, a create included.
-	for _, other := range []Write{{Op: OpLabel, Issue: 31, Label: model.LabelQuickfix}, {Op: OpCreate, Label: model.LabelQuickfix}} {
+	for _, other := range []Write{{Op: OpLabel, Issue: 31, Label: model.LabelQuickfix}, {Op: OpCreate, Title: "T"}} {
 		r = CheckQuickfix(Quickfix(facts(), 30, false), []Write{label, assign, other})
 		if len(r) != 1 || !r[0].Write.Same(other) {
 			t.Errorf("refusals %+v", r)
@@ -169,13 +169,17 @@ func TestCheckQuickfix(t *testing.T) {
 	}
 }
 
-// adp spec's create never refuses, whatever the write plan; an adopt must be
-// exactly the write plan's.
+// A named adopt must be exactly the write plan's, and a create, which adp spec
+// no longer makes, is refused.
 func TestCheckSpec(t *testing.T) {
-	if r := CheckSpec(Spec(facts(), 0, "", "", false), []Write{{Op: OpCreate, Label: model.LabelChange, Title: "T"}}); len(r) != 0 {
-		t.Errorf("create refused: %+v", r)
+	adopt := Write{Op: OpLabel, Issue: 30, Label: model.LabelChange}
+	if r := CheckSpec(Spec(facts(), 30, "docs/", false), []Write{adopt}); len(r) != 0 {
+		t.Errorf("adopt refused: %+v", r)
 	}
-	if r := CheckSpec(Spec(facts(), 10, "", "docs/", false), []Write{{Op: OpLabel, Issue: 10, Label: model.LabelChange}}); len(r) != 1 {
+	if r := CheckSpec(Spec(facts(), 0, "", false), []Write{{Op: OpCreate, Title: "T"}}); len(r) != 1 || !strings.Contains(r[0].Reason, "no issue was given") {
+		t.Errorf("refusals %+v, want the create's", r)
+	}
+	if r := CheckSpec(Spec(facts(), 10, "docs/", false), []Write{{Op: OpLabel, Issue: 10, Label: model.LabelChange}}); len(r) != 1 {
 		t.Errorf("refusals %+v, want one", r)
 	}
 }
@@ -196,9 +200,9 @@ func (r *recorder) call(s string) error {
 }
 
 func (r *recorder) CreateIssue(_ context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
-	call := "create " + issue.Title + " " + issue.Label
+	call := "create " + issue.Title
 	if issue.Parent != 0 {
-		call += fmt.Sprintf("parent #%d", issue.Parent)
+		call += fmt.Sprintf(" parent #%d", issue.Parent)
 	}
 	if err := r.call(call); err != nil {
 		return 0, err
@@ -237,12 +241,12 @@ func (r *recorder) PostStatus(_ context.Context, _ model.Repo, commit, name, _ s
 
 func TestApplyOrderAndResult(t *testing.T) {
 	w := &recorder{}
-	writes := []Write{{Op: OpLabel, Issue: 30, Label: "x"}, {Op: OpCreate, Label: "y", Title: "T"}}
+	writes := []Write{{Op: OpLabel, Issue: 30, Label: "x"}, {Op: OpCreate, Title: "T"}}
 	made, err := Apply(context.Background(), w, model.Repo{}, Order(writes))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(w.calls, []string{"create T y", "label #30 x"}) {
+	if !slices.Equal(w.calls, []string{"create T", "label #30 x"}) {
 		t.Errorf("calls %q: creates come before labels", w.calls)
 	}
 	if made[0].Op != OpCreate || made[0].Issue != 31 {
@@ -252,7 +256,7 @@ func TestApplyOrderAndResult(t *testing.T) {
 
 func TestApplyStopsAtFirstFailure(t *testing.T) {
 	w := &recorder{failAt: 1}
-	writes := []Write{{Op: OpCreate, Label: "y"}, {Op: OpLabel, Issue: 30, Label: "x"}}
+	writes := []Write{{Op: OpCreate, Title: "T"}, {Op: OpLabel, Issue: 30, Label: "x"}}
 	_, err := Apply(context.Background(), w, model.Repo{}, writes)
 	var wf *WriteFailedError
 	if !errors.As(err, &wf) {

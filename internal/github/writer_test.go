@@ -44,28 +44,31 @@ var repo = model.Repo{Host: "github.com", Owner: "o", Name: "r"}
 
 func TestCreateIssueOneLookupOneMutation(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
-		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "repository(", data: `{"repository":{"id":"R1"}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
 	}}
-	n, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
+	n, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B"})
 	if err != nil || n != 31 {
 		t.Fatalf("got %d, %v; want 31", n, err)
 	}
 	if len(c.sent) != 2 {
 		t.Fatalf("sent %d requests, want a lookup and one mutation", len(c.sent))
 	}
-	if strings.Contains(c.sent[0], "mutation") || strings.Contains(c.sent[0], "issue(number") {
-		t.Errorf("the lookup is a query for the repository and label only:\n%s", c.sent[0])
+	if strings.Contains(c.sent[0], "mutation") || strings.Contains(c.sent[0], "issue(number") || strings.Contains(c.sent[0], "label(") {
+		t.Errorf("the lookup is a query for the repository only:\n%s", c.sent[0])
 	}
-	for _, want := range []string{`"label":"adp:quickfix"`, `"owner":"o"`, `"name":"r"`} {
+	for _, want := range []string{`"owner":"o"`, `"name":"r"`} {
 		if !strings.Contains(c.sent[0], want) {
 			t.Errorf("lookup lacks %s:\n%s", want, c.sent[0])
 		}
 	}
-	for _, want := range []string{"mutation", `"repositoryId":"R1"`, `"title":"T"`, `"body":"B"`, `"labelIds":["L1"]`} {
+	for _, want := range []string{"mutation", `"repositoryId":"R1"`, `"title":"T"`, `"body":"B"`} {
 		if !strings.Contains(c.sent[1], want) {
 			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
 		}
+	}
+	if strings.Contains(c.sent[1], "labelIds") {
+		t.Errorf("mutation has labelIds:\n%s", c.sent[1])
 	}
 }
 
@@ -90,13 +93,13 @@ func TestAddLabel(t *testing.T) {
 // The ids are cached: a second write needs no lookup for what it knows.
 func TestLookupIsCached(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
-		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "repository(", data: `{"repository":{"id":"R1"}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":31}}}`},
 		{match: "createIssue", data: `{"createIssue":{"issue":{"number":32}}}`},
 	}}
 	w := NewWriter(c, nil, "o", "r")
 	for _, want := range []int{31, 32} {
-		if n, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix}); err != nil || n != want {
+		if n, err := w.CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B"}); err != nil || n != want {
 			t.Fatalf("got %d, %v; want %d", n, err, want)
 		}
 	}
@@ -108,9 +111,9 @@ func TestM1MissingLabel(t *testing.T) {
 	for _, label := range []string{model.LabelChange, model.LabelQuickfix} {
 		t.Run(label, func(t *testing.T) {
 			c := &writeClient{t: t, answers: []fakeResponse{
-				{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null}}`},
+				{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":null,"issue":{"id":"I30"}}}`},
 			}}
-			_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: label})
+			err := NewWriter(c, nil, "o", "r").AddLabel(context.Background(), repo, 30, label)
 			if err == nil || !strings.Contains(err.Error(), "the label "+label+" doesn't exist") || !strings.Contains(err.Error(), "`gh label create "+label+" --repo o/r`") {
 				t.Fatalf("err = %v, want one naming the label and the command that creates it", err)
 			}
@@ -155,10 +158,10 @@ func TestRefusedWrite(t *testing.T) {
 
 func TestOtherWriteError(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
-		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"}}}`},
+		{match: "repository(", data: `{"repository":{"id":"R1"}}`},
 		{match: "createIssue", err: errors.New("boom")},
 	}}
-	_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix})
+	_, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B"})
 	if err == nil || !strings.Contains(err.Error(), "boom") || strings.Contains(err.Error(), "refused") {
 		t.Fatalf("err = %v", err)
 	}
@@ -338,7 +341,7 @@ func TestCloseRefused(t *testing.T) {
 	}
 }
 
-// #54's design, The GitHub writer: a ticket with its parent and no label is
+// #54's design, The GitHub writer: a ticket with its parent is
 // one lookup, of the repository and the parent, and one createIssue.
 func TestCreateIssueWithParent(t *testing.T) {
 	c := &writeClient{t: t, answers: []fakeResponse{
@@ -361,26 +364,7 @@ func TestCreateIssueWithParent(t *testing.T) {
 		}
 	}
 	if strings.Contains(c.sent[1], "labelIds") {
-		t.Errorf("mutation has labelIds with no label:\n%s", c.sent[1])
-	}
-}
-
-// A label and a parent share the one lookup.
-func TestCreateIssueWithLabelAndParent(t *testing.T) {
-	c := &writeClient{t: t, answers: []fakeResponse{
-		{match: `label(name: $label)`, data: `{"repository":{"id":"R1","label":{"id":"L1"},"issue":{"id":"I10"}}}`},
-		{match: "createIssue", data: `{"createIssue":{"issue":{"id":"I13","number":13}}}`},
-	}}
-	if _, err := NewWriter(c, nil, "o", "r").CreateIssue(context.Background(), repo, model.NewIssue{Title: "T", Body: "B", Label: model.LabelQuickfix, Parent: 10}); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(c.sent[0], `issue(number: $number)`) {
-		t.Errorf("the lookup lacks the parent:\n%s", c.sent[0])
-	}
-	for _, want := range []string{`"labelIds":["L1"]`, `"parentIssueId":"I10"`} {
-		if !strings.Contains(c.sent[1], want) {
-			t.Errorf("mutation lacks %s:\n%s", want, c.sent[1])
-		}
+		t.Errorf("mutation has labelIds:\n%s", c.sent[1])
 	}
 }
 

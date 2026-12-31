@@ -14,7 +14,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 
 - Commit titles say what the commit changes, in 50 characters or fewer, with no trailing period and no Conventional Commits prefix. Keep process context, such as review passes, in the body.
 - Refer to work by its issue number and title, such as "#3, ADP release and installation", not by informal labels.
-- **`CLAUDE.md` holds only what most sessions need.** Put a rule for an occasional task in the file that task uses, and leave a line here saying when to read it.
+- **`AGENTS.md` holds only what most sessions need.** Put a rule for an occasional task in the file that task uses, and leave a line here saying when to read it. The `CLAUDE.md` beside each `AGENTS.md` imports it, and otherwise holds only what is specific to Claude Code.
 
 ## Where things are
 
@@ -25,7 +25,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source.
 - `install.sh`: the install script, a file of each release. `adp` embeds it, and `adp install` writes it to a repository's `.adp/install.sh`.
 - `setup/action.yml`: the setup action, which installs `adp` in GitHub Actions.
-- `examples/<group>/<tool>/`: files for a reader to copy. `docs/install.md` has its own copies of them, so change both together. Read [examples/CLAUDE.md](examples/CLAUDE.md) before changing one.
+- `examples/<group>/<tool>/`: files for a reader to copy. `docs/install.md` has its own copies of them, so change both together. Read [examples/AGENTS.md](examples/AGENTS.md) before changing one.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 - `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier.
 

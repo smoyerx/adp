@@ -14,7 +14,7 @@ on:
     # compiled in, and adp-release.yml, one of whose steps a test runs.
     # Also what shellcheck needs: the scripts it lints, and mise.toml, which
     # pins it.
-    # Other docs and CLAUDE.md reach neither.
+    # Other docs, AGENTS.md and CLAUDE.md reach neither.
     paths:
       - "*.go"
       - "go.mod"

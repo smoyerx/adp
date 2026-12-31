@@ -10,10 +10,11 @@
 #
 # Triggers:
 # - pull_request: live if the PR changes ADP, other than its docs except
-#   the glossary, its CLAUDE.md and its benchmarks; the workflows that run
-#   its tests; or mise.toml, which pins the GoReleaser that builds it; and
-#   contract if it changes the contract suite. Each suite not run is posted
-#   as passed, "Not needed", so both checks are always posted.
+#   the glossary, its AGENTS.md and CLAUDE.md, and its benchmarks; the
+#   workflows that run its tests; or mise.toml, which pins the GoReleaser
+#   that builds it; and contract if it changes the contract suite. Each
+#   suite not run is posted as passed, "Not needed", so both checks are
+#   always posted.
 # - schedule, weekly: live and contract, in one run, on the default
 #   branch's head. If its dispatch job fails, the dispatch-alert job alerts.
 # - schedule, daily: the sweep, which deletes the marked repositories that
@@ -139,9 +140,9 @@ jobs:
           # The live suite runs when a PR changes what reaches the build or
           # the live tests: the Go source, the skills' source, the glossary,
           # which bundle.go embeds and every skill copies, the install
-          # script, and the build's configuration. Other docs, benchmarks/
-          # and CLAUDE.md reach neither; adp-test runs the benchmarks' own
-          # tests.
+          # script, and the build's configuration. Other docs, benchmarks/,
+          # AGENTS.md and CLAUDE.md reach neither; adp-test runs the
+          # benchmarks' own tests.
           if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|docs/glossary\.md|install\.sh|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
             run="$run live"
           else

@@ -6,14 +6,17 @@ import (
 	"io/fs"
 	"testing"
 
+	"github.com/smoyerx/adp"
 	"github.com/smoyerx/adp/internal/model"
 	"github.com/smoyerx/adp/internal/remote"
+	"github.com/smoyerx/adp/internal/rules"
 )
 
 // fixtureRepo is a remote run's throwaway repository once its setup has
 // made the live tests' fixtures (#51's design, The live tests): the first
 // commit and the fixtures' files on main, #1 a change ticket, #2 its slice
-// ticket for S1, #3 a quickfix ticket, and #4 an open PR naming #3.
+// ticket for S1, #3 a quickfix ticket, #4 an open PR naming #3, and #5 an
+// open pre-ADP PR.
 func fixtureRepo(t *testing.T) *fake {
 	t.Helper()
 	f := &fake{
@@ -26,7 +29,10 @@ func fixtureRepo(t *testing.T) *fake {
 		errs:      map[string]error{},
 		checkPRs:  map[int]*model.PR{},
 		headFiles: map[string][]byte{},
-		viewer:    "machine-user",
+
+		entries:    map[string][]model.TreeEntry{},
+		mergeBases: map[string]string{},
+		viewer:     "machine-user",
 	}
 	for _, tree := range []fs.FS{remote.FirstCommit(), remote.FixtureMain()} {
 		err := fs.WalkDir(tree, ".", func(p string, d fs.DirEntry, err error) error {
@@ -47,7 +53,10 @@ func fixtureRepo(t *testing.T) *fake {
 	f.issue(3, "The live tests' quickfix ticket.\n", model.LabelQuickfix)
 	f.link(1, 2)
 	body := "ADP-Ticket: #3\n"
-	f.facts.OpenPRs = []model.PR{{Number: 4, State: "OPEN", Base: "main", Body: body}}
+	f.facts.OpenPRs = []model.PR{{Number: 4, State: "OPEN", Base: "main", HeadOID: "4040", Body: body}}
+	adopted(f) // the run's first commit has the build's skills
+	at("4040", installedAt(adp.Version(), true))(f)
+	f.oldPR(5, "Opened before ADP.\n")
 	f.refPR(4, "OPEN", "main", body, 3)
 	f.checkPRs[4] = &model.PR{Number: 4, State: "OPEN", Base: "main", Title: "Fixture PR", Body: body,
 		HeadOID: "4040", HeadRepo: "test-org/adp-run-1-1", Files: []model.PRFile{{Path: "fixture-pr.md", ChangeType: "ADDED"}}}
@@ -75,8 +84,8 @@ func findingsIn(v any) []any {
 }
 
 // The live tests' fixtures are ADP's normal case: nothing needs attention,
-// the slice ticket's write plan assigns, which W2 needs, and the fixture PR
-// passes adp check. So a remote run's fixtures can't drift from ADP's
+// the slice ticket's write plan assigns, which W2 needs, the fixture PR
+// passes adp check, and adp pass-old-prs passes only the pre-ADP PR. So a remote run's fixtures can't drift from ADP's
 // grammar unseen until a live run.
 func TestRemoteFixtures(t *testing.T) {
 	doc := func(args ...string) map[string]any {
@@ -116,5 +125,15 @@ func TestRemoteFixtures(t *testing.T) {
 
 	if check := doc("check", "4"); check["passed"] != true {
 		t.Errorf("adp check 4: %v, want passed", check)
+	}
+
+	old := doc("pass-old-prs")
+	passes, _ := old["passes"].([]any)
+	skipped, _ := old["skipped"].([]any)
+	if len(passes) != 1 || passes[0].(map[string]any)["number"] != float64(5) {
+		t.Errorf("adp pass-old-prs: passes %v, want #5", passes)
+	}
+	if len(skipped) != 1 || skipped[0].(map[string]any)["number"] != float64(4) || skipped[0].(map[string]any)["code"] != rules.SkipHasSkills {
+		t.Errorf("adp pass-old-prs: skipped %v, want #4 as %s", skipped, rules.SkipHasSkills)
 	}
 }

@@ -131,13 +131,20 @@ func body(t *testing.T, r fakeRequest) map[string]any {
 
 // R1 with the fixtures: a live run creates the live tests' fixtures, in
 // order, between the first commit and the ruleset, and opens the fixture
-// PR after it; the live suite gets the read-only token and never the Setup
-// token.
+// PR and the pre-ADP PR after it; the live suite gets the read-only token
+// and the one that can also post a status, and never the Setup token.
 func TestRunLiveFixtures(t *testing.T) {
 	f := newFakeGitHub(t)
 	installEverything(f)
 	throwawayRoutes(f)
 	fixtureRoutes(f, 1, 2, 3)
+	// Each token is its own, so the environment shows which one it got.
+	const mint = "POST /app/installations/101/access_tokens"
+	var toks []any
+	for i := range 10 {
+		toks = append(toks, map[string]any{"token": fmt.Sprintf("tok-%d.", i)})
+	}
+	f.onSeq(mint, 201, toks...)
 	cmd := &fakeCommands{outcome: Outcome{Kind: Passed}}
 	r := newRun(t, f, cmd)
 	r.Checks = []Check{{Suite: "live", ID: 77}}
@@ -152,7 +159,7 @@ func TestRunLiveFixtures(t *testing.T) {
 			writes = append(writes, strings.TrimPrefix(p, "POST "+repo))
 		}
 	}
-	want := []string{"/labels", "/labels", "/issues", "/issues", "/issues", "/issues/1/sub_issues", "/rulesets", "/pulls"}
+	want := []string{"/labels", "/labels", "/issues", "/issues", "/issues", "/issues/1/sub_issues", "/rulesets", "/pulls", "/pulls"}
 	if !slices.Equal(writes, want) {
 		t.Errorf("writes %q, want %q", writes, want)
 	}
@@ -172,17 +179,21 @@ func TestRunLiveFixtures(t *testing.T) {
 			t.Errorf("sub_issue_id %v, want #2's id 5002", id)
 		}
 	}
-	if pr := f.requests("POST " + repo + "/pulls"); len(pr) == 1 {
-		b := body(t, pr[0])
+	if pr := f.requests("POST " + repo + "/pulls"); len(pr) == 2 {
+		b, old := body(t, pr[0]), body(t, pr[1])
 		if b["body"] != "ADP-Ticket: #3\n" || b["base"] != "main" || b["head"] != FixtureBranch {
 			t.Errorf("PR %v", b)
+		}
+		if strings.Contains(fmt.Sprint(old["body"]), "ADP-Ticket") || old["base"] != OldPRBase || old["head"] != OldPRBranch {
+			t.Errorf("pre-ADP PR %v", old)
 		}
 	}
 
 	// The pushes: the first commit, the fixtures on main, then the PR's
-	// branch. The ruleset comes between the second and the third.
-	if len(cmd.commits) != 3 {
-		t.Fatalf("pushed %d commits, want 3: %+v", len(cmd.commits), cmd.commits)
+	// branch, and the pre-ADP PR's base and branch. The ruleset comes
+	// between the second and the third.
+	if len(cmd.commits) != 5 {
+		t.Fatalf("pushed %d commits, want 5: %+v", len(cmd.commits), cmd.commits)
 	}
 	second, third := cmd.commits[1], cmd.commits[2]
 	wantMain := []string{"docs/adr/1-fixture-decision.md", "docs/changes/1-fixture-change/design.md", "docs/changes/1-fixture-change/spec.md"}
@@ -192,32 +203,48 @@ func TestRunLiveFixtures(t *testing.T) {
 	if third.Base != "main" || third.Branch != FixtureBranch || len(third.Files) != 1 {
 		t.Errorf("third commit %+v, want one file on %s", third, FixtureBranch)
 	}
+	// The pre-ADP PR's base starts a history of its own, so neither branch
+	// has the skills or the workflow the first commit put on main.
+	if c := cmd.commits[3]; c.Base != "" || c.Branch != OldPRBase || !slices.Equal(c.Files, []string{"before-adp.md"}) {
+		t.Errorf("fourth commit %+v, want one file on a new %s", c, OldPRBase)
+	}
+	if c := cmd.commits[4]; c.Base != OldPRBase || c.Branch != OldPRBranch || !slices.Equal(c.Files, []string{"old-pr.md"}) {
+		t.Errorf("fifth commit %+v, want one file on %s", c, OldPRBranch)
+	}
 
-	// The read-only token: the run's repository only, and read only.
-	var readOnly bool
-	for _, req := range f.requests("POST /app/installations/101/access_tokens") {
+	// The live suite's tokens: the run's repository only, one read only and
+	// one that can also post a status.
+	const reads = "contents:read issues:read metadata:read pull_requests:read"
+	var readTok, statTok string
+	for i, req := range f.requests(mint) {
 		b := body(t, req)
 		perms, _ := b["permissions"].(map[string]any)
-		if fmt.Sprint(b["repositories"]) == "[adp-run-900-1]" && fmt.Sprint(perms) == "map[contents:read issues:read metadata:read pull_requests:read]" {
-			readOnly = true
+		if fmt.Sprint(b["repositories"]) != "[adp-run-900-1]" {
+			continue
+		}
+		switch fmt.Sprint(perms) {
+		case "map[" + reads + "]":
+			readTok = fmt.Sprintf("tok-%d.", i)
+		case "map[" + reads + " statuses:write]":
+			statTok = fmt.Sprintf("tok-%d.", i)
 		}
 	}
-	if !readOnly {
-		t.Error("no read-only token was minted for the run's repository")
+	if readTok == "" || statTok == "" {
+		t.Errorf("read-only token %q, status token %q: want both minted for the run's repository", readTok, statTok)
 	}
 	env := strings.Join(cmd.envs["live"], "\n")
-	for _, want := range []string{"ADP_TEST_REPO=test-org/adp-run-900-1", "ADP_READONLY_TOKEN=tok-101", "ADP_BIN="} {
+	for _, want := range []string{"ADP_TEST_REPO=test-org/adp-run-900-1", "ADP_READONLY_TOKEN=" + readTok, "ADP_STATUS_TOKEN=" + statTok, "ADP_BIN="} {
 		if !strings.Contains(env, want) {
 			t.Errorf("live env lacks %s", want)
 		}
 	}
-	if strings.Contains(env, "ADP_TEST_TOKEN") || strings.Contains(env, "APP_KEY") {
-		t.Errorf("live env holds a token that can write:\n%s", env)
+	if strings.Contains(env, "ADP_TEST_TOKEN") || strings.Contains(env, "APP_KEY") || strings.Count(env, "tok-") != 2 {
+		t.Errorf("live env holds more than its two tokens:\n%s", env)
 	}
 }
 
-// A run of the contract suite alone makes no fixtures and no read-only
-// token, and the contract suite gets no read-only token.
+// A run of the contract suite alone makes no fixtures and none of the live
+// tests' tokens, and the contract suite gets neither.
 func TestRunContractMakesNoFixtures(t *testing.T) {
 	f := newFakeGitHub(t)
 	installEverything(f)
@@ -234,11 +261,11 @@ func TestRunContractMakesNoFixtures(t *testing.T) {
 	}
 	for _, req := range f.requests("POST /app/installations/101/access_tokens") {
 		if strings.Contains(req.Body, `"issues":"read"`) {
-			t.Errorf("minted a read-only token: %s", req.Body)
+			t.Errorf("minted a token of the live tests': %s", req.Body)
 		}
 	}
-	if strings.Contains(strings.Join(cmd.envs["contract"], "\n"), "ADP_READONLY_TOKEN") {
-		t.Error("the contract suite got a read-only token")
+	if env := strings.Join(cmd.envs["contract"], "\n"); strings.Contains(env, "ADP_READONLY_TOKEN") || strings.Contains(env, "ADP_STATUS_TOKEN") {
+		t.Error("the contract suite got a token of the live tests'")
 	}
 }
 

@@ -83,8 +83,8 @@ Done once per home repository, by a person who owns the test organization. It's 
     | Administration | Read and write | create, set up and delete throwaway repositories; read rulesets' bypass actors |
     | Contents | Read and write | push the first commit and the live tests' fixtures; the contract suite's branches, files and merges |
     | Issues | Read and write | the suites' issues, labels and assignments |
-    | Pull requests | Read and write | the contract suite's PRs, and the live tests' fixture PR |
-    | Commit statuses | Read and write | post the contract suite's `adp-check` commit statuses |
+    | Pull requests | Read and write | the contract suite's PRs, and the live tests' fixture PRs |
+    | Commit statuses | Read and write | post `adp-check` commit statuses, in the contract suite and in the live tests' `adp pass-old-prs --apply` |
     | Workflows | Read and write | push the stub `adp-check` workflow |
     | Actions | Read | list the stub `adp-check`'s runs |
     | Metadata | Read | required by GitHub |
@@ -144,8 +144,8 @@ Before it creates anything, a run checks this configuration: every variable and 
 4. **Pushes a first commit on `main`,** with the skills and `.claude/skills/` links the build installed, and the files in `internal/remote/assets/`: the stub `adp-check` workflow, which passes a PR whose description has exactly one valid `ADP-Ticket:` line, and whose job is skipped in a merge queue; three issue templates, an issue form, a Markdown template and a `config.yml`; and a `README.md`.
 5. **With the live tests, creates their fixtures:** the issues `#1`, `#2` and `#3`, and a second commit on `main` with #1's change folder and an ADR, from the files in `internal/remote/fixtures/`, as `internal/live/README.md` lists them. A fixture issue with another number is an infrastructure failure.
 6. **Creates a ruleset** requiring `adp-check` on the default branch, with no bypass actors.
-7. **With the live tests, opens the fixture PR,** from a branch with one file, `internal/remote/fixtures/fixture-pr.md`.
-8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`, the build's `adp`. The live tests get only the Read-only token and `ADP_BIN`. No App key reaches a suite.
+7. **With the live tests, opens their PRs:** the fixture PR, from a branch with one file, `internal/remote/fixtures/fixture-pr.md`, and the pre-ADP PR, between two branches with a history of their own, from `before-adp.md` and `old-pr.md` there.
+8. **Runs each suite** with `go test -tags <suite>`, the live tests first, giving each `ADP_TEST_REPO`. The contract suite gets the Setup token, for that repository only, `ADP_ASSIGNEES`, `ADP_THROWAWAY_VISIBILITY` and `ADP_BIN`, the build's `adp`. The live tests get only the Read-only token, the Status token and `ADP_BIN`. No App key reaches a suite.
 
 Before step 1, it waits until it may start: until what's left of the runner App installation's quota this hour, REST and GraphQL each, covers the run's budget (Run budgets, below), and fewer than 3 runs are in progress, counted as marked repositories younger than 6 hours. A run's budget is the sum of its suites' API-call shares: 5% of each quota for the live suite, 30% with the contract suite too. Short of quota, it says in each check's summary that it's waiting for quota, and until when, and waits until the quota resets; the completed check's summary says it waited. For the cap, it checks every 30 seconds. After 70 minutes in all, the run is an infrastructure failure naming which it waited for. The cap is soft: two runs starting together may both see room.
 
@@ -153,7 +153,7 @@ It completes each suite's check as soon as the suite ends, with its time and API
 
 The contract suite checks the result before any test runs (`internal/contract/setup.go`), so a run whose setup went wrong is an infrastructure failure, not a test failure.
 
-Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token); and the dispatch App's, for the home repository's checks, and, with Actions set to Read only, for downloading the build.
+Every token a run uses is an installation token, which expires within an hour, narrowed when it's minted: the runner App's, for creating the run's repository, for its setup, fixtures and contract suite (the Setup token), and, with Contents, Issues, Pull requests and Metadata set to Read only, for the live tests (the Read-only token), and the same with Commit statuses set to Read and write, for their one `adp pass-old-prs --apply` (the Status token); and the dispatch App's, for the home repository's checks, and, with Actions set to Read only, for downloading the build.
 
 ## Rate limits
 

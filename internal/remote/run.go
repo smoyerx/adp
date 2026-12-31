@@ -71,6 +71,19 @@ func FixturePR() fs.FS { return laidOut(map[string]string{"fixture-pr.md": "fixt
 // FixtureBranch is the fixture PR's branch.
 const FixtureBranch = "adp-live-fixture"
 
+// BeforeADP is the files of OldPRBase, and OldPR those the pre-ADP PR's
+// branch, OldPRBranch, adds to them.
+func BeforeADP() fs.FS { return laidOut(map[string]string{"before-adp.md": "before-adp.md"}) }
+func OldPR() fs.FS     { return laidOut(map[string]string{"old-pr.md": "old-pr.md"}) }
+
+// The pre-ADP PR's base and its branch, which adp pass-old-prs reads. The
+// base isn't main: GitHub runs main's stub adp-check on any PR into main,
+// and it would fail this one, which names no ticket.
+const (
+	OldPRBase   = "adp-live-before-adp"
+	OldPRBranch = "adp-live-old-pr"
+)
+
 // Suites are the suites a run can run: each one's build tag and package.
 var Suites = map[string]string{
 	"contract": "./internal/contract/...",
@@ -159,6 +172,7 @@ type Run struct {
 	first    fs.FS  // the first commit's files: FirstCommit's, and the build's skills and links
 	setupTok string
 	readTok  string // the Read-only token, minted only when live runs
+	statTok  string // the Status token, minted only when live runs
 	orgTok   string // the Organization token, once minted to wait to start
 	waited   time.Duration
 	// waitedFor says what the run waited for before it started, such as
@@ -348,6 +362,9 @@ func (r *Run) create(ctx context.Context) error {
 		if r.readTok, err = r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), []string{name}, readOnlyPermissions); err != nil {
 			return fmt.Errorf("minting the Read-only token: %w", err)
 		}
+		if r.statTok, err = r.API.Token(ctx, c.RunnerApp, c.orgInstallation(), []string{name}, statusPermissions); err != nil {
+			return fmt.Errorf("minting the Status token: %w", err)
+		}
 	}
 	r.logf("created %s/%s", c.Org, name)
 	return r.API.Do(ctx, "token "+r.setupTok, http.MethodPut, r.repoPath()+"/topics", map[string]any{"names": []string{Topic}}, nil)
@@ -438,12 +455,19 @@ func (r *Run) setUp(ctx context.Context) error {
 		if err := r.fixturePR(ctx, remote); err != nil {
 			return err
 		}
+		if err := r.oldPR(ctx, remote); err != nil {
+			return err
+		}
 	}
 	return nil
 }
 
 // readOnlyPermissions are the Read-only token's, for the live tests.
 var readOnlyPermissions = map[string]string{"contents": "read", "issues": "read", "pull_requests": "read", "metadata": "read"}
+
+// statusPermissions are the Status token's, for the live tests' one write:
+// the status adp pass-old-prs --apply posts.
+var statusPermissions = map[string]string{"contents": "read", "issues": "read", "pull_requests": "read", "metadata": "read", "statuses": "write"}
 
 // fixtureIssues are the live tests' issues, created in this order so they
 // are #1, #2 and #3 (#51's design, The live tests).
@@ -501,13 +525,31 @@ func (r *Run) fixturePR(ctx context.Context, remote string) error {
 	return nil
 }
 
+// oldPR opens the live tests' pre-ADP PR, from OldPRBranch into OldPRBase,
+// whose history is its own and has nothing of ADP's.
+func (r *Run) oldPR(ctx context.Context, remote string) error {
+	for _, c := range []Commit{
+		{Branch: OldPRBase, Message: "Start before ADP", Files: BeforeADP()},
+		{Base: OldPRBase, Branch: OldPRBranch, Message: "Add the pre-ADP PR's file", Files: OldPR()},
+	} {
+		if err := r.Cmd.Push(ctx, remote, r.setupTok, c); err != nil {
+			return fmt.Errorf("pushing the pre-ADP PR's branch %s: %w", c.Branch, err)
+		}
+	}
+	in := map[string]any{"title": "Pre-ADP PR", "head": OldPRBranch, "base": OldPRBase, "body": "Opened before ADP.\n"}
+	if err := r.API.Do(ctx, "token "+r.setupTok, http.MethodPost, r.repoPath()+"/pulls", in, nil); err != nil {
+		return fmt.Errorf("opening the pre-ADP PR: %w", err)
+	}
+	return nil
+}
+
 // suiteEnv is what suite adds to the environment. No App key reaches a
 // suite. The contract suite gets the run's Setup token; the live tests get
-// only the Read-only token and the build's adp.
+// only the Read-only token, the Status token and the build's adp.
 func (r *Run) suiteEnv(suite, bin string) []string {
 	env := []string{"ADP_TEST_REPO=" + r.Config.Org + "/" + r.repo}
 	if suite == "live" {
-		return append(env, "ADP_READONLY_TOKEN="+r.readTok, "ADP_BIN="+bin)
+		return append(env, "ADP_READONLY_TOKEN="+r.readTok, "ADP_STATUS_TOKEN="+r.statTok, "ADP_BIN="+bin)
 	}
 	return append(env,
 		"ADP_TEST_TOKEN="+r.setupTok,

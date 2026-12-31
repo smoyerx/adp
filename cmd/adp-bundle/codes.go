@@ -22,7 +22,7 @@ import (
 var nonCodes = []string{
 	"card-refunds",                 // the glossary's example slug
 	"idempotency-via-request-hash", // adr.md's example slug
-	"skill-version",                // adp-implement's example branch kind
+	"skill-version",                // building.md's example branch kind
 }
 
 // codeLike is a code span that cites a code, such as `spec-merged`.

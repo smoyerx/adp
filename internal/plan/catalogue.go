@@ -2,6 +2,8 @@ package plan
 
 // Hint codes a write plan gives in its reports.
 const (
+	// #355's design, No issue given: a command that starts work from an issue.
+	HintNoIssue           = "no-issue"
 	HintAlreadyADPTicket  = "already-adp-ticket"
 	HintClosedStaysClosed = "closed-stays-closed"
 	HintQuickfixNamedByPR = "quickfix-named-by-pr"
@@ -63,6 +65,7 @@ type HintSpec struct {
 // #32's spec §2.4's new ones. The CLI's code is the one copy of this
 // catalogue. Each write command's slice adds its own.
 var Hints = []HintSpec{
+	{HintNoIssue, "Give an issue's number. If the work has no issue yet, write one with `capture` first."},
 	{HintAlreadyADPTicket, "Work on a change goes in its slices, and new work gets its own quickfix."},
 	{HintClosedStaysClosed, "A closed ticket stays closed; file a new quickfix that mentions it."},
 	{HintQuickfixNamedByPR, "If it's this decision's ADR PR, continue on that PR. A further decision gets its own quickfix (`quickfix --adr`); a decision that comes with this ticket's code belongs in the full flow."},

@@ -18,24 +18,26 @@ import (
 )
 
 func newQuickfix(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
-	var adr, apply, create, adopt bool
-	var title, bodyFile string
+	var adr, apply, adopt, assign bool
 	cmd := &cobra.Command{
-		Use:   "quickfix [<N>] [--adr] [--apply (--create --title <title> --body-file <file> | --adopt)]",
-		Short: "Plan, or make, the write that takes work on the fast path as a quickfix ticket",
-		Long: `adp quickfix prints its write plan and writes nothing. With no <N>, the write plan
-creates an issue labeled adp:quickfix. Given an open issue outside ADP, it adds adp:quickfix
-to it. Given an open quickfix ticket with a status, it has no writes, since that is already
-the ticket; with --adr, only if no PR names it yet. Any other issue gives no writes, with a
-report and its hint. When it takes an issue, it gives the issue's title and body.
+		Use:   "quickfix [<N>] [--adr] [--apply [--adopt] [--assign]]",
+		Short: "Plan, or make, the writes that take an issue as a quickfix ticket to build",
+		Long: `adp quickfix prints its write plan and writes nothing. Given an open issue outside ADP,
+the write plan adds adp:quickfix to it and assigns the current user, unless they already
+are. Given an open quickfix ticket with a status, it only assigns the current user, unless
+they already are. It warns when the issue is assigned to someone else, or an open PR names
+the ticket. With no <N>, or any other issue, it gives no writes, with a report and its hint.
+When it takes the issue, it gives the issue's title and body.
 
-With --apply, it makes the write a human confirmed:
-  adp quickfix --apply --create --title <title> --body-file <file>
-creates the issue with that title, the file's text as its body (- reads standard input),
-and adp:quickfix, in one request.
-  adp quickfix <N> --apply --adopt
-works the write plan out again and adds adp:quickfix only if that is still its write;
-otherwise it writes nothing and says why.
+With --adr, to record one decision with no code, it never assigns and never warns, and it
+takes a quickfix ticket only if no PR names it yet.
+
+With --apply, it makes the writes a human confirmed:
+  adp quickfix <N> --apply [--adopt] [--assign]
+  adp quickfix <N> --adr --apply --adopt
+works the write plan out again and makes the writes only if they are still exactly its
+writes, --adopt naming the adp:quickfix label and --assign the assignment; otherwise it
+writes nothing and says why.
 
 Run it inside a clone of the repository. <N> may have a leading #.`,
 		Args: func(_ *cobra.Command, args []string) error {
@@ -52,11 +54,9 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					return fmt.Errorf("%q isn't an issue number", args[0])
 				}
 			}
-			flags := cmd.Flags()
-			hasTitle, hasBody := flags.Changed("title"), flags.Changed("body-file")
 			switch {
-			case !apply && (create || adopt || hasTitle || hasBody):
-				return errors.New("--create, --adopt, --title and --body-file go only with --apply")
+			case !apply && (adopt || assign):
+				return errors.New("--adopt and --assign go only with --apply")
 			case !apply:
 				p, err := quickfixPlan(cmd.Context(), src, n, adr)
 				if err != nil {
@@ -70,29 +70,20 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					planText(cmd.OutOrStdout(), p)
 				}
 				return nil
-			case create && adopt:
-				return errors.New("--create and --adopt can't be used together")
-			case !create && !adopt:
-				return errors.New("--apply needs the write to make: --create or --adopt")
-			case create && n != 0:
-				return errors.New("--create takes no issue number; to take an existing issue, use --adopt")
-			case adopt && n == 0:
-				return errors.New("--adopt needs an issue number")
-			case create && (strings.TrimSpace(title) == "" || !hasBody):
-				return errors.New("--create needs --title and --body-file")
-			case adopt && (hasTitle || hasBody):
-				return errors.New("--title and --body-file go only with --create")
+			case adr && assign:
+				return errors.New("--assign doesn't go with --adr, which never assigns")
+			case !adopt && !assign:
+				return errors.New("--apply needs the writes to make: --adopt, --assign or both")
+			case n == 0:
+				return errors.New("--apply needs an issue number")
 			}
 
-			var named plan.Write
-			if create {
-				body, err := readBody(cmd.InOrStdin(), bodyFile)
-				if err != nil {
-					return err
-				}
-				named = plan.Write{Op: plan.OpCreate, Label: model.LabelQuickfix, Title: title, Body: body}
-			} else {
-				named = plan.Write{Op: plan.OpLabel, Issue: n, Label: model.LabelQuickfix}
+			var named []plan.Write
+			if adopt {
+				named = append(named, plan.Write{Op: plan.OpLabel, Issue: n, Label: model.LabelQuickfix})
+			}
+			if assign {
+				named = append(named, plan.Write{Op: plan.OpAssign, Issue: n})
 			}
 			made, err := applyQuickfix(cmd.Context(), src, w, n, adr, named)
 			if err != nil {
@@ -109,19 +100,18 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 		},
 	}
 	f := cmd.Flags()
-	f.BoolVar(&adr, "adr", false, "take a quickfix ticket only if no PR names it yet, to record one decision")
-	f.BoolVar(&apply, "apply", false, "make the named write, if it still holds")
-	f.BoolVar(&create, "create", false, "with --apply: create the quickfix ticket")
+	f.BoolVar(&adr, "adr", false, "record one decision with no code: take a quickfix ticket only if no PR names it yet, and never assign")
+	f.BoolVar(&apply, "apply", false, "make the named writes, if they are still exactly the write plan's")
 	f.BoolVar(&adopt, "adopt", false, "with --apply: add adp:quickfix to issue <N>")
-	f.StringVar(&title, "title", "", "with --create: the new issue's title")
-	f.StringVar(&bodyFile, "body-file", "", "with --create: a file holding the new issue's body, or - for standard input")
+	f.BoolVar(&assign, "assign", false, "with --apply: assign the current user to issue <N>")
 	return cmd
 }
 
-// quickfixPlanJSON is adp quickfix's write plan: planJSON's, with the
-// issue's text (quickfix.yaml).
+// quickfixPlanJSON is adp quickfix's write plan: planJSON's, with its
+// warnings and the issue's text (quickfix.yaml).
 func quickfixPlanJSON(p plan.WritePlan) map[string]any {
 	out := planJSON(p)
+	out["warnings"] = warningsJSON(p.Warnings)
 	issueTextJSON(out, p.Text)
 	return out
 }
@@ -141,8 +131,9 @@ func readBody(stdin io.Reader, path string) (string, error) {
 	return string(data), nil
 }
 
-// quickfixPlan reads what adp list <N> reads and works out the write plan.
-// With no issue, it reads only the repository, for its commit.
+// quickfixPlan reads what adp list <N> reads, and without --adr the current
+// user, and works out the write plan. With no issue, it reads only the
+// repository, for its commit.
 func quickfixPlan(ctx context.Context, src model.Source, n int, adr bool) (plan.WritePlan, error) {
 	if n == 0 {
 		if err := src.RequireClone(ctx); err != nil {
@@ -158,24 +149,29 @@ func quickfixPlan(ctx context.Context, src model.Source, n int, adr bool) (plan.
 	if err != nil {
 		return plan.WritePlan{}, err
 	}
+	if !adr {
+		if facts.Viewer, err = src.Viewer(ctx, facts.Repo); err != nil {
+			return plan.WritePlan{}, err
+		}
+	}
 	return plan.Quickfix(facts, n, adr), nil
 }
 
-// applyQuickfix works the write plan out again, checks the named write
-// against it, and makes it.
-func applyQuickfix(ctx context.Context, src model.Source, w model.Writer, n int, adr bool, named plan.Write) ([]plan.Write, error) {
+// applyQuickfix works the write plan out again, checks the named writes
+// against it, and makes them.
+func applyQuickfix(ctx context.Context, src model.Source, w model.Writer, n int, adr bool, named []plan.Write) ([]plan.Write, error) {
 	p, err := quickfixPlan(ctx, src, n, adr)
 	if err != nil {
 		return nil, err
 	}
-	if refusals := plan.CheckQuickfix(p, []plan.Write{named}); len(refusals) > 0 {
+	if refusals := plan.CheckQuickfix(p, named); len(refusals) > 0 {
 		return nil, &plan.WritePlanChangedError{Refusals: refusals}
 	}
 	repo, err := src.Repo(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return plan.Apply(ctx, w, repo, []plan.Write{named})
+	return plan.Apply(ctx, w, repo, plan.Order(named))
 }
 
 // writeJSONValue is a write object (common.yaml, shapes: write).
@@ -232,7 +228,7 @@ func planJSON(p plan.WritePlan) map[string]any {
 	for _, r := range p.Reports {
 		var issue any = r.Issue
 		if r.Issue == 0 {
-			issue = nil // adp adr given no issue
+			issue = nil // a command given no issue
 		}
 		reports = append(reports, map[string]any{"issue": issue, "status": statusJSON(r.Status, unblocked && reportUnblocked(p, r)),
 			"code": r.Code, "message": r.Message, "hint": r.Hint()})

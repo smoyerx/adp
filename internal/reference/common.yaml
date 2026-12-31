@@ -201,7 +201,7 @@ shapes:
         type: "integer"
         nullable: "true"
         always: "true"
-        description: "The issue the report is about; null only for adp adr given no issue number."
+        description: "The issue the report is about; null only for adp adr or adp quickfix given no issue number."
       status:
         type: "object"
         nullable: "true"

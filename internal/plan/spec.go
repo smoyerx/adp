@@ -124,7 +124,12 @@ func hasFolder(paths []string, n int) bool {
 	return slices.ContainsFunc(grammar.ChangeFolders(paths), func(c grammar.ChangeFolder) bool { return c.Number == n })
 }
 
-// CheckSpec checks adp spec's named writes against its new write plan, as
-// CheckQuickfix does: a create always holds; an adopt holds only when the
-// named writes are exactly the write plan's.
-func CheckSpec(p WritePlan, named []Write) []Refusal { return CheckQuickfix(p, named) }
+// CheckSpec checks adp spec's named writes against its new write plan: a
+// create always holds; an adopt holds only when the named writes are exactly
+// the write plan's.
+func CheckSpec(p WritePlan, named []Write) []Refusal {
+	if len(named) == 1 && named[0].Op == OpCreate {
+		return nil
+	}
+	return exact(p, named)
+}

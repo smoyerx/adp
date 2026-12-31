@@ -1,6 +1,6 @@
 # Recording an ADR
 
-The ADR procedure, written once. `adp-adr` follows it, `adp-design` follows it for each decision its interview settles, and `adp-quickfix --adr` follows it after creating or adopting its ticket. No skill loads another: each follows this file in its own session.
+The ADR procedure, written once. `adp-adr` follows it, `adp-design` follows it for each decision its interview settles, and `adp-quickfix --adr` follows it once it has its ticket. No skill loads another: each follows this file in its own session.
 
 Steps 1 to 8 end with the ADR and any edits that supersede older ADRs, written in the working branch. Step 9 opens the ADR's PR, for a skill whose PR is the ADR's own:
 

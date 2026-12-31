@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes and the hints are in common.yaml.
 
 command: "quickfix"
-description: "`adp quickfix [<N>] [--adr]` without --apply: the write plan for taking work on the fast path. Read-only. With no <N>, it creates a quickfix ticket. Given an open issue outside ADP, it adopts it by adding adp:quickfix. Given an open quickfix ticket with a status, it has no writes: that is already the ticket; with --adr, only if no PR names it, and otherwise a report says so. Any other issue gives no writes and a report: an ADP ticket (already-adp-ticket), or a closed issue (closed-stays-closed). An issue with no kind, or a quickfix ticket a finding concerns, gives no writes and the findings. --adr changes only which quickfix tickets it takes. When <N> is given and taken, title and body give the issue's text; otherwise both are null. A number that is a pull request, or no issue, is an error. `adp quickfix --apply --create --title <title> --body-file <file>` creates an issue with the title, the file's text as its body (- reads standard input), and adp:quickfix, in one request; it never refuses. `adp quickfix <N> --apply --adopt` works the write plan out again and adds adp:quickfix to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. A failed write gives the error write-failed. Exit status 0 only once every write is made."
+description: "`adp quickfix [<N>] [--adr]` without --apply: the write plan for taking an issue as a quickfix ticket to build. Read-only. Given an open issue outside ADP, it adopts it by adding adp:quickfix, then assigns the current user unless they already are an assignee. Given an open quickfix ticket with a status, it assigns the current user unless they already are, when it has no writes. Those cases may give warnings: the issue is assigned to someone else (assigned-to-other), or an open PR names the quickfix ticket (open-pr). With --adr, for recording one decision with no code, it never assigns and never warns: an issue outside ADP is only adopted, and a quickfix ticket has no writes, and is taken only if no PR names it, with a report otherwise (quickfix-named-by-pr). Any other input gives no writes and a report: no <N> (no-issue), a change or slice ticket (already-adp-ticket), or a closed issue (closed-stays-closed). It never creates an issue. An issue with no kind, or a quickfix ticket a finding concerns, gives no writes and the findings. When the issue is taken, title and body give its text; otherwise both are null. A number that is a pull request, or no issue, is an error. `adp quickfix <N> --apply [--adopt] [--assign]` works the write plan out again and makes the named writes only if they are still exactly the write plan's: --adopt names the adp:quickfix label, and --assign the assign. Give --adr to the apply run too when the write plan had it: it decides whether there is an assign, and --assign isn't taken with it. Otherwise it writes nothing and gives the error write-plan-changed. The label is made before the assign. A failed write gives the error write-failed, with each write and whether it was made. Exit status 0 only once every write is made."
 result:
   target:
     type: "object"
@@ -17,16 +17,25 @@ result:
   writes:
     type: "array"
     always: "false"
-    description: "The writes an apply run would make once a human confirms them; empty for none. At most one: a create with no <N>, or a label for an issue outside ADP. Absent in an apply run."
+    description: "The writes an apply run would make once a human confirms them; in the order made; empty for none. For an issue outside ADP, a label (adp:quickfix), then an assign unless the current user already is an assignee; for a quickfix ticket, at most an assign. With --adr, never an assign. Absent in an apply run."
     items:
       type: "object"
       always: "true"
       description: "One write."
       shape: "write"
+  warnings:
+    type: "array"
+    always: "false"
+    description: "What the developer weighs before the writes are made; empty for none, and always with --adr. Given only when the issue is taken, so never with a report, or with a quickfix ticket's findings. assigned-to-other: the issue is assigned to someone other than the current user; assignees names them. open-pr: an open PR names the quickfix ticket; prs lists them. An open PR naming an issue outside ADP is a finding (pr-names-outside-adp), not a warning. Absent in an apply run."
+    items:
+      type: "object"
+      always: "true"
+      description: "One warning."
+      shape: "warning"
   reports:
     type: "array"
     always: "false"
-    description: "Why an issue isn't taken, each with its hint; empty otherwise. When it isn't empty, writes is empty. Absent in an apply run."
+    description: "Why the input isn't taken, each with its hint; empty otherwise. When it isn't empty, writes and warnings are empty. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -35,7 +44,7 @@ result:
   findings:
     type: "array"
     always: "false"
-    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a quickfix ticket, or about an issue with no kind, gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and adopting it is still the write. Absent in an apply run."
+    description: "The findings about the issue: for an ADP ticket, those in its change or quickfix; otherwise, those that concern it. A finding in a quickfix ticket, or about an issue with no kind, gives no writes. Findings about an open issue outside ADP, such as an open PR naming it, are listed, and its writes are still made. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -45,7 +54,7 @@ result:
     type: "string"
     nullable: "true"
     always: "false"
-    description: "When <N> is given and taken, the issue's current title, which a skill reads in place of reading the issue: an issue outside ADP that it adopts, or a quickfix ticket that is already the ticket. Null with no <N>, and when the input isn't taken: a report, or a finding. Absent in an apply run."
+    description: "When <N> is given and taken, the issue's current title, which a skill reads in place of reading the issue: an issue outside ADP, or a quickfix ticket with writes or with none. Null with no <N>, and when the input isn't taken: a report, or a finding. Absent in an apply run."
   body:
     type: "string"
     nullable: "true"
@@ -54,9 +63,9 @@ result:
   made:
     type: "array"
     always: "false"
-    description: "Each write made, in the order made: one. Present only in an apply run."
+    description: "Each write made, in the order made. Present only in an apply run."
     items:
       type: "object"
       always: "true"
-      description: "One write made; a create has its new issue's number."
+      description: "One write made."
       shape: "write"

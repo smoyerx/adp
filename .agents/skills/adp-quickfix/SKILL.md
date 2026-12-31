@@ -4,7 +4,7 @@ description: "Carries an issue for small, single-ticket work to its pull request
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.9"
+  adp-version: "0.1.0-rc.10"
 ---
 
 # adp-quickfix
@@ -13,11 +13,11 @@ Carries small work from its issue to its PR: one quickfix ticket, an implementat
 
 **With `--adr`,** the work is one decision with no code: the skill takes the issue after one confirmation, then records the decision as an ADR named for the ticket, in one PR. Use `--adr` when you're asked for it, or to record a decision as a quickfix ADR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.9**.
+This skill requires the `adp` CLI at version **0.1.0-rc.10**.
 
 ## 1. Check the input
 
-The work starts from an issue: the number the developer gives, or the issue the conversation already names. Run `adp quickfix <N> --json --skill-version 0.1.0-rc.9` (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli). With no issue, run it without `<N>`.
+The work starts from an issue: the number the developer gives, or the issue the conversation already names. Run `adp quickfix <N> --json --skill-version 0.1.0-rc.10` (`<N>` may have a leading `#`), adding `--adr` when you're recording a decision, following [Calling the CLI](references/cli.md#calling-the-cli). With no issue, run it without `<N>`.
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are an issue that is a change or slice ticket, a closed one, with `--adr`, a quickfix ticket that a PR already names, and no issue given. For `no-issue`, say that the work needs an issue, and that `adp-capture` writes one from the conversation. Don't draft one here.
@@ -62,7 +62,7 @@ Follow [`references/building.md`](references/building.md), from the plan to the 
 ### The apply command
 
 ```bash
-adp quickfix <N> --apply --adopt --assign --json --skill-version 0.1.0-rc.9
+adp quickfix <N> --apply --adopt --assign --json --skill-version 0.1.0-rc.10
 ```
 
 Give `--adopt` exactly when the write plan's writes include adding adp:quickfix, and `--assign` exactly when they include the assignment. The issue's title and body stay as they are.
@@ -80,7 +80,7 @@ Give the PR's number and URL. Remind the developer to run `adp-closeout` on the 
 **Take the ticket.** Skip this when there are no writes. Otherwise follow [`references/writes.md`](references/writes.md): show the write, "add adp:quickfix to #N", and ask the developer to confirm it. Once they confirm, run:
 
 ```bash
-adp quickfix <N> --adr --apply --adopt --json --skill-version 0.1.0-rc.9
+adp quickfix <N> --adr --apply --adopt --json --skill-version 0.1.0-rc.10
 ```
 
 The issue's title and body stay as they are. On `write-plan-changed` or `write-failed`, follow [When the apply run doesn't write](references/writes.md#4-when-the-apply-run-doesnt-write).

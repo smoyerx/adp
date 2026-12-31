@@ -4,18 +4,18 @@ description: Builds one slice ticket of an ADP change, with tests, from an imple
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.9"
+  adp-version: "0.1.0-rc.10"
 ---
 
 # adp-implement
 
 Builds one slice ticket of a change, and nothing else. The skill writes to GitHub only through `adp implement --apply`, after the developer approves the implementation plan, and opens PRs only through `adp pr`. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.9**.
+This skill requires the `adp` CLI at version **0.1.0-rc.10**.
 
 ## 1. Check the input
 
-Run `adp implement <N> --json --skill-version 0.1.0-rc.9` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp implement <N> --json --skill-version 0.1.0-rc.10` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. These are a change ticket, a quickfix ticket, an issue outside ADP, a Blocked slice ticket, and a closed issue. Findings may come with a report: give them too.
@@ -41,7 +41,7 @@ Follow [`references/building.md`](references/building.md), from the plan to the 
 ### The apply command
 
 ```bash
-adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.9
+adp implement <N> --apply --assign --json --skill-version 0.1.0-rc.10
 ```
 
 ### The tests

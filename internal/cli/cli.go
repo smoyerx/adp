@@ -205,7 +205,7 @@ any ref.`,
 func newList(src model.Source, asJSON *bool) *cobra.Command {
 	var changes, adrs bool
 	cmd := &cobra.Command{
-		Use:   "list [<N> | --changes | --adrs [<scope>]]",
+		Use:   "list [<N> | --changes | --adrs [<project-path>]]",
 		Short: "Show open work, or an issue's kind and status",
 		Long: `adp list shows the open work: every open change ticket, with its title, folder and its
 slices' statuses; every open quickfix ticket, with its title and status; and everything that
@@ -217,14 +217,15 @@ ticket, it shows the change folder on the default branch and each slice with its
 status; for a slice ticket, its change's status too; for a change or quickfix ticket, the ADRs
 named for it (files <N>-*.md in any docs/adr/). <N> may have a leading #.
 
-adp list --adrs lists every ADR on the default branch, with its scope, status and
-superseded_by. Given a scope, it lists only the ADRs directly in <scope>/docs/adr/; "." is
-the root docs/adr/.
+adp list --adrs lists every ADR on the default branch, with its project path, status
+and superseded_by. Given a project path, it lists only the ADRs directly in that project's
+docs/adr/. The path is relative to the repository root, such as products/app1; "." is the
+root project.
 
 Run it inside a clone of the repository.`,
 		Args: func(_ *cobra.Command, args []string) error {
 			if adrs && len(args) > 1 {
-				return errors.New("adp list --adrs takes at most one scope")
+				return errors.New("adp list --adrs takes at most one project path")
 			}
 			if len(args) > 1 {
 				return errors.New("adp list takes at most one issue number")
@@ -238,11 +239,11 @@ Run it inside a clone of the repository.`,
 				if changes {
 					return errors.New("--adrs and --changes can't be used together")
 				}
-				scope := ""
+				project := ""
 				if len(args) == 1 {
-					scope = args[0]
+					project = args[0]
 				}
-				list, err := listADRs(cmd.Context(), src, scope, len(args) == 1)
+				list, err := listADRs(cmd.Context(), src, project, len(args) == 1)
 				if err != nil {
 					return err
 				}
@@ -283,7 +284,7 @@ Run it inside a clone of the repository.`,
 		},
 	}
 	cmd.Flags().BoolVar(&changes, "changes", false, "show only the open change tickets, each with its folder and status")
-	cmd.Flags().BoolVar(&adrs, "adrs", false, "list the ADRs, or with a scope, only those in <scope>/docs/adr/")
+	cmd.Flags().BoolVar(&adrs, "adrs", false, "list the ADRs, or with a project path, only those in that project's docs/adr/")
 	return cmd
 }
 
@@ -315,9 +316,9 @@ func readADRs(ctx context.Context, src model.Source, repo model.Repo, list []gra
 	return out, files, nil
 }
 
-// listADRs lists the ADRs on the default branch, or with hasScope, only
-// those directly in <scope>/docs/adr/ (spec §2.7).
-func listADRs(ctx context.Context, src model.Source, scope string, hasScope bool) ([]adr, error) {
+// listADRs lists the ADRs on the default branch, or with hasProject, only
+// those directly in the project's docs/adr/ (spec §2.7).
+func listADRs(ctx context.Context, src model.Source, project string, hasProject bool) ([]adr, error) {
 	if err := src.RequireClone(ctx); err != nil {
 		return nil, err
 	}
@@ -330,14 +331,12 @@ func listADRs(ctx context.Context, src model.Source, scope string, hasScope bool
 		return nil, err
 	}
 	all := grammar.ADRs(paths)
-	if hasScope {
-		dir := strings.TrimSuffix(scope, "/")
-		if dir == "." {
-			dir = ""
-		} else if dir == "" || !slices.ContainsFunc(paths, func(p string) bool { return strings.HasPrefix(p, dir+"/") }) {
-			return nil, fmt.Errorf("%s isn't a directory on %s's head commit", scope, repo.DefaultBranch)
+	if hasProject {
+		project, err = plan.ProjectPath(paths, project)
+		if err != nil {
+			return nil, err
 		}
-		all = slices.DeleteFunc(all, func(a grammar.ADR) bool { return a.Scope != dir })
+		all = slices.DeleteFunc(all, func(a grammar.ADR) bool { return a.ProjectPath != project })
 	}
 	list, _, err := readADRs(ctx, src, repo, all)
 	return list, err
@@ -352,7 +351,7 @@ func adrsJSON(list []adr) []map[string]any {
 	}
 	out := []map[string]any{}
 	for _, a := range list {
-		out = append(out, map[string]any{"name": a.Name, "path": a.Path, "scope": str(a.Scope),
+		out = append(out, map[string]any{"name": a.Name, "path": a.Path, "project_path": a.ProjectPath,
 			"status": str(a.status), "superseded_by": str(a.supersededBy)})
 	}
 	return out

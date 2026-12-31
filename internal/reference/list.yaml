@@ -2,7 +2,7 @@
 # The format, the envelope and the shapes are in common.yaml.
 
 command: "list"
-description: "`adp list <N>`: one issue's title and kind, its status with the evidence, a change ticket's slices with their statuses, a slice ticket's change's status, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error. `adp list`: the overview of open work: every open change ticket with its title, folder, status and slices; every open quickfix ticket with its title and status; and every finding among what it reads, each with its hint. An open issue outside ADP isn't listed. `adp list --changes`: only the open change tickets, each with its title, folder and status, or its findings in place of a status. It reads what the overview reads, but reports no slices, no quickfixes and no findings outside a change. `adp list --adrs [<scope>]`: every ADR on the default branch's head commit, or, given a scope, only the ADRs directly in <scope>/docs/adr/, not those of scopes nested inside it; \".\" selects the root docs/adr/. A scope that isn't a directory on the default branch is an error; one with no docs/adr/ gives an empty list. It reads no issues or PRs, and reports no findings."
+description: "`adp list <N>`: one issue's title and kind, its status with the evidence, a change ticket's slices with their statuses, a slice ticket's change's status, and the findings about the issue or its change, read from GitHub and the default branch's head commit. A number that is a pull request, or no issue, is an error. `adp list`: the overview of open work: every open change ticket with its title, folder, status and slices; every open quickfix ticket with its title and status; and every finding among what it reads, each with its hint. An open issue outside ADP isn't listed. `adp list --changes`: only the open change tickets, each with its title, folder and status, or its findings in place of a status. It reads what the overview reads, but reports no slices, no quickfixes and no findings outside a change. `adp list --adrs [<project-path>]`: every ADR on the default branch's head commit, or, given a project path, relative to the repository root, only the ADRs directly in that project's docs/adr/, not those of projects nested inside it; \".\" selects the root project. A project path that isn't a directory on the default branch is an error; one with no docs/adr/ gives an empty list. It reads no issues or PRs, and reports no findings."
 result:
   number:
     type: "integer"
@@ -193,9 +193,9 @@ result:
   adrs:
     type: "array"
     always: "false"
-    description: "With --adrs: every ADR on the default branch, or only those directly in the scope given, ordered by path. Given an issue number, present when its kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; a pre-ADP ADR whose file name starts with the same bare number is included, so treat that list as a warning, not a record, and it doesn't depend on the ticket's status or findings. Empty when there is none."
+    description: "With --adrs: every ADR on the default branch, or only those directly in the docs/adr/ of the project given, ordered by path. Given an issue number, present when its kind is \"change\" or \"quickfix\": the ADRs named for the ticket, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; a pre-ADP ADR whose file name starts with the same bare number is included, so treat that list as a warning, not a record, and it doesn't depend on the ticket's status or findings. Empty when there is none."
     items:
       type: "object"
       always: "true"
-      description: "One ADR: a *.md file, other than README.md, directly in a <scope>/docs/adr/ or docs/adr/ directory."
+      description: "One ADR: a *.md file, other than README.md, directly in a project's docs/adr/ directory."
       shape: "adr"

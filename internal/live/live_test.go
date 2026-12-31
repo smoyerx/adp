@@ -120,17 +120,15 @@ func TestLive(t *testing.T) {
 		}
 	})
 
-	// adp list --adrs, and with the fixture ADR's scope.
-	var adrs []struct{ Scope *string }
+	// adp list --adrs, and with the fixture ADR's project path.
+	var adrs []struct {
+		ProjectPath string `json:"project_path"`
+	}
 	decode(t, adpRun(t, bin, clone, "list", "--adrs")["adrs"], &adrs)
 	if len(adrs) == 0 {
 		t.Fatal("adp list --adrs: no ADRs, want the fixture ADR")
 	}
-	scope := "."
-	if adrs[0].Scope != nil {
-		scope = *adrs[0].Scope
-	}
-	adpRun(t, bin, clone, "list", "--adrs", scope)
+	adpRun(t, bin, clone, "list", "--adrs", adrs[0].ProjectPath)
 
 	// adp check on the fixture PR.
 	pr := run(t, "", "gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "1", "--json", "number", "--jq", ".[0].number")

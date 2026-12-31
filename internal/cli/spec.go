@@ -16,9 +16,9 @@ import (
 
 func newSpec(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
 	var apply, adopt bool
-	var scope string
+	var project string
 	cmd := &cobra.Command{
-		Use:   "spec [<N>] [--scope <path>] [--apply --adopt]",
+		Use:   "spec [<N>] [--project-path <path>] [--apply --adopt]",
 		Short: "Plan, or make, the write that takes an issue as a change ticket",
 		Long: `adp spec prints its write plan and writes nothing. Given an open issue outside ADP, the
 write plan adds adp:change to it. Given an open change ticket that is Specifying, it has
@@ -27,9 +27,11 @@ writes, with a report and its hint: a change whose spec has merged, a quickfix o
 ticket, or a closed issue. When it takes the issue, it gives the change folder, whose name
 comes from the issue's title.
 
---scope <path> is the change's scope, a directory on the default branch; the change folder
-goes in <path>/docs/changes/. With no --scope, or --scope ., it goes in docs/changes/.
-Only a --scope given, . included, warns docs-missing when its docs/ doesn't exist yet.
+--project-path <path> is the project the change belongs to: a directory on the default
+branch, relative to the repository root, such as products/app1. The change folder goes in
+<path>/docs/changes/. With no --project-path, or --project-path ., it's the root project, and
+the folder goes in docs/changes/. Only a --project-path given, . included, warns docs-missing
+when its docs/ doesn't exist yet.
 
 With --apply, it makes the write a human confirmed:
   adp spec <N> --apply --adopt
@@ -52,12 +54,12 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 				}
 			}
 			flags := cmd.Flags()
-			hasScope := flags.Changed("scope")
+			hasProject := flags.Changed("project-path")
 			switch {
 			case !apply && adopt:
 				return errors.New("--adopt goes only with --apply")
 			case !apply:
-				p, err := specPlan(cmd.Context(), src, n, scope, hasScope)
+				p, err := specPlan(cmd.Context(), src, n, project, hasProject)
 				if err != nil {
 					return err
 				}
@@ -69,8 +71,8 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 					specText(cmd.OutOrStdout(), p)
 				}
 				return nil
-			case hasScope:
-				return errors.New("--scope goes only without --apply: the ticket needs no scope")
+			case hasProject:
+				return errors.New("--project-path goes only without --apply: the ticket needs no project")
 			case !adopt:
 				return errors.New("--apply needs the write to make: --adopt")
 			case n == 0:
@@ -95,7 +97,7 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&scope, "scope", "", "the change's scope, a directory on the default branch; . or none for the root docs/")
+	f.StringVar(&project, "project-path", "", "the change's project, a directory relative to the repository root; . or none for the root project")
 	f.BoolVar(&apply, "apply", false, "make the named write, if it still holds")
 	f.BoolVar(&adopt, "adopt", false, "with --apply: add adp:change to issue <N>")
 	return cmd
@@ -103,7 +105,7 @@ Run it inside a clone of the repository. <N> may have a leading #.`,
 
 // specPlan reads what adp list <N> reads and works out the write plan. With
 // no issue, it reads only the repository, for its commit.
-func specPlan(ctx context.Context, src model.Source, n int, scope string, hasScope bool) (plan.WritePlan, error) {
+func specPlan(ctx context.Context, src model.Source, n int, project string, hasProject bool) (plan.WritePlan, error) {
 	if n == 0 {
 		if err := src.RequireClone(ctx); err != nil {
 			return plan.WritePlan{}, err
@@ -118,11 +120,11 @@ func specPlan(ctx context.Context, src model.Source, n int, scope string, hasSco
 	if err != nil {
 		return plan.WritePlan{}, err
 	}
-	docs, err := plan.SpecDocs(facts.Paths, scope)
+	project, err = plan.ProjectPath(facts.Paths, project)
 	if err != nil {
 		return plan.WritePlan{}, err
 	}
-	return plan.Spec(facts, n, docs, hasScope), nil
+	return plan.Spec(facts, n, plan.ProjectDocs(project), hasProject), nil
 }
 
 // applySpec works the write plan out again, checks that adding adp:change to

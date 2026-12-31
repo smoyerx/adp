@@ -19,18 +19,18 @@ func TestADRs(t *testing.T) {
 		"Docs/adr/1-x.md",                      // components compare case-sensitively
 		"docs/ADR/1-x.md",                      //
 		"products/app1/docs/adr/10-x.md",       // A2
-		"products/app1/sub/docs/adr/11-y.md",   // a nested scope
-		"docs/changes/10-pay/docs/adr/12-z.md", // a scope inside a change folder still counts
+		"products/app1/sub/docs/adr/11-y.md",   // a nested project
+		"docs/changes/10-pay/docs/adr/12-z.md", // a project inside a change folder still counts
 		"libs/x/docs/adr/README.md",            //
 	}
 	want := []ADR{
-		{Path: "docs/adr/0104-x.md", Dir: "docs/adr/", Name: "0104-x"},
-		{Path: "docs/adr/10-.md", Dir: "docs/adr/", Name: "10-"},
-		{Path: "docs/adr/10-use-go.md", Dir: "docs/adr/", Name: "ADR-10-use-go", Number: 10},
-		{Path: "docs/adr/use-x.md", Dir: "docs/adr/", Name: "use-x"},
-		{Path: "docs/changes/10-pay/docs/adr/12-z.md", Dir: "docs/changes/10-pay/docs/adr/", Scope: "docs/changes/10-pay", Name: "ADR-12-z", Number: 12},
-		{Path: "products/app1/docs/adr/10-x.md", Dir: "products/app1/docs/adr/", Scope: "products/app1", Name: "ADR-10-x", Number: 10},
-		{Path: "products/app1/sub/docs/adr/11-y.md", Dir: "products/app1/sub/docs/adr/", Scope: "products/app1/sub", Name: "ADR-11-y", Number: 11},
+		{Path: "docs/adr/0104-x.md", Dir: "docs/adr/", ProjectPath: ".", Name: "0104-x"},
+		{Path: "docs/adr/10-.md", Dir: "docs/adr/", ProjectPath: ".", Name: "10-"},
+		{Path: "docs/adr/10-use-go.md", Dir: "docs/adr/", ProjectPath: ".", Name: "ADR-10-use-go", Number: 10},
+		{Path: "docs/adr/use-x.md", Dir: "docs/adr/", ProjectPath: ".", Name: "use-x"},
+		{Path: "docs/changes/10-pay/docs/adr/12-z.md", Dir: "docs/changes/10-pay/docs/adr/", ProjectPath: "docs/changes/10-pay", Name: "ADR-12-z", Number: 12},
+		{Path: "products/app1/docs/adr/10-x.md", Dir: "products/app1/docs/adr/", ProjectPath: "products/app1", Name: "ADR-10-x", Number: 10},
+		{Path: "products/app1/sub/docs/adr/11-y.md", Dir: "products/app1/sub/docs/adr/", ProjectPath: "products/app1/sub", Name: "ADR-11-y", Number: 11},
 	}
 	if got := ADRs(paths); !reflect.DeepEqual(got, want) {
 		t.Errorf("ADRs:\n got %+v\nwant %+v", got, want)

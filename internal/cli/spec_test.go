@@ -34,6 +34,12 @@ func with40(f *fake) {
 	f.facts.Issues[40].Title = "Card refunds"
 }
 
+// badProjectPath is the error for a project path that isn't a directory, the
+// same from adp spec and adp list --adrs.
+func badProjectPath(p string) string {
+	return fmt.Sprintf("project path %q isn't a directory on the default branch: give a path relative to the repository root, such as products/app1, or . for the root project", p)
+}
+
 // noRootDocs drops the root docs/ from the default branch's tree.
 func noRootDocs(f *fake) {
 	f.facts.Paths = slices.DeleteFunc(f.facts.Paths, func(p string) bool { return strings.HasPrefix(p, "docs/") })
@@ -54,9 +60,10 @@ const (
 var specRows = []row{
 	writeRow("BQ13", nil, []string{"spec"},
 		writeWant{target: "null", reports: []string{"- no-issue"}, evidence: "null|null|null|null|null", text: []string{"write one with `capture` first"}}),
-	writeRow("BQ13/scope", nil, []string{"spec", "--scope", "libs/x"},
+	writeRow("BQ13/project-path", nil, []string{"spec", "--project-path", "libs/x"},
 		writeWant{target: "null", reports: []string{"- no-issue"}, evidence: "null|null|null|null|null"}),
 	{id: "BQ14/spec-create", args: []string{"spec", "--apply", "--create"}, errMsg: "unknown flag: --create"},
+	{id: "SP/scope-gone", args: []string{"spec", "30", "--scope", "libs/x"}, errMsg: "unknown flag: --scope"},
 	{id: "BQ14/spec-title", args: []string{"spec", "--title", "T"}, errMsg: "unknown flag: --title"},
 	writeRow("SP3", withBody30, []string{"spec", "30"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/", text: []string{"docs/changes/30-refund-flow/", "Refund flow"}}),
@@ -86,20 +93,20 @@ var specRows = []row{
 		writeWant{target: "#10 change closed closed", reports: []string{"#10 spec-closed"}, evidence: "null|null|null|null|null"}),
 	writeRow("SP9", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"spec", "30"},
 		writeWant{target: "#30 none open none", findings: []string{"both-labels"}, evidence: "null|null|null|null|null"}),
-	writeRow("SP10", withBody30, []string{"spec", "30", "--scope", "libs/x"},
+	writeRow("SP10", withBody30, []string{"spec", "30", "--project-path", "libs/x"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/docs/|libs/x/docs/changes/30-refund-flow/"}),
-	writeRow("SP10/cleaned", withBody30, []string{"spec", "30", "--scope", "/libs/x/"},
+	writeRow("SP10/cleaned", withBody30, []string{"spec", "30", "--project-path", "/libs/x/"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/docs/|libs/x/docs/changes/30-refund-flow/"}),
-	writeRow("SP11", withBody30, []string{"spec", "30", "--scope", "libs/y"},
+	writeRow("SP11", withBody30, []string{"spec", "30", "--project-path", "libs/y"},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"docs-missing"},
 			evidence: refund30 + "libs/y/docs/|libs/y/docs/changes/30-refund-flow/", text: []string{"libs/y/docs/"}}),
-	writeRow("SP11/report", nil, []string{"spec", "11", "--scope", "libs/y"},
+	writeRow("SP11/report", nil, []string{"spec", "11", "--project-path", "libs/y"},
 		writeWant{target: "#11 slice open ready_to_start", reports: []string{"#11 spec-adp-ticket"}, evidence: "null|null|null|null|null"}),
-	{id: "SP12/no-such", args: []string{"spec", "30", "--scope", "no/such"}, errMsg: `--scope "no/such" isn't a directory on the default branch`},
-	{id: "SP12/file", args: []string{"spec", "30", "--scope", "docs/changes/10-pay/spec.md"}, errMsg: `--scope "docs/changes/10-pay/spec.md" isn't a directory on the default branch`},
-	writeRow("SP13", withBody30, []string{"spec", "30", "--scope", "."},
+	{id: "SP12/no-such", args: []string{"spec", "30", "--project-path", "no/such"}, errMsg: badProjectPath("no/such")},
+	{id: "SP12/file", args: []string{"spec", "30", "--project-path", "docs/changes/10-pay/spec.md"}, errMsg: badProjectPath("docs/changes/10-pay/spec.md")},
+	writeRow("SP13", withBody30, []string{"spec", "30", "--project-path", "."},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
-	writeRow("SP13/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30", "--scope", "."},
+	writeRow("SP13/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30", "--project-path", "."},
 		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"docs-missing"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
 	writeRow("SP15", func(f *fake) { f.facts.Issues[30].Labels = []string{"bug"}; f.facts.Issues[30].Title = "Refund flow" }, []string{"spec", "30", "--apply", "--adopt"},
 		writeWant{plan: []string{"spec", "30"}, made: []string{"add adp:change to #30"}, folderName: "30-refund-flow",
@@ -115,7 +122,7 @@ var specRows = []row{
 	{id: "SP/not-a-number", args: []string{"spec", "x"}, errMsg: `"x" isn't an issue number`},
 	{id: "SP/two-numbers", args: []string{"spec", "30", "40"}, errMsg: "adp spec takes at most one issue number"},
 	{id: "SP/adopt-without-apply", args: []string{"spec", "30", "--adopt"}, errMsg: "--adopt goes only with --apply"},
-	{id: "SP/scope-with-apply", args: []string{"spec", "30", "--apply", "--adopt", "--scope", "libs/x"}, errMsg: "--scope goes only without --apply"},
+	{id: "SP/project-path-with-apply", args: []string{"spec", "30", "--apply", "--adopt", "--project-path", "libs/x"}, errMsg: "--project-path goes only without --apply"},
 	{id: "SP/apply-naming-nothing", args: []string{"spec", "30", "--apply"}, errMsg: "--apply needs the write to make: --adopt"},
 	{id: "SP/adopt-without-number", args: []string{"spec", "--apply", "--adopt"}, errMsg: "--adopt needs an issue number"},
 }

@@ -122,7 +122,7 @@ var Warnings = []HintSpec{
 	{WarningOpenPR, "If it holds earlier work for this ticket, such as an earlier spec or design PR, continue on it instead; otherwise the ticket gets a second open PR."},
 	{WarningUnblocksDependents, "Each slice it blocks will look ready to start. If one can't be built without this slice, drop it too, or amend the design."},
 	{WarningSpecMayOverpromise, "Amend the spec and the design by a normal PR naming the change ticket, so they promise only what will be delivered."},
-	{WarningDocsMissing, "The spec PR creates the directory. Check that the change's scope is right before continuing."},
+	{WarningDocsMissing, "The spec PR creates the directory. Check that the change's project is right before continuing."},
 	{WarningPlainDesignLinks, "Each ticket still names its slice, and its link opens `design.md` at the top. Continue, or re-run later, once GitHub's render can be read."},
-	{WarningIssueTemplates, "Issues created this way don't use the project's issue templates: not their body, labels, assignees or type. To use a template, file the issue by hand with the text from `capture --text`."},
+	{WarningIssueTemplates, "Issues created this way don't use the repository's issue templates: not their body, labels, assignees or type. To use a template, file the issue by hand with the text from `capture --text`."},
 }

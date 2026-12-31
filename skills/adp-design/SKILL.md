@@ -60,7 +60,7 @@ In the same branch:
 Commit everything. Follow [`references/pull-requests.md`](references/pull-requests.md), with `--ticket <N>`. The description:
 
 - summarizes the approach and the slices;
-- names each ADR, any ADR it supersedes, and any ADR whose scope isn't the change's, with why;
+- names each ADR, any ADR it supersedes, and any ADR whose project isn't the change's, with why;
 - names any amendment to `spec.md`, and why.
 
 ## 7. Check the PR

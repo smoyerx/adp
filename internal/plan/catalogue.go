@@ -21,6 +21,9 @@ const (
 	HintNothingToAbandon  = "nothing-to-abandon"
 	HintAbandonOutsideADP = "abandon-outside-adp"
 	HintOpenPRNamesTicket = "open-pr-names-ticket"
+	// #355's spec §2.3: adp implement takes only slice tickets.
+	HintImplementQuickfix   = "implement-quickfix"
+	HintImplementOutsideADP = "implement-outside-adp"
 	// #54's spec §2.7: adp adr.
 	HintADRNoTicket    = "adr-no-ticket"
 	HintADRSliceTicket = "adr-slice-ticket"
@@ -74,7 +77,7 @@ var Hints = []HintSpec{
 	{HintClosedTicket, "If it's a change ticket closed by mistake while its work continues, reopen it. Otherwise file a quickfix, or a new change, that mentions it."},
 	{HintSliceTicket, "Re-run on its change ticket."},
 	{HintInProgress, "Merge or close its open PR, then re-run."},
-	{HintReadyToStart, "Implement it (`implement`), or drop it (`abandon` on the ticket)."},
+	{HintReadyToStart, "Build it (`implement` for a slice ticket, `quickfix` for a quickfix ticket), or drop it (`abandon` on the ticket)."},
 	{HintNeedsTickets, "Run `tickets`; or mark the slice dropped in a design amendment PR."},
 	{HintNotDesigned, "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."},
 	{HintNothingToClose, "Nothing to close."},
@@ -83,6 +86,8 @@ var Hints = []HintSpec{
 	{HintNothingToAbandon, "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."},
 	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
 	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},
+	{HintImplementQuickfix, "Run `quickfix` on it."},
+	{HintImplementOutsideADP, "Run `quickfix` on it for small work, or `spec` for a change."},
 	{HintADRNoTicket, "Run `quickfix --adr`, naming the issue if there is one; or give the change ticket the decision belongs to."},
 	{HintADRSliceTicket, "Give its change ticket: a change's ADRs are named for the change."},
 	{HintSpecMerged, "To change it, amend `spec.md` by a normal PR naming the change ticket, opened with `pr`. If the change is Designing, its next step is `design`."},

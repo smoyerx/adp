@@ -1,6 +1,6 @@
 # Recording an ADR
 
-The ADR procedure, written once. `adp-adr` follows it, `adp-design` follows it for each decision its interview settles, and `adp-quickfix --adr` follows it after creating or adopting its ticket. No skill loads another: each follows this file in its own session.
+The ADR procedure, written once. `adp-adr` follows it, `adp-design` follows it for each decision its interview settles, and `adp-quickfix --adr` follows it once it has its ticket. No skill loads another: each follows this file in its own session.
 
 Steps 1 to 8 end with the ADR and any edits that supersede older ADRs, written in the working branch. Step 9 opens the ADR's PR, for a skill whose PR is the ADR's own:
 
@@ -14,7 +14,7 @@ Its input is `<N>`, the ticket the ADR is named for. That's a change ticket, or 
 
 ## 1. Check the ticket
 
-Run `adp adr <N> --json --skill-version 0.1.0-rc.8` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json --skill-version 0.1.0-rc.8`.
+Run `adp adr <N> --json --skill-version 0.1.0-rc.9` (`<N>` may have a leading `#`), following [Calling the CLI](cli.md#calling-the-cli). With no ticket, run `adp adr --json --skill-version 0.1.0-rc.9`.
 
 - **An `error`:** follow [Errors](cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](cli.md#reporting), and stop. These are: no ticket, or an issue outside ADP; a slice ticket; a quickfix ticket that a PR names; and a closed issue.

@@ -124,18 +124,46 @@ adp install --claude
 - **It writes each skill** to `.agents/skills/adp-<name>/`, and the install script to `.adp/install.sh`. It writes nothing else, and leaves other skills and any other file in `.adp/` alone.
 - **`--claude` also links each skill** into `.claude/skills/`, for agents that read that directory, such as Claude Code. Leave it out if the repository uses no such agent. See [Agents that read both skill directories](#agents-that-read-both-skill-directories).
 
-### 5. Add the CI workflow
+### 5. Tell agents about ADP
+
+**Add this section to the `AGENTS.md` or `CLAUDE.md` at the repository's root,** whichever your agents read. The skills carry their own instructions, but an agent sees those only while it runs one. This covers the rest of its work:
+
+```markdown
+## Agentic Development Protocol (ADP)
+
+This repository uses ADP: development work goes through GitHub issues and pull requests, with the `adp-*` skills.
+
+- Before working on code, read the root `docs/glossary.md`, and the `docs/glossary.md` of each project directory that encloses the code. Skip any that don't exist. Use their terms.
+- Open every pull request with the `adp-pr` skill, unless another `adp-*` skill opens it. Never use `gh pr create`.
+- After editing a pull request's title or description, such as with `gh pr edit`, run `adp check <PR number>` and fix what it reports.
+```
+
+If some agents read only `CLAUDE.md`, put the section in `AGENTS.md`, and a line with `@AGENTS.md` in `CLAUDE.md`, which Claude Code reads as an import.
+
+**Let agents run `adp` without approving each call.** The skills already ask the developer before they write to a ticket, and an agent that also asks about each command, or judges it for itself, can block a write the developer has just confirmed. With Claude Code, add this rule to the `.claude/settings.json` that the repository commits:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(adp *)"]
+  }
+}
+```
+
+### 6. Add the CI workflow
 
 Add the workflow for your setup from [CI](#ci), as `.github/workflows/adp-check.yml`. [Why to require the check](#why-to-require-the-check) says what you risk without it. If you don't use GitHub Actions, see [Running the check without GitHub Actions](#running-the-check-without-github-actions) instead.
 
-### 6. Merge it all as one PR
+### 7. Merge it all as one PR
 
 ```bash
 git switch -c adopt-adp
 git add .agents/skills .adp/install.sh .github/workflows/adp-check.yml
 ```
 
-Also add what your setup and options changed: `.claude/skills` if you used `--claude`, `mise.toml` with mise, or `.gitignore` and the file with the hook. Then:
+Also add what your setup and options changed: `.claude/skills` if you used `--claude`, `mise.toml` with mise, or `.gitignore` and the file with the hook. Add the files from step 5 too, such as `AGENTS.md` and `.claude/settings.json`.
+
+If the repository already has decision records, glossaries or a `changes/` folder, make the changes in [Repositories with existing documents or work](#repositories-with-existing-documents-or-work) in this PR. Then:
 
 ```bash
 git commit -m "Adopt ADP"
@@ -145,11 +173,11 @@ gh pr create --title "Adopt ADP" --body "Adds ADP's skills, its install script a
 
 `adp-check` runs on this PR. Merge the PR once the check passes.
 
-### 7. Pass the PRs that were already open
+### 8. Pass the PRs that were already open
 
-**Skip this step if no PRs were open before step 6,** or if there are so few that you'd rather update each one's branch, with `gh pr update-branch <number>`.
+**Skip this step if no PRs were open before step 7,** or if there are so few that you'd rather update each one's branch, with `gh pr update-branch <number>`.
 
-A PR that was open before step 6 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
+A PR that was open before step 7 has no `adp-check` result, so requiring the check would block it, even if it has nothing to do with ADP. `adp pass-old-prs` posts a passing result on each of these PRs, so nobody has to update them. Run it after the adoption PR merges and before the next step. It needs write access to the repository.
 
 First, see which PRs it would pass, and which it skips and why. This writes nothing:
 
@@ -182,7 +210,7 @@ The failure looks different in each setup, but the answer is the same:
 - **With the setup action,** the job fails before `adp check` runs, saying that it "has no ADP skills to read the version from".
 - **With mise, or another tool that pins `adp`,** the job fails because the branch has no pin for `adp`.
 
-### 8. Make `adp-check` a required check
+### 9. Make `adp-check` a required check
 
 Do this only after the adoption PR merges. GitHub needs a recent run of the check, and requiring it sooner would block every PR that doesn't have the workflow.
 
@@ -190,7 +218,7 @@ In the repository's settings on GitHub, add `adp-check` as a required status che
 
 **Choose which source the check is accepted from.** When `adp-check` runs in GitHub Actions, GitHub sets the source to GitHub Actions by default:
 
-- **If you posted passes in step 7,** change the source to any source. The passes don't come from GitHub Actions, so otherwise they don't count, and those PRs stay blocked. You can change it back once those PRs have merged or closed.
+- **If you posted passes in step 8,** change the source to any source. The passes don't come from GitHub Actions, so otherwise they don't count, and those PRs stay blocked. You can change it back once those PRs have merged or closed.
 - **If you didn't,** keep GitHub Actions as the source.
 
 If the check runs elsewhere, see [Running the check without GitHub Actions](#running-the-check-without-github-actions).
@@ -198,6 +226,25 @@ If the check runs elsewhere, see [Running the check without GitHub Actions](#run
 **If the branch has a merge queue,** or you plan to turn one on, check that the workflow handles it first: see [Merge queues](#merge-queues).
 
 In a private repository, required checks need a paid GitHub plan. Without one, the check still runs and shows its result, but doesn't block a merge.
+
+### 10. Protect the default branch
+
+ADP relies on a human merging every PR. The skills never merge one, but only GitHub can stop an agent that tries.
+
+**Require a review.** In the same ruleset or branch protection rule, require a pull request before merging, with at least one approval, and let nobody bypass it. As with required checks, a private repository needs a paid GitHub plan for this.
+
+**Limit the agent's GitHub access.** An agent uses the developer's own `gh` login, or a token or account of its own. Either way, that identity should:
+
+- be able to write to the repository's contents, issues and pull requests, and nothing more. An agent that edits GitHub Actions workflows also needs permission to change those;
+- have no admin rights, since an admin can change the protection;
+- not be on any bypass list.
+
+If a developer is an admin, give their agent a limited token, and make sure that both `gh` and `git` use it.
+
+**If you work alone,** GitHub doesn't let you approve a PR that your own login opened, even when your agent opened it with a limited token. Choose one:
+
+- **Give the agent its own GitHub account or app.** It opens the PRs, and you approve them.
+- **Require a pull request with no approvals.** This is simpler, but then nothing on GitHub stops the agent from merging a PR whose checks pass.
 
 ## After adopting
 
@@ -208,6 +255,19 @@ Every developer needs `gh`, logged in, and `adp` at the skills' version:
 - **Nix or devbox:** enter the shell.
 
 **Working in repositories on different versions.** With the script alone, there's one `adp` for all of them, so run `.adp/install.sh` when you switch to another repository. A tool manager, or a shell with its own `.tools/bin`, switches by itself.
+
+## Projects
+
+A project is a directory whose work is documented in its own `docs/`, such as `products/app1`, with its documents in `products/app1/docs/`. The repository's root is always a project, and its `docs/` also holds work that concerns the whole repository. Most repositories that hold one product need only the root.
+
+In a monorepo, decide which directories are projects, so that developers put each change's documents in the same places. A project can be at any depth, and one can sit inside another. There's nothing to configure or create: the skills ask which project a change belongs to, and create its `docs/` with its first document.
+
+## Repositories with existing documents or work
+
+- **Decision records (ADRs)** stay where they are, under their own names. New ones go in a project's `docs/adr/`, named for their ticket, such as `104-use-postgres.md`. If an existing one also starts with a bare number, `adp-abandon` may list it with the ticket that has that number, which is only a warning. When a new ADR replaces an existing one, the skill marks the old file as superseded, in its frontmatter.
+- **Folders in a `docs/changes/` whose names start with a number,** such as `2024-q1-release/`, look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
+- **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `docs/glossary.md` in their project, where the skills look for them.
+- **Work already in flight** finishes the way it started. New work starts from an issue, with `adp-spec` or `adp-quickfix`.
 
 ## Upgrading
 
@@ -406,8 +466,8 @@ It exits 1 when the check fails. Report the result to GitHub under the name `adp
 
 Two of the steps for adopting differ:
 
-- **[Pass the PRs that were already open](#7-pass-the-prs-that-were-already-open):** when one of these PRs gets a new push, the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result. The answer is the same: update the branch once.
-- **[Make `adp-check` a required check](#8-make-adp-check-a-required-check):** the default source may not be GitHub Actions, but the choice is the same. Accept any source if you posted passes, and otherwise keep the default.
+- **[Pass the PRs that were already open](#8-pass-the-prs-that-were-already-open):** when one of these PRs gets a new push, the job fails because the branch has no `.adp/install.sh`. If the system reads its configuration from the PR's branch, it may not run at all, and the PR waits for a result. The answer is the same: update the branch once.
+- **[Make `adp-check` a required check](#9-make-adp-check-a-required-check):** the default source may not be GitHub Actions, but the choice is the same. Accept any source if you posted passes, and otherwise keep the default.
 
 ### What a PR can change
 

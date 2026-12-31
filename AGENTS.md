@@ -8,6 +8,10 @@ In ADP's terms, `docs/adp.md` is this repository's founding document.
 
 `.prior-art/` is gitignored, and not every developer has it. It may hold local clones of other Spec-Driven Development (SDD) toolkits, for reference. Committed documents never cite a path in it: cite an outside source by its URL at a commit instead.
 
+## Vocabulary
+
+Before working on ADP, read `docs/glossary.md`, and use its terms.
+
 ## Conventions in this repository
 
 These are this repository's conventions, not ADP's: ADP doesn't ship them to the repositories that use it.
@@ -25,7 +29,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source.
 - `install.sh`: the install script, a file of each release. `adp` embeds it, and `adp install` writes it to a repository's `.adp/install.sh`.
 - `setup/action.yml`: the setup action, which installs `adp` in GitHub Actions.
-- `examples/<group>/<tool>/`: files for a reader to copy. `docs/install.md` has its own copies of them, so change both together. Read [examples/AGENTS.md](examples/AGENTS.md) before changing one.
+- `examples/`: files for a reader to copy. `docs/install.md` has its own copies of them, so change both together. Read [examples/AGENTS.md](examples/AGENTS.md) before changing one.
 - `internal/`: `cli` (commands and output), `rules` (kinds, statuses, findings) and `plan` (write plans) are pure functions of `model.Facts`. `github` and `gitsnap` read those facts, and `github`'s Writer makes the only writes. `grammar` parses ADP's formats.
 - `benchmarks/<name>/`: benchmarks, run by hand and never shipped or run in a test tier.
 

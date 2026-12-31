@@ -49,7 +49,7 @@ If the developer chose to wait for the amendment, stop once its PR is open: tell
 
 ## 5. Build
 
-Start the ticket's branch: follow [`branches.md`](branches.md), or step 4 when the plan includes an amendment, with `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, in whatever order suits the work. Change only what the work needs. If you find something else worth changing, such as a nearby bug or code you'd refactor, leave it and tell the developer, who may file it as a quickfix. When it's done, tests check what the skill says to check.
+Start the ticket's branch: follow [`branches.md`](branches.md), or step 4 when the plan includes an amendment, with `commit` and a kind that sums up the work in a word or two, such as `skill-version`. Then build on it, in whatever order suits the work. Change only what the work needs. If you find something else worth changing, such as a nearby bug or code you'd refactor, leave it and tell the developer, who may write an issue for it with `adp-capture`. When it's done, tests check what the skill says to check.
 
 ## 6. Open the PR
 

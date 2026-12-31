@@ -1,6 +1,6 @@
 ---
 name: adp-implement
-description: Builds one ADP ticket, a slice of a change or a quickfix, with tests, from an implementation plan the developer approves, and opens its PR. Use it when someone wants to implement, build, start or work on a slice ticket or a quickfix ticket, or to take an existing issue as a quickfix and build it.
+description: Builds one slice ticket of an ADP change, with tests, from an implementation plan the developer approves, and opens its PR. Use it when someone wants to implement, build, start or work on a slice, or the next piece of a change whose design has merged. For a quickfix ticket, or an issue that isn't part of a change, use adp-quickfix.
 license: MIT
 compatibility: Requires adp CLI.
 metadata:

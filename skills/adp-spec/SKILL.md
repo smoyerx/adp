@@ -1,6 +1,6 @@
 ---
 name: adp-spec
-description: "Starts an ADP change: its change ticket, created or adopted after one confirmation, and spec.md in the spec PR. Use it when someone wants to start a change or a new feature on the full flow, write or draft a spec, or move an issue or a quickfix's work to the full flow. Also use it when someone asks to change a spec that has merged: it says how to amend it."
+description: "Starts an ADP change from an issue: after one confirmation, it makes the issue the change ticket, and it writes spec.md in the spec PR. Use it when someone wants to start an issue as a change on the full flow, or write or draft its spec. Also use it when someone asks to change a spec that has merged: it says how to amend it. For work that has no issue yet, use adp-capture first."
 license: MIT
 compatibility: Requires adp CLI.
 metadata:

@@ -51,6 +51,14 @@ func summary(p WritePlan) string {
 }
 
 func TestQuickfix(t *testing.T) {
+	assignees := func(n int, logins ...string) func(*model.Facts) {
+		return func(f *model.Facts) { f.Issues[n].Assignees = logins }
+	}
+	openPR := func(n int) func(*model.Facts) {
+		return func(f *model.Facts) {
+			f.OpenPRs = []model.PR{{Number: 40, State: "OPEN", Base: "main", Body: fmt.Sprintf("ADP-Ticket: #%d", n)}}
+		}
+	}
 	cases := []struct {
 		name  string
 		given func(*model.Facts)
@@ -58,10 +66,18 @@ func TestQuickfix(t *testing.T) {
 		adr   bool
 		want  string
 	}{
-		{"no issue", nil, 0, false, "create an issue labeled adp:quickfix"},
-		{"outside", nil, 30, false, "add adp:quickfix to #30"},
+		{"no issue", nil, 0, false, "#0 no-issue"},
+		{"no issue, --adr", nil, 0, true, "#0 no-issue"},
+		{"outside", nil, 30, false, "add adp:quickfix to #30; assign the current user to #30"},
+		{"outside, viewer assigned", assignees(30, "ME"), 30, false, "add adp:quickfix to #30"},
+		{"outside, open PR: a finding, no warning", openPR(30), 30, false,
+			"add adp:quickfix to #30; assign the current user to #30; pr-names-outside-adp"},
 		{"outside with --adr", nil, 30, true, "add adp:quickfix to #30"},
-		{"quickfix", nil, 20, false, ""},
+		{"quickfix", nil, 20, false, "assign the current user to #20"},
+		{"quickfix, viewer assigned", assignees(20, "me"), 20, false, ""},
+		{"quickfix, ann", assignees(20, "ann"), 20, false, "assign the current user to #20; warn assigned-to-other [ann] []"},
+		{"quickfix, ann, --adr", assignees(20, "ann"), 20, true, ""},
+		{"quickfix, open PR", openPR(20), 20, false, "assign the current user to #20; warn open-pr [] [40]"},
 		{"quickfix with --adr", nil, 20, true, ""},
 		{"change", nil, 10, false, "#10 already-adp-ticket"},
 		{"slice", nil, 11, false, "#11 already-adp-ticket"},
@@ -73,7 +89,7 @@ func TestQuickfix(t *testing.T) {
 		}, 20, true, "#20 quickfix-named-by-pr"},
 		{"quickfix named by a merged PR, no --adr", func(f *model.Facts) {
 			f.Referencing = map[int][]model.PR{20: {{Number: 41, State: "MERGED", Base: "main", Body: "ADP-Ticket: #20"}}}
-		}, 20, false, ""},
+		}, 20, false, "assign the current user to #20"},
 		{"quickfix named by an open PR off the default branch, --adr", func(f *model.Facts) {
 			f.OpenPRs = []model.PR{{Number: 42, State: "OPEN", Base: "release", Body: "ADP-Ticket: #20"}}
 		}, 20, true, "pr-off-branch"},
@@ -81,11 +97,15 @@ func TestQuickfix(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			f := facts()
+			f.Viewer = "me"
 			if c.given != nil {
 				c.given(f)
 			}
 			p := Quickfix(f, c.n, c.adr)
-			if got := summary(p); got != c.want {
+			if p.Writes == nil || p.Reports == nil || p.Findings == nil || p.Warnings == nil {
+				t.Errorf("a list is nil: %+v", p)
+			}
+			if got := implSummary(p); got != c.want {
 				t.Errorf("got %q, want %q", got, c.want)
 			}
 			if p.Commit != "abc" {
@@ -110,41 +130,53 @@ func TestReportMessagesAndHints(t *testing.T) {
 }
 
 func TestCheckQuickfix(t *testing.T) {
-	create := Write{Op: OpCreate, Label: model.LabelQuickfix}
 	label := Write{Op: OpLabel, Issue: 30, Label: model.LabelQuickfix}
+	assign := Write{Op: OpAssign, Issue: 30}
+	both := []Write{label, assign}
 
-	// --create never refuses, whatever the write plan.
-	if r := CheckQuickfix(Quickfix(facts(), 0, false), []Write{create}); len(r) != 0 {
-		t.Errorf("create refused: %+v", r)
+	// The named writes hold while #30 is still open and outside ADP.
+	if r := CheckQuickfix(Quickfix(facts(), 30, false), both); len(r) != 0 {
+		t.Errorf("refused: %+v", r)
 	}
-	// --adopt holds while #30 is still open and outside ADP.
-	if r := CheckQuickfix(Quickfix(facts(), 30, false), []Write{label}); len(r) != 0 {
-		t.Errorf("adopt refused: %+v", r)
+	if r := CheckQuickfix(Quickfix(facts(), 30, true), []Write{label}); len(r) != 0 {
+		t.Errorf("refused with --adr: %+v", r)
 	}
-	// It refuses once #30 is a change ticket, saying why.
+	// They are refused once #30 is a change ticket, saying why.
 	f := facts()
 	f.Issues[30].Labels = []string{model.LabelChange}
-	r := CheckQuickfix(Quickfix(f, 30, false), []Write{label})
-	if len(r) != 1 || !r[0].Write.Same(label) || !strings.Contains(r[0].Reason, "already an ADP ticket") {
+	r := CheckQuickfix(Quickfix(f, 30, false), both)
+	if len(r) != 2 || !r[0].Write.Same(label) || !strings.Contains(r[0].Reason, "already an ADP ticket") {
 		t.Errorf("refusals %+v", r)
 	}
 	// And when it needs attention.
 	f = facts()
 	f.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix}
-	r = CheckQuickfix(Quickfix(f, 30, false), []Write{label})
-	if len(r) != 1 || !strings.Contains(r[0].Reason, "both-labels") {
+	r = CheckQuickfix(Quickfix(f, 30, false), both)
+	if len(r) != 2 || !strings.Contains(r[0].Reason, "both-labels") {
 		t.Errorf("refusals %+v", r)
 	}
-	// A named write the command doesn't make is refused.
-	other := Write{Op: OpLabel, Issue: 31, Label: model.LabelQuickfix}
-	r = CheckQuickfix(Quickfix(facts(), 30, false), []Write{label, other})
-	if len(r) != 1 || !r[0].Write.Same(other) {
-		t.Errorf("refusals %+v", r)
+	// A named write the command doesn't make is refused, a create included.
+	for _, other := range []Write{{Op: OpLabel, Issue: 31, Label: model.LabelQuickfix}, {Op: OpCreate, Label: model.LabelQuickfix}} {
+		r = CheckQuickfix(Quickfix(facts(), 30, false), []Write{label, assign, other})
+		if len(r) != 1 || !r[0].Write.Same(other) {
+			t.Errorf("refusals %+v", r)
+		}
 	}
 	// So is leaving out a write the write plan makes.
-	r = CheckQuickfix(Quickfix(facts(), 30, false), nil)
-	if len(r) != 1 || !r[0].Write.Same(label) || !strings.Contains(r[0].Reason, "not named") {
+	r = CheckQuickfix(Quickfix(facts(), 30, false), []Write{label})
+	if len(r) != 1 || !r[0].Write.Same(assign) || !strings.Contains(r[0].Reason, "not named") {
 		t.Errorf("refusals %+v", r)
+	}
+}
+
+// adp spec's create never refuses, whatever the write plan; an adopt must be
+// exactly the write plan's.
+func TestCheckSpec(t *testing.T) {
+	if r := CheckSpec(Spec(facts(), 0, "", "", false), []Write{{Op: OpCreate, Label: model.LabelChange, Title: "T"}}); len(r) != 0 {
+		t.Errorf("create refused: %+v", r)
+	}
+	if r := CheckSpec(Spec(facts(), 10, "", "docs/", false), []Write{{Op: OpLabel, Issue: 10, Label: model.LabelChange}}); len(r) != 1 {
+		t.Errorf("refusals %+v, want one", r)
 	}
 }
 

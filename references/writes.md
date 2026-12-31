@@ -11,7 +11,7 @@ Follow [`cli.md`](cli.md) for every call.
 
 A write plan's `result` gives its `target` and the default branch `commit` it read. Depending on the command, it also gives:
 
-- **`writes`**: what an apply run would do, such as "create an issue labeled adp:quickfix" or "add adp:quickfix to #30". Show each write in plain words.
+- **`writes`**: what an apply run would do, such as "create an issue with no label" or "add adp:quickfix to #30". Show each write in plain words.
 - **`reports`**: normal states the command doesn't act on, such as an issue it doesn't take. Give each report's `message` and `hint`, following [Reporting](cli.md#reporting).
 - **`findings`**: shapes that need attention. Give each finding with its hint (cli.md's [Reporting](cli.md#reporting)). Change nothing about them.
 - **`warnings`** and **`stops`**: each carries its message and hint. Give a warning following [Reporting](cli.md#reporting), and a stop as the skill says.
@@ -20,7 +20,7 @@ An empty `writes` means there is nothing to confirm and nothing to apply. Say wh
 
 ## 2. Confirm
 
-Show the developer every write, along with any text the write will post, such as a new issue's title and body. The skill drafts that text for `adp quickfix`, `adp spec` and `adp capture`; `adp tickets`' write plan gives each new ticket's `title` and `body` itself. The developer must be able to read that text where they confirm it. A dialog can hide what came before it, and its preview, in a harness that has one, can fail to show the text. So when a write posts text, show the text in plain text, then ask the question in plain text after it, with no dialog. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
+Show the developer every write, along with any text the write will post, such as a new issue's title and body. The skill drafts that text for `adp spec` and `adp capture`; `adp tickets`' write plan gives each new ticket's `title` and `body` itself. The developer must be able to read that text where they confirm it. A dialog can hide what came before it, and its preview, in a harness that has one, can fail to show the text. So when a write posts text, show the text in plain text, then ask the question in plain text after it, with no dialog. Ask for one confirmation of the whole write plan. Nothing is written before the developer confirms. If they decline, nothing has changed, and they can run the skill again whenever they're ready.
 
 Ask only what the skill's instructions say to ask. Don't add writes of your own, and don't drop any. Only `adp closeout` lets the developer deselect writes. Every other command applies its write plan whole.
 
@@ -29,7 +29,7 @@ Ask only what the skill's instructions say to ask. Don't add writes of your own,
 Run the command with `--apply`, naming exactly the confirmed writes with the flags the skill gives. Pass any body text on standard input with `--body-file -`, never through a temporary file. For example:
 
 ```bash
-adp quickfix --apply --create --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'
+adp capture --apply --create --title "<title>" --body-file - --json --skill-version {{adp-version}} <<'EOF'
 <body>
 EOF
 ```

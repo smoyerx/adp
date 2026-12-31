@@ -110,8 +110,8 @@ type writeWant struct {
 
 	wrote []string // the Writer's calls; none when nil
 
-	// adp implement's write plan: its warnings ("code ann" or "code #40"),
-	// and its change as changeSummary gives it, checked when not "".
+	// A write plan's warnings ("code ann" or "code #40"), and adp
+	// implement's change as changeSummary gives it, checked when not "".
 	warnings []string
 	change   string
 	// adp implement's and adp quickfix's write plan: the issue's text, as
@@ -160,12 +160,51 @@ func writeRow(id string, given func(*fake), args []string, w writeWant) row {
 	return row{id: id, given: given, args: args, write: &w}
 }
 
-// The write plan of each row is checked whole: no writes, reports or
-// findings unless listed.
+// adoptAndAssign30 is adp quickfix 30's writes, planned or made.
+var adoptAndAssign30 = []string{"add adp:quickfix to #30", "assign the current user to #30"}
+
+// The write plan of each row is checked whole: no writes, reports, warnings
+// or findings unless listed.
 var quickfixRows = []row{
-	writeRow("Q1", nil, []string{"quickfix"}, writeWant{target: "null", writes: []string{"create an issue labeled adp:quickfix"}}),
-	writeRow("Q2", nil, []string{"quickfix", "30"}, writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30"}}),
-	writeRow("Q3", nil, []string{"quickfix", "20"}, writeWant{target: "#20 quickfix open ready_to_start"}),
+	// #355's spec §3.1.
+	writeRow("BQ1", nil, []string{"quickfix"}, writeWant{target: "null", reports: []string{"- no-issue"}, issueText: "null|null",
+		text: []string{"write one with `capture` first"}}),
+	writeRow("BQ2", nil, []string{"quickfix", "30"},
+		writeWant{target: "#30 outside open none", writes: adoptAndAssign30}),
+	writeRow("BQ2/apply", nil, []string{"quickfix", "30", "--apply", "--adopt", "--assign"},
+		writeWant{plan: []string{"quickfix", "30"}, made: adoptAndAssign30, wrote: []string{"label #30 adp:quickfix", "assign #30"},
+			labels: map[int][]string{30: {model.LabelQuickfix}}, assignees: map[int][]string{30: {"me"}}, issueText: "missing|missing",
+			rerun: []string{"quickfix", "30"}, rerunWrites: []string{}}),
+	writeRow("BQ2/assigned", assignees(30, "me"), []string{"quickfix", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30"}}),
+	writeRow("BQ2/assigned-apply", assignees(30, "me"), []string{"quickfix", "30", "--apply", "--adopt"},
+		writeWant{plan: []string{"quickfix", "30"}, made: []string{"add adp:quickfix to #30"}, wrote: []string{"label #30 adp:quickfix"}}),
+	writeRow("BQ2/named-by-pr", func(f *fake) { f.openPR(40, "ADP-Ticket: #30") }, []string{"quickfix", "30"},
+		writeWant{target: "#30 outside open none", writes: adoptAndAssign30, findings: []string{"pr-names-outside-adp"}}),
+	writeRow("BQ3", nil, []string{"quickfix", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}}),
+	writeRow("BQ3/apply", nil, []string{"quickfix", "20", "--apply", "--assign"},
+		writeWant{plan: []string{"quickfix", "20"}, made: []string{"assign the current user to #20"}, wrote: []string{"assign #20"},
+			assignees: map[int][]string{20: {"me"}}}),
+	writeRow("BQ4", assignees(20, "me"), []string{"quickfix", "20"}, writeWant{target: "#20 quickfix open ready_to_start"}),
+	writeRow("BQ5", assignees(20, "ann"), []string{"quickfix", "20"},
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"},
+			warnings: []string{"assigned-to-other ann"}}),
+	writeRow("BQ6", func(f *fake) { f.openPR(40, "ADP-Ticket: #20") }, []string{"quickfix", "20"},
+		writeWant{target: "#20 quickfix open in_progress", writes: []string{"assign the current user to #20"},
+			warnings: []string{"open-pr #40"}}),
+	writeRow("BQ7", nil, []string{"quickfix", "--adr"}, writeWant{target: "null", reports: []string{"- no-issue"}}),
+	writeRow("BQ7/30", assignees(30, "ann"), []string{"quickfix", "30", "--adr"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30"}}),
+	writeRow("BQ7/30-apply", nil, []string{"quickfix", "30", "--adr", "--apply", "--adopt"},
+		writeWant{plan: []string{"quickfix", "30", "--adr"}, made: []string{"add adp:quickfix to #30"}, wrote: []string{"label #30 adp:quickfix"},
+			assignees: map[int][]string{30: {}}}),
+	writeRow("BQ7/20", assignees(20, "ann"), []string{"quickfix", "20", "--adr"}, writeWant{target: "#20 quickfix open ready_to_start"}),
+	writeRow("BQ12", nil, []string{"quickfix", "30", "--apply", "--adopt", "--assign"},
+		writeWant{plan: []string{"quickfix", "30"}, between: func(f *fake) { f.closeIssue(30, "COMPLETED") },
+			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | #30 is closed", "assign the current user to #30 | #30 is closed"}}),
+	{id: "BQ14/quickfix", args: []string{"quickfix", "--apply", "--create"}, errMsg: "unknown flag: --create"},
+
 	writeRow("Q4/10", nil, []string{"quickfix", "10"}, writeWant{target: "#10 change open in_progress", reports: []string{"#10 already-adp-ticket"}}),
 	writeRow("Q4/11", nil, []string{"quickfix", "11"}, writeWant{target: "#11 slice open ready_to_start", reports: []string{"#11 already-adp-ticket"}}),
 	writeRow("Q5", func(f *fake) { f.closeIssue(30, "COMPLETED") }, []string{"quickfix", "30"},
@@ -175,50 +214,47 @@ var quickfixRows = []row{
 	writeRow("Q7", nil, []string{"quickfix", "20", "--adr"}, writeWant{target: "#20 quickfix open ready_to_start"}),
 	writeRow("Q8", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"quickfix", "30"},
 		writeWant{target: "#30 none open none", findings: []string{"both-labels"}}),
-	writeRow("Q9", nil, []string{"quickfix", "--apply", "--create", "--title", "T", "--body-file", "F"},
-		writeWant{bodyFile: "The body.\n", made: []string{"create #31, labeled adp:quickfix"}, wrote: []string{"create T|The body.\n|adp:quickfix"}}),
-	writeRow("Q9/stdin", nil, []string{"quickfix", "--apply", "--create", "--title", "T", "--body-file", "-"},
-		writeWant{stdin: "From stdin.", made: []string{"create #31, labeled adp:quickfix"}, wrote: []string{"create T|From stdin.|adp:quickfix"}}),
-	writeRow("Q9/write-failed", func(f *fake) { f.failAt = 1 }, []string{"quickfix", "--apply", "--create", "--title", "T", "--body-file", "-"},
-		writeWant{errCode: "write-failed", errWrites: []string{"create an issue labeled adp:quickfix | not made"}, wrote: []string{"create T||adp:quickfix"}}),
-	writeRow("Q2/apply", nil, []string{"quickfix", "30", "--apply", "--adopt"},
-		writeWant{plan: []string{"quickfix", "30"}, made: []string{"add adp:quickfix to #30"}, wrote: []string{"label #30 adp:quickfix"}}),
-	writeRow("Q10", nil, []string{"quickfix", "30", "--apply", "--adopt"},
+	writeRow("Q10", nil, []string{"quickfix", "30", "--apply", "--adopt", "--assign"},
 		writeWant{plan: []string{"quickfix", "30"}, between: func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange} },
-			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | #30 is already an ADP ticket (a change ticket)"}}),
-	writeRow("Q10/quickfix", nil, []string{"quickfix", "30", "--apply", "--adopt"},
+			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | #30 is already an ADP ticket (a change ticket)",
+				"assign the current user to #30 | #30 is already an ADP ticket (a change ticket)"}}),
+	writeRow("Q10/quickfix", nil, []string{"quickfix", "30", "--apply", "--adopt", "--assign"},
 		writeWant{plan: []string{"quickfix", "30"}, between: func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelQuickfix} },
-			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | #30 is a quickfix ticket with nothing to write"}}),
+			errCode: "write-plan-changed", errWrites: []string{"add adp:quickfix to #30 | the write plan doesn't make this write"}}),
 	writeRow("Q12", withText(30, "Refund flow", "Customers can't get refunds."), []string{"quickfix", "30"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:quickfix to #30"}, issueText: "Refund flow|Customers can't get refunds."}),
+		writeWant{target: "#30 outside open none", writes: adoptAndAssign30, issueText: "Refund flow|Customers can't get refunds."}),
 	writeRow("Q12/quickfix", withText(20, "Fix the typo", "In the README."), []string{"quickfix", "20"},
-		writeWant{target: "#20 quickfix open ready_to_start", issueText: "Fix the typo|In the README."}),
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}, issueText: "Fix the typo|In the README."}),
 	writeRow("Q12/empty-body", withText(20, "Fix the typo", ""), []string{"quickfix", "20"},
-		writeWant{target: "#20 quickfix open ready_to_start", issueText: "Fix the typo|"}),
-	writeRow("Q13", nil, []string{"quickfix"}, writeWant{target: "null", writes: []string{"create an issue labeled adp:quickfix"}, issueText: "null|null"}),
+		writeWant{target: "#20 quickfix open ready_to_start", writes: []string{"assign the current user to #20"}, issueText: "Fix the typo|"}),
 	writeRow("Q14", nil, []string{"quickfix", "10"},
 		writeWant{target: "#10 change open in_progress", reports: []string{"#10 already-adp-ticket"}, issueText: "null|null"}),
 	writeRow("Q14/adr", func(f *fake) { f.mergedPR(41, 20) }, []string{"quickfix", "20", "--adr"},
 		writeWant{target: "#20 quickfix open ready_to_close", reports: []string{"#20 quickfix-named-by-pr"}, issueText: "null|null"}),
 	writeRow("Q14/finding", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"quickfix", "30"},
 		writeWant{target: "#30 none open none", findings: []string{"both-labels"}, issueText: "null|null"}),
-	writeRow("Q14/apply", nil, []string{"quickfix", "30", "--apply", "--adopt"},
-		writeWant{plan: []string{"quickfix", "30"}, made: []string{"add adp:quickfix to #30"}, wrote: []string{"label #30 adp:quickfix"}, issueText: "missing|missing"}),
+	writeRow("Q/assign-not-named", nil, []string{"quickfix", "30", "--apply", "--adopt"},
+		writeWant{plan: []string{"quickfix", "30"}, errCode: "write-plan-changed",
+			errWrites: []string{"assign the current user to #30 | the write plan makes this write, but it was not named"}}),
+	writeRow("Q/adopt-not-named", nil, []string{"quickfix", "30", "--apply", "--assign"},
+		writeWant{plan: []string{"quickfix", "30"}, errCode: "write-plan-changed",
+			errWrites: []string{"add adp:quickfix to #30 | the write plan makes this write, but it was not named"}}),
+	writeRow("Q/assign-fails-after-label", func(f *fake) { f.failAt = 2 }, []string{"quickfix", "30", "--apply", "--adopt", "--assign"},
+		writeWant{plan: []string{"quickfix", "30"}, errCode: "write-failed",
+			errWrites: []string{"add adp:quickfix to #30 | made", "assign the current user to #30 | not made"},
+			wrote:     []string{"label #30 adp:quickfix", "assign #30"},
+			rerun:     []string{"quickfix", "30"}, rerunWrites: []string{"assign the current user to #30"}}),
 	{id: "Q11/5", args: []string{"quickfix", "5"}, errMsg: "#5 is a pull request, not an issue"},
 	{id: "Q11/99", args: []string{"quickfix", "99"}, errMsg: "#99 isn't an issue in this repository"},
 	{id: "Q11/99-apply", args: []string{"quickfix", "99", "--apply", "--adopt"}, errMsg: "#99 isn't an issue in this repository"},
 	{id: "Q/not-a-number", args: []string{"quickfix", "x"}, errMsg: `"x" isn't an issue number`},
 	{id: "Q/two-numbers", args: []string{"quickfix", "20", "30"}, errMsg: "adp quickfix takes at most one issue number"},
-	{id: "Q/create-without-apply", args: []string{"quickfix", "--create", "--title", "T", "--body-file", "-"}, errMsg: "go only with --apply"},
 	{id: "Q/adopt-without-apply", args: []string{"quickfix", "30", "--adopt"}, errMsg: "go only with --apply"},
-	{id: "Q/apply-naming-nothing", args: []string{"quickfix", "30", "--apply"}, errMsg: "--apply needs the write to make: --create or --adopt"},
-	{id: "Q/create-and-adopt", args: []string{"quickfix", "30", "--apply", "--create", "--adopt"}, errMsg: "--create and --adopt can't be used together"},
-	{id: "Q/create-with-number", args: []string{"quickfix", "30", "--apply", "--create", "--title", "T", "--body-file", "-"}, errMsg: "--create takes no issue number"},
-	{id: "Q/adopt-without-number", args: []string{"quickfix", "--apply", "--adopt"}, errMsg: "--adopt needs an issue number"},
-	{id: "Q/create-without-title", args: []string{"quickfix", "--apply", "--create", "--body-file", "-"}, errMsg: "--create needs --title and --body-file"},
-	{id: "Q/create-empty-title", args: []string{"quickfix", "--apply", "--create", "--title", " ", "--body-file", "-"}, errMsg: "--create needs --title and --body-file"},
-	{id: "Q/adopt-with-title", args: []string{"quickfix", "30", "--apply", "--adopt", "--title", "T"}, errMsg: "--title and --body-file go only with --create"},
-	{id: "Q/missing-body-file", args: []string{"quickfix", "--apply", "--create", "--title", "T", "--body-file", "/no/such/file"}, errMsg: "reading the body"},
+	{id: "Q/assign-without-apply", args: []string{"quickfix", "30", "--assign"}, errMsg: "go only with --apply"},
+	{id: "Q/assign-with-adr", args: []string{"quickfix", "30", "--adr", "--apply", "--adopt", "--assign"}, errMsg: "--assign doesn't go with --adr"},
+	{id: "Q/apply-naming-nothing", args: []string{"quickfix", "30", "--apply"}, errMsg: "--apply needs the writes to make: --adopt, --assign or both"},
+	{id: "Q/adopt-without-number", args: []string{"quickfix", "--apply", "--adopt"}, errMsg: "--apply needs an issue number"},
+	{id: "Q/assign-without-number", args: []string{"quickfix", "--apply", "--assign"}, errMsg: "--apply needs an issue number"},
 }
 
 // writeSummary is a write object as plan.Write's String gives it.
@@ -480,7 +516,7 @@ func runWriteRow(t *testing.T, ref refDoc, r row, seen map[string]bool) {
 		if !slices.Equal(findings, orEmpty(w.findings)) {
 			t.Errorf("findings %q, want %q", findings, w.findings)
 		}
-		if r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" || r.args[0] == "tickets" || r.args[0] == "capture" {
+		if r.args[0] == "quickfix" || r.args[0] == "implement" || r.args[0] == "abandon" || r.args[0] == "spec" || r.args[0] == "design" || r.args[0] == "tickets" || r.args[0] == "capture" {
 			if got := listOf(result["warnings"], warningSummary); !slices.Equal(got, orEmpty(w.warnings)) {
 				t.Errorf("warnings %q, want %q", got, w.warnings)
 			}

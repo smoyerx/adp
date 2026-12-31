@@ -154,8 +154,8 @@ type WritePlan struct {
 	Writes   []Write
 	Reports  []Report
 	Findings []rules.Finding
-	// Only adp implement's, adp abandon's, adp spec's, adp design's, adp
-	// tickets' and adp capture's write plans give warnings.
+	// Only adp quickfix's, adp implement's, adp abandon's, adp spec's, adp
+	// design's, adp tickets' and adp capture's write plans give warnings.
 	Warnings []Warning
 	// Only adp implement's: a slice ticket's change.
 	Change *ChangeEvidence // a slice ticket with a status; nil otherwise
@@ -232,12 +232,13 @@ func kindText(k rules.KindName) string {
 }
 
 // Quickfix is adp quickfix's write plan for issue n, or for no issue when n
-// is 0 (#32's spec §2.4). With adr, it takes only a quickfix ticket that no
-// PR names yet.
+// is 0 (#355's spec §2.2): label an issue outside ADP adp:quickfix, and assign
+// the current user, f.Viewer, to it or to an open quickfix ticket. With adr,
+// it takes only a quickfix ticket that no PR names yet, and never assigns.
 func Quickfix(f *model.Facts, n int, adr bool) WritePlan {
-	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}}
+	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
 	if n == 0 {
-		p.Writes = append(p.Writes, Write{Op: OpCreate, Label: model.LabelQuickfix})
+		p.Reports = append(p.Reports, noIssue())
 		return p
 	}
 	t, findings := target(f, n)
@@ -264,11 +265,19 @@ func Quickfix(f *model.Facts, n int, adr bool) WritePlan {
 			report(HintQuickfixNamedByPR, fmt.Sprintf("#%d is already named by %s", n, prList(all)))
 		}
 	}
-	if len(p.Reports) == 0 {
-		p.Text = &IssueText{Title: f.Issues[n].Title, Body: f.Issues[n].Body}
+	if len(p.Reports) > 0 {
+		return p
+	}
+	p.Text = &IssueText{Title: f.Issues[n].Title, Body: f.Issues[n].Body}
+	if !adr {
+		p.assign(f)
 	}
 	return p
 }
+
+// noIssue is the report of a command that starts work from an issue and was
+// given none (#355's design, No issue given).
+func noIssue() Report { return Report{Code: HintNoIssue, Message: "no issue was given"} }
 
 // Implement is adp implement's write plan for issue n (#32's spec §2.4):
 // assign the current user, f.Viewer, to a slice or quickfix ticket that can
@@ -300,12 +309,21 @@ func Implement(f *model.Facts, n int) WritePlan {
 	case t.Kind.Name == rules.KindOutside:
 		p.Writes = append(p.Writes, Write{Op: OpLabel, Issue: n, Label: model.LabelQuickfix})
 	}
+	p.Text = &IssueText{Title: f.Issues[n].Title, Body: f.Issues[n].Body}
+	p.assign(f)
+	return p
+}
 
-	issue := f.Issues[n]
-	p.Text = &IssueText{Title: issue.Title, Body: issue.Body}
+// assign plans the assignment of the current user, f.Viewer, to the write
+// plan's target, unless they are already an assignee, and warns when it is
+// assigned to someone else or an open PR names it. adp implement and adp
+// quickfix share it, so the two can't differ.
+func (p *WritePlan) assign(f *model.Facts) {
+	t := p.Target
+	n := t.Number
 	var others []string
 	assigned := false
-	for _, a := range issue.Assignees {
+	for _, a := range f.Issues[n].Assignees {
 		if strings.EqualFold(a, f.Viewer) {
 			assigned = true
 		} else {
@@ -327,7 +345,6 @@ func Implement(f *model.Facts, n int) WritePlan {
 		p.Warnings = append(p.Warnings, Warning{Code: WarningOpenPR,
 			Message: fmt.Sprintf("#%d is named by open %s", n, prList(t.Status.OpenPRs)), Assignees: []string{}, PRs: t.Status.OpenPRs})
 	}
-	return p
 }
 
 // changeEvidence is slice ticket n's change: its folder, spec and design,
@@ -365,14 +382,8 @@ type Refusal struct {
 }
 
 // CheckQuickfix checks adp quickfix's named writes against its new write
-// plan: a create always holds (#32's spec §2.4); an adopt holds only when
-// the named writes are exactly the write plan's.
-func CheckQuickfix(p WritePlan, named []Write) []Refusal {
-	if len(named) == 1 && named[0].Op == OpCreate {
-		return nil
-	}
-	return exact(p, named)
-}
+// plan: they hold only when they are exactly the write plan's.
+func CheckQuickfix(p WritePlan, named []Write) []Refusal { return exact(p, named) }
 
 // CheckImplement checks adp implement's named writes against its new write
 // plan: they hold only when they are exactly the write plan's.

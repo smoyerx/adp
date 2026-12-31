@@ -4,7 +4,7 @@ description: "Starts an ADP change from an issue: after one confirmation, it mak
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.9"
+  adp-version: "0.1.0-rc.10"
 ---
 
 # adp-spec
@@ -13,11 +13,11 @@ Starts a change on ADP's full flow: a change ticket labeled `adp:change`, then `
 
 Nothing is written to the tracker before step 3's confirmation. So work that turns out to fit the fast path leaves its issue outside ADP, with no change ticket to abandon.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.9**.
+This skill requires the `adp` CLI at version **0.1.0-rc.10**.
 
 ## 1. Check the input
 
-The work starts from an issue: the number the developer gives, or the issue the conversation already names. Run `adp spec <N> --json --skill-version 0.1.0-rc.9` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). With no issue, run it without `<N>`.
+The work starts from an issue: the number the developer gives, or the issue the conversation already names. Run `adp spec <N> --json --skill-version 0.1.0-rc.10` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli). With no issue, run it without `<N>`.
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:
@@ -42,7 +42,7 @@ The scope can wait until step 4. The ticket doesn't need one.
 
 Follow [`references/writes.md`](references/writes.md).
 
-- **Adopting #N (an issue outside ADP):** show the write, "add adp:change to #N", and the change folder's name, the last part of `folder`. Say that the name comes from the issue's title and is permanent, even if the title is edited later. If the title needs changing, the developer changes it on GitHub first: then run step 1's write plan again, and show the new name. Ask the developer to confirm the write. Once they confirm, run `adp spec <N> --apply --adopt --json --skill-version 0.1.0-rc.9`. The issue's title and body stay as they are.
+- **Adopting #N (an issue outside ADP):** show the write, "add adp:change to #N", and the change folder's name, the last part of `folder`. Say that the name comes from the issue's title and is permanent, even if the title is edited later. If the title needs changing, the developer changes it on GitHub first: then run step 1's write plan again, and show the new name. Ask the developer to confirm the write. Once they confirm, run `adp spec <N> --apply --adopt --json --skill-version 0.1.0-rc.10`. The issue's title and body stay as they are.
 - **A change ticket that is Specifying:** there's no write. It's already the ticket, so skip to step 4.
 
 On exit 0, report the write made, with the ticket's number and the result's `folder_name`. On `write-plan-changed` or `write-failed`, follow [writes.md](references/writes.md#4-when-the-apply-run-doesnt-write).
@@ -52,7 +52,7 @@ On exit 0, report the write made, with the ticket's number and the result's `fol
 With the change ticket's number, `<N>`:
 
 1. **Settle the scope** once the interview shows where the bulk of the work lands. The scope is a directory path, such as `libs/payments`, or none for repository-wide work. The developer decides.
-2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version 0.1.0-rc.9`, or `--scope .` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
+2. **Find the folder.** Run `adp spec <N> --scope <scope> --json --skill-version 0.1.0-rc.10`, or `--scope .` for none. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
 3. **Start a branch.** Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `spec`.
 4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter. It opens with the title `# Spec: <title>`, with the change ticket's title, followed directly by Intent, with no opening paragraph. Then three sections, and a fourth, Scenarios, when it has one:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. Start from the issue's `body`, and refine it with the interview.

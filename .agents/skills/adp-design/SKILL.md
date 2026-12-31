@@ -4,18 +4,18 @@ description: "Writes an ADP change's design.md, with its slices and an ADR for e
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.9"
+  adp-version: "0.1.0-rc.10"
 ---
 
 # adp-design
 
 Writes a change's `design.md`, the *how*, with its slices, and an ADR for each decision that deserves one, in one PR naming the change ticket. It takes an open change ticket that is Designing: its spec has merged, and it has no design yet. The skill never writes to the tracker. It opens the PR only through `adp pr`.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.9**.
+This skill requires the `adp` CLI at version **0.1.0-rc.10**.
 
 ## 1. Check the change ticket
 
-Run `adp design <N> --json --skill-version 0.1.0-rc.9` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp design <N> --json --skill-version 0.1.0-rc.10` (`<N>` may have a leading `#`), following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`reports`:** give each report's message and hint, following [Reporting](references/cli.md#reporting), and stop. Nothing has changed. These are:

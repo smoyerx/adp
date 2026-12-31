@@ -29,7 +29,7 @@ Ask only what the skill's instructions say to ask. Don't add writes of your own,
 Run the command with `--apply`, naming exactly the confirmed writes with the flags the skill gives. Pass any body text on standard input with `--body-file -`, never through a temporary file. For example:
 
 ```bash
-adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.9 <<'EOF'
+adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.10 <<'EOF'
 <body>
 EOF
 ```

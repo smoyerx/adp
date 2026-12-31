@@ -4,22 +4,25 @@ description: Opens a pull request for work that's already on a branch, in ADP or
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.9"
+  adp-version: "0.1.0-rc.10"
 ---
 
 # adp-pr
 
 Opens one PR for work that's already on a branch, in ADP or outside it, naming its ADP ticket if it has one. Work done outside ADP is a normal use, whether a person made the edit or an agent was asked for it directly: it needs no ticket, and no issue. The skill opens the PR only through `adp pr`, which writes the PR's `ADP-Ticket:` field and refuses a PR that would break ADP's rules. It never writes the work: an amendment, a fix or a chore is done before this skill opens its PR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.9**.
+This skill requires the `adp` CLI at version **0.1.0-rc.10**.
 
 **Another skill's PR.** If an adp-* skill that opens its own PR is running in this session, such as `adp-implement` at its PR step, follow that skill's step instead, and stop here. Its hand-off depends on it.
 
 ## 1. Check the work
 
-Run `git status`. If the working tree has uncommitted changes, tell the developer what you found and ask whether to commit them first. Commit nothing without asking.
+Run `git status`, and check the branch and the working tree before anything is committed or pushed. Create no branch and commit nothing without asking.
 
-Read what the PR carries, `git log` and `git diff` from the default branch to `HEAD`, so that you can tell what the PR names, and the title and body say what it does.
+- **On a branch other than the default branch:** if there are uncommitted changes, tell the developer what you found and ask whether to commit them first.
+- **On the default branch, or a detached `HEAD`:** if there are no uncommitted changes, and no commits that the default branch on GitHub lacks, say there's no work to open a PR for, and stop. Otherwise, tell the developer what you found, and ask one question: whether to create a branch at `HEAD`, with `git switch -c <name>`, and commit any uncommitted changes there. Give the name, following [Name a new branch](references/branches.md#2-name-a-new-branch), or a few words that sum up the work when no issue is known. If they decline, stop: create no branch, and commit and push nothing. If the local default branch has commits that GitHub's lacks, the new branch carries them: say that the local default branch still has them, and don't reset it.
+
+Read what the PR carries, `git log` and `git diff` from the default branch on GitHub, such as `origin/main`, to `HEAD`, so that you can tell what the PR names, and the title and body say what it does.
 
 ## 2. Decide what the PR names
 
@@ -31,7 +34,7 @@ Read what the PR carries, `git log` and `git diff` from the default branch to `H
 
 If these give different issues, ask the developer which one the PR is for. If none gives an issue, use `none`, without asking.
 
-**Look it up.** Run `adp list <N> --json --skill-version 0.1.0-rc.9`, following [Calling the CLI](references/cli.md#calling-the-cli). If the error says that a number from the branch's name isn't an issue, or is a pull request, ignore that number and go on as if the branch gave none. On any other `error`, follow [Errors](references/cli.md#errors).
+**Look it up.** Run `adp list <N> --json --skill-version 0.1.0-rc.10`, following [Calling the CLI](references/cli.md#calling-the-cli). If the error says that a number from the branch's name isn't an issue, or is a pull request, ignore that number and go on as if the branch gave none. On any other `error`, follow [Errors](references/cli.md#errors).
 
 **Decide,** from its `kind` and `state`:
 

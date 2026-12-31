@@ -29,19 +29,19 @@ Follow [the `adr` interview](interviewing.md#adr) in `interviewing.md`. Cover th
 
 **The ADR tests advise; they never block.** If the decision seems not to pass them, say which test it fails and why, and ask the developer whether to record it anyway. The developer decides.
 
-## 3. Propose the scope
+## 3. Propose the project
 
-An ADR lives in `<scope>/docs/adr/`, or in the root `docs/adr/` for a decision that is genuinely repo-wide. Propose its scope yourself. Never ask a question per ADR: the path shows in the PR's diff, where the reviewer confirms or corrects it.
+An ADR lives in the `docs/adr/` of the project it belongs to: `<project-path>/docs/adr/`, or `docs/adr/` for the root project, which also takes a decision that is genuinely repo-wide. Propose its project yourself. Never ask a question per ADR: the path shows in the PR's diff, where the reviewer confirms or corrects it.
 
-- **For a change ticket,** the default is the change's own scope. With `folder` `<scope>/docs/changes/<name>/`, that's `<scope>`; with `docs/changes/<name>/`, it's the root. Propose a different scope only when the decision clearly binds another scope, such as a library's public API, or the whole repo. When you do, say so and why in the PR description. If `folder` is null, the change has no folder yet: propose the scope the decision governs.
-- **For a quickfix ticket,** there's no default. Propose the scope the decision governs, or the root for a repo-wide decision.
+- **For a change ticket,** the default is the change's own project. With `folder` `<project-path>/docs/changes/<name>/`, that's `<project-path>`; with `docs/changes/<name>/`, it's the root project. Propose a different project only when the decision clearly binds another one, such as a library's public API, or the whole repo. When you do, say so and why in the PR description. If `folder` is null, the change has no folder yet: propose the project the decision governs.
+- **For a quickfix ticket,** there's no default. Propose the project the decision governs, or the root project for a repo-wide decision.
 
 ## 4. Name it
 
 The file is `<N>-<slug>.md`, and the ADR is referred to as `ADR-<N>-<slug>`.
 
 - **The slug** is a few lowercase words, joined by hyphens, that summarize the decision, such as `idempotency-via-request-hash`.
-- **It must differ from every slug** already named for `<N>`: each entry in `adrs`, in any `<docs>/adr/`, and each ADR for `<N>` already drafted in this branch. The filesystem only stops a clash within one directory, and one ticket's ADRs can land in several scopes.
+- **It must differ from every slug** already named for `<N>`: each entry in `adrs`, in any `<docs>/adr/`, and each ADR for `<N>` already drafted in this branch. The filesystem only stops a clash within one directory, and one ticket's ADRs can land in several projects.
 
 ## 5. Start a branch
 
@@ -49,7 +49,7 @@ For `adp-design`, skip this step: the ADR goes in the design branch. Otherwise, 
 
 ## 6. Find the ADRs it supersedes
 
-Use the ADR listing that [`reading.md`](reading.md#2-what-every-skill-reads)'s step gave in step 1, at the same `commit`, rather than running `adp list --adrs` again. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or scope suggests it covers the same decision, at `commit`.
+Use the ADR listing that [`reading.md`](reading.md#2-what-every-skill-reads)'s step gave in step 1, at the same `commit`, rather than running `adp list --adrs` again. It lists every ADR on the default branch, with its `status` and `superseded_by`. Read each `accepted` ADR whose title or project suggests it covers the same decision, at `commit`.
 
 For each ADR that this decision replaces, edit it in the same branch. In its frontmatter, set `status: superseded` and `superseded_by: ADR-<N>-<slug>`. Change nothing else in it: an accepted ADR is frozen. Name each superseded ADR in the PR description. If none is superseded, say so to the developer.
 
@@ -104,4 +104,4 @@ Only for a skill whose PR is the ADR's own, as the table at the top says. Commit
 
 - says what was decided, in a sentence or two;
 - names any ADR it supersedes;
-- explains the scope: for a change ticket, only a scope other than the change's own; for a quickfix ticket, whatever scope step 3 proposed.
+- explains the project: for a change ticket, only a project other than the change's own; for a quickfix ticket, whatever project step 3 proposed.

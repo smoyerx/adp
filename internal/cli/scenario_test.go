@@ -354,7 +354,7 @@ func adrsRow(id string, given func(*fake), args []string, adrs ...string) row {
 	return row{id: id, given: given, args: append([]string{"list"}, args...), adrs: adrs}
 }
 
-// adrSummary renders a result's adrs as "name|scope|status|superseded_by",
+// adrSummary renders a result's adrs as "name|project_path|status|superseded_by",
 // with "-" for null.
 func adrSummary(result map[string]any) []string {
 	out := []string{}
@@ -362,7 +362,7 @@ func adrSummary(result map[string]any) []string {
 	for _, a := range list {
 		a := a.(map[string]any)
 		var parts []string
-		for _, k := range []string{"name", "scope", "status", "superseded_by"} {
+		for _, k := range []string{"name", "project_path", "status", "superseded_by"} {
 			v, _ := a[k].(string)
 			if a[k] == nil {
 				v = "-"
@@ -1120,36 +1120,37 @@ var rows = []row{
 		given:  func(f *fake) { f.errs["Issues"] = &github.FeatureError{Feature: "sub-issues"} },
 		errMsg: "this GitHub host doesn't support sub-issues"},
 	// ADRs, spec §3.7.
-	adrsRow("A1", withADR("docs/adr/10-use-go.md", acceptedADR), []string{"--adrs"}, "ADR-10-use-go|-|accepted|-"),
+	adrsRow("A1", withADR("docs/adr/10-use-go.md", acceptedADR), []string{"--adrs"}, "ADR-10-use-go|.|accepted|-"),
 	adrsRow("A2", withADR("products/app1/docs/adr/10-x.md", supersededADR), []string{"--adrs"},
 		"ADR-10-x|products/app1|superseded|ADR-12-y"),
-	adrsRow("A3", withADR("docs/adr/use-x.md", acceptedADR), []string{"--adrs"}, "use-x|-|accepted|-"),
-	adrsRow("A4/no-frontmatter", withADR("docs/adr/10-x.md", "# X\n\nstatus: accepted\n"), []string{"--adrs"}, "ADR-10-x|-|-|-"),
-	adrsRow("A4/unparseable", withADR("docs/adr/10-x.md", "---\nstatus: [accepted\n---\n# X\n"), []string{"--adrs"}, "ADR-10-x|-|-|-"),
+	adrsRow("A3", withADR("docs/adr/use-x.md", acceptedADR), []string{"--adrs"}, "use-x|.|accepted|-"),
+	adrsRow("A4/no-frontmatter", withADR("docs/adr/10-x.md", "# X\n\nstatus: accepted\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
+	adrsRow("A4/unparseable", withADR("docs/adr/10-x.md", "---\nstatus: [accepted\n---\n# X\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
 	adrsRow("A4/proposed", withADR("docs/adr/10-x.md", "---\nstatus: proposed\nsuperseded_by: null\n---\n# X\n"), []string{"--adrs"},
-		"ADR-10-x|-|-|-"),
+		"ADR-10-x|.|-|-"),
 	adrsRow("A5", and(withADR("docs/adr/README.md", "# ADRs\n"), withADR("docs/adr/10-a.md", acceptedADR)), []string{"--adrs"},
-		"ADR-10-a|-|accepted|-"),
+		"ADR-10-a|.|accepted|-"),
 	adrsRow("A6", withADR("docs/adr/old/10-x.md", acceptedADR), []string{"--adrs"}),
 	adrsRow("A7", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
 		[]string{"--adrs", "products/app1"}, "ADR-10-x|products/app1|accepted|-"),
 	adrsRow("A7/trailing-slash", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
 		[]string{"--adrs", "products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
+	adrsRow("A7/cleaned", withADR("products/app1/docs/adr/10-x.md", acceptedADR), []string{"--adrs", "/products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
 	adrsRow("A7/order", and(withADR("libs/x/docs/adr/2-b.md", acceptedADR), withADR("docs/adr/use-x.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)),
-		[]string{"--adrs"}, "ADR-10-a|-|accepted|-", "use-x|-|accepted|-", "ADR-2-b|libs/x|accepted|-"),
+		[]string{"--adrs"}, "ADR-10-a|.|accepted|-", "use-x|.|accepted|-", "ADR-2-b|libs/x|accepted|-"),
 	adrsRow("A8", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/11-b.md", acceptedADR)),
-		[]string{"--adrs", "."}, "ADR-10-a|-|accepted|-"),
-	{id: "A9", args: []string{"list", "--adrs", "no/such"}, errMsg: "no/such isn't a directory"},
-	{id: "A9/file", args: []string{"list", "--adrs", "README.md"}, errMsg: "README.md isn't a directory"},
+		[]string{"--adrs", "."}, "ADR-10-a|.|accepted|-"),
+	{id: "A9", args: []string{"list", "--adrs", "no/such"}, errMsg: badProjectPath("no/such")},
+	{id: "A9/file", args: []string{"list", "--adrs", "README.md"}, errMsg: badProjectPath("README.md")},
 	adrsRow("A10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/main.go") }, []string{"--adrs", "libs/x"}),
 	adrsRow("A11", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/10-b.md", supersededADR), withADR("docs/adr/100-c.md", acceptedADR)),
-		[]string{"10"}, "ADR-10-a|-|accepted|-", "ADR-10-b|libs/x|superseded|ADR-12-y"),
+		[]string{"10"}, "ADR-10-a|.|accepted|-", "ADR-10-b|libs/x|superseded|ADR-12-y"),
 	adrsRow("A11/quickfix", and(withADR("docs/adr/20-q.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)), []string{"20"},
-		"ADR-20-q|-|accepted|-"),
+		"ADR-20-q|.|accepted|-"),
 	{id: "A11/slice-ticket", args: []string{"list", "11"}, given: withADR("docs/adr/11-a.md", acceptedADR), noADRs: true},
 	{id: "A11/outside", args: []string{"list", "30"}, given: withADR("docs/adr/30-a.md", acceptedADR), noADRs: true},
 	{id: "E8/adrs-with-changes", args: []string{"list", "--adrs", "--changes"}, errMsg: "--adrs and --changes can't be used together"},
-	{id: "E8/adrs-two-scopes", args: []string{"list", "--adrs", "a", "b"}, errMsg: "adp list --adrs takes at most one scope"},
+	{id: "E8/adrs-two-project-paths", args: []string{"list", "--adrs", "a", "b"}, errMsg: "adp list --adrs takes at most one project path"},
 	{id: "E8/two-numbers", args: []string{"list", "10", "11"}, errMsg: "takes at most one issue number"},
 	{id: "E8/changes-with-number", args: []string{"list", "10", "--changes"}, errMsg: "--changes takes no issue number"},
 	{id: "E8/unknown-flag", args: []string{"list", "10", "--bogus"}, errMsg: "unknown flag"},

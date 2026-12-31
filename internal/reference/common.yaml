@@ -464,11 +464,10 @@ shapes:
         type: "string"
         always: "true"
         description: "The file's path on the default branch, such as \"libs/x/docs/adr/10-use-go.md\"."
-      scope:
+      project_path:
         type: "string"
-        nullable: "true"
         always: "true"
-        description: "The path before /docs/, such as \"libs/x\", or null for the root docs/adr/."
+        description: "The path of the project it belongs to, relative to the repository root, such as \"libs/x\", or \".\" for the root project, whose ADRs are in the root docs/adr/. `adp list --adrs <project-path>` and `adp spec --project-path <path>` take this value."
       status:
         type: "string"
         nullable: "true"

@@ -1,6 +1,6 @@
 # Glossary: ADP
 
-Terms for this repository's root scope: ADP's skills, references, CLI and docs. Each term is defined once here.
+Terms for this repository's root project: ADP's skills, references, CLI and docs. Each term is defined once here.
 
 A term is ADP's vocabulary when what ships uses it: a skill, a shared reference, or the `adp` CLI's output, its reference section, messages and hints included. Every other term is for developing ADP only. Only the first section below ships, as each skill's `references/glossary.md`. Whoever adds a term puts it in the section this rule gives, in alphabetical order.
 
@@ -8,11 +8,11 @@ A term is ADP's vocabulary when what ships uses it: a skill, a shared reference,
 
 The terms ADP's skills and the `adp` CLI use. Look up a term here when an instruction or the CLI's output uses one you can't interpret.
 
-**`<docs>`** — A scope's `<scope>/docs/` directory, or the root `docs/` for work with no home scope. Where a change's folder, its ADRs and its glossary live.
+**`<docs>`** — A project's `docs/` directory: `<project-path>/docs/`, or `docs/` for the root project. Where a change's folder, its ADRs and its glossary live.
 
 **ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed.
 
-**ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any scope. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited.
+**ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any project. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited.
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, the implementation plan and review; never a gate.
 
@@ -62,13 +62,13 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Pre-ADP PR** — An open PR whose branch has no ADP skills, usually because it was opened before the repository adopted ADP. `adp pass-old-prs` posts a passing result for the ADP check on each one that changes none of the files ADP installs and has no `ADP-Ticket:` line. *Avoid:* old PR, except in the command's name; a pre-ADP PR can be recent. Also stale PR, which says nobody is working on it.
 
+**Project** — A directory whose work is documented in its own `docs/`, such as `products/app1`. At any depth, and one project may sit inside another. The repository root is always a project, the *root project*, and its `docs/` also holds repo-wide work; a repository that isn't a monorepo usually has only that one. Its *project path* is relative to the repository root, `.` for the root project. A change's project decides only where its folder lives; its slices cross projects freely. *Avoid:* scope; also project for the whole repository.
+
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug.
 
 **Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there.
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status.
-
-**Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely.
 
 **Slug** — The words after the number in a change folder's or an ADR's name, such as `card-refunds` in `31-card-refunds`. A change folder's slug is worked out from its change ticket's title when `spec` adopts the ticket, and never changes, even when the title is edited. An ADR's slug is chosen when it's written, unique among the ADRs named for its ticket.
 
@@ -88,7 +88,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 ## For developing ADP
 
-**ADP's vocabulary** — The glossary's terms that what ships uses: the skills, the shared references and the `adp` CLI's output. The bundle carries only these, as each skill's `references/glossary.md`; every other term is for developing ADP only. *Avoid:* project glossary, which is the whole scope glossary.
+**ADP's vocabulary** — The glossary's terms that what ships uses: the skills, the shared references and the `adp` CLI's output. The bundle carries only these, as each skill's `references/glossary.md`; every other term is for developing ADP only. *Avoid:* project glossary, which is a project's whole glossary.
 
 **Boundary line** — A sentence in an adp-* skill's description that sends a request near its edge to another skill, such as "For work that has no issue yet, use adp-capture first". The only text in a description aimed at near-misses. *Avoid:* redirect, which a skill's body does at run time.
 

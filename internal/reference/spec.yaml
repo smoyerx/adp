@@ -2,7 +2,7 @@
 # The format, the envelope, the shapes and the hints are in common.yaml.
 
 command: "spec"
-description: "`adp spec [<N>] [--scope <path>]` without --apply: the write plan for taking an issue as a change ticket. Read-only. Given an open issue outside ADP, it adopts it by adding adp:change. Given an open change ticket that is Specifying, it has no writes: that is already the ticket. Any other input gives no writes and a report: no <N> (no-issue), a change ticket whose change folder exists, so its spec has merged (spec-merged), a quickfix or slice ticket (spec-adp-ticket), or a closed issue (spec-closed). It never creates an issue. An issue with no kind, or a Specifying change ticket a finding concerns, gives no writes, no report and no evidence, only the findings. --scope <path> is the change's scope: <docs> is <path>/docs/, or the root docs/ with no --scope or --scope .; only a --scope given, . included, can give the warning docs-missing; a path that isn't a directory on the default branch is an error, except with no <N>, when --scope isn't read. A number that is a pull request, or no issue, is an error. When the input is taken, title, body, slug, docs and folder give the evidence; when it isn't, all five are null. `adp spec <N> --apply --adopt` works the write plan out again and adds adp:change to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. --scope isn't taken with --apply: the ticket needs no scope. A failed write gives the error write-failed. Exit status 0 only once every write is made."
+description: "`adp spec [<N>] [--project-path <path>]` without --apply: the write plan for taking an issue as a change ticket. Read-only. Given an open issue outside ADP, it adopts it by adding adp:change. Given an open change ticket that is Specifying, it has no writes: that is already the ticket. Any other input gives no writes and a report: no <N> (no-issue), a change ticket whose change folder exists, so its spec has merged (spec-merged), a quickfix or slice ticket (spec-adp-ticket), or a closed issue (spec-closed). It never creates an issue. An issue with no kind, or a Specifying change ticket a finding concerns, gives no writes, no report and no evidence, only the findings. --project-path <path> is the project the change belongs to, relative to the repository root: <docs> is <path>/docs/, or docs/ for the root project, with no --project-path or --project-path .; only a --project-path given, . included, can give the warning docs-missing; a path that isn't a directory on the default branch is an error, except with no <N>, when --project-path isn't read. A number that is a pull request, or no issue, is an error. When the input is taken, title, body, slug, docs and folder give the evidence; when it isn't, all five are null. `adp spec <N> --apply --adopt` works the write plan out again and adds adp:change to #N only if that is still exactly the write plan's write; otherwise it writes nothing and gives the error write-plan-changed. --project-path isn't taken with --apply: the ticket needs no project. A failed write gives the error write-failed. Exit status 0 only once every write is made."
 result:
   target:
     type: "object"
@@ -44,7 +44,7 @@ result:
   warnings:
     type: "array"
     always: "false"
-    description: "Given only when the input is taken; empty for none. open-pr: an open PR names the Specifying change ticket, such as an earlier spec PR. docs-missing: --scope was given, . included, and <docs> doesn't exist on the default branch yet, so the spec PR creates it. A skill names each and asks whether to continue. Absent in an apply run."
+    description: "Given only when the input is taken; empty for none. open-pr: an open PR names the Specifying change ticket, such as an earlier spec PR. docs-missing: --project-path was given, . included, and <docs> doesn't exist on the default branch yet, so the spec PR creates it. A skill names each and asks whether to continue. Absent in an apply run."
     items:
       type: "object"
       always: "true"
@@ -87,4 +87,4 @@ result:
   folder_name:
     type: "string"
     always: "false"
-    description: "The change folder's name, <N>-<slug>, such as \"31-card-refunds\": from the issue's number and title. The folder's path is <docs>changes/<folder_name>/, once the scope is settled: run `adp spec <N> --scope <path>` for it. Present only in an apply run."
+    description: "The change folder's name, <N>-<slug>, such as \"31-card-refunds\": from the issue's number and title. The folder's path is <docs>changes/<folder_name>/, once the project is settled: run `adp spec <N> --project-path <path>` for it. Present only in an apply run."

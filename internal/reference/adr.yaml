@@ -55,4 +55,4 @@ result:
     type: "string"
     nullable: "true"
     always: "true"
-    description: "When a change ticket is taken and the change has one change folder on the default branch, its path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\"; the change's scope is the path before /docs/. Null for a quickfix ticket, for a change ticket with no change folder yet, and when the input isn't taken."
+    description: "When a change ticket is taken and the change has one change folder on the default branch, its path, with a trailing slash, such as \"libs/x/docs/changes/10-pay/\"; the change's project path is the path before /docs/, or \".\", the root project, when it starts with docs/changes/. Null for a quickfix ticket, for a change ticket with no change folder yet, and when the input isn't taken."

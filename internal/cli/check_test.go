@@ -141,7 +141,7 @@ func checkRows() []row {
 		checkRow("X7", ok, []string{"DELETED " + design10}, nil, pass()),
 		checkRow("X8", ok, []string{"ADDED docs/changes/40-new/spec.md", "ADDED " + design40}, headDesign(design40, "D7"),
 			fail([]string{"design-invalid " + design40}, design40)),
-		checkRow("X8/scoped", ok, []string{"ADDED pay/docs/changes/40-new/design.md"},
+		checkRow("X8/project", ok, []string{"ADDED pay/docs/changes/40-new/design.md"},
 			headDesign("pay/docs/changes/40-new/design.md", "D24"), fail([]string{"design-invalid pay/docs/changes/40-new/design.md"})),
 		checkRow("X8/two-designs", ok, []string{"ADDED " + design40, "MODIFIED " + design10},
 			and(headDesign(design40, "D4"), headDesign(design10, "D13")),

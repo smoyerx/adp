@@ -20,7 +20,7 @@ This skill requires the `adp` CLI at version **{{adp-version}}**.
 | The open work, or what needs attention | `adp list --json --skill-version {{adp-version}}` |
 | One issue, ticket or change, by number | `adp list <N> --json --skill-version {{adp-version}}` |
 | Only the current changes, and where their folders are | `adp list --changes --json --skill-version {{adp-version}}` |
-| ADRs, all or in one scope | `adp list --adrs [<scope>] --json --skill-version {{adp-version}}` (`.` is the root `docs/adr/`) |
+| ADRs, all or in one project | `adp list --adrs [<project-path>] --json --skill-version {{adp-version}}` (the path is relative to the repository root; `.` is the root project) |
 
 A request that names no number and isn't about ADRs gets the overview. `<N>` may have a leading `#`.
 
@@ -35,6 +35,6 @@ Present the CLI's answer as it gives it, following [Reporting](references/cli.md
 - **`adp list <N>`:** the issue's title, kind and state, its status with the evidence (blockers, open and merged PRs), and the findings. For a change ticket, also its change folder, each slice (id, title, ticket, status, or dropped with its reason) and its ADRs. For a slice ticket, also its change and the change's status. For a quickfix ticket, also its ADRs. If `status` is null, say why: the issue is outside ADP, it has no kind, or a finding takes the status away, which the findings show.
 - **`adp list`:** each open change ticket with its title, folder, status and slices; each open quickfix ticket with its title and status; then every finding.
 - **`adp list --changes`:** each open change ticket with its title, folder and its status or, in place of one, its findings.
-- **`adp list --adrs`:** each ADR's name, path, scope, `status` and `superseded_by`.
+- **`adp list --adrs`:** each ADR's name, path, `project_path`, `status` and `superseded_by`.
 
 Give every finding with its hint. Keep a long answer scannable, such as one line per slice or ticket.

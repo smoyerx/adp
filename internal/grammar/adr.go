@@ -10,13 +10,16 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+// RootProject is the root project's path, the repository root.
+const RootProject = "."
+
 // ADR is an ADR file on the default branch (spec §2.6.4).
 type ADR struct {
-	Path   string // e.g. "libs/x/docs/adr/10-use-go.md"
-	Dir    string // its docs/adr/ directory, with a trailing slash
-	Scope  string // the path above docs/, or "" for the root docs/adr/
-	Name   string // "ADR-<N>-<slug>", or the file name without .md
-	Number int    // <N> for a <N>-<slug>.md file; 0 otherwise
+	Path        string // e.g. "libs/x/docs/adr/10-use-go.md"
+	Dir         string // its docs/adr/ directory, with a trailing slash
+	ProjectPath string // the path above docs/, or RootProject for the root docs/adr/
+	Name        string // "ADR-<N>-<slug>", or the file name without .md
+	Number      int    // <N> for a <N>-<slug>.md file; 0 otherwise
 }
 
 // ADRs finds every ADR among a tree's file paths, ordered by path: each
@@ -34,7 +37,11 @@ func ADRs(paths []string) []ADR {
 		if !ok || base == "" || file == "README.md" {
 			continue
 		}
-		a := ADR{Path: p, Dir: strings.Join(parts[:n-1], "/") + "/", Scope: strings.Join(parts[:n-3], "/"), Name: base}
+		project := RootProject
+		if n > 3 {
+			project = strings.Join(parts[:n-3], "/")
+		}
+		a := ADR{Path: p, Dir: strings.Join(parts[:n-1], "/") + "/", ProjectPath: project, Name: base}
 		if m := folderRe.FindStringSubmatch(base); m != nil {
 			if num, err := strconv.Atoi(m[1]); err == nil {
 				a.Number, a.Name = num, "ADR-"+base

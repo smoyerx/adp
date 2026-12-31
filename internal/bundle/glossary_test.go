@@ -7,7 +7,7 @@ import (
 
 const goodGlossary = `# Glossary: X
 
-The scope's opening, which doesn't ship.
+The project's opening, which doesn't ship.
 
 ## ADP's vocabulary
 
@@ -38,7 +38,7 @@ func TestVocabularyErrors(t *testing.T) {
 	cases := []struct {
 		name, glossary, want string
 	}{
-		{"entry before the sections", strings.Replace(goodGlossary, "The scope's opening", "**Stray** — Nowhere.\n\nThe scope's opening", 1), "Stray"},
+		{"entry before the sections", strings.Replace(goodGlossary, "The project's opening", "**Stray** — Nowhere.\n\nThe project's opening", 1), "Stray"},
 		{"another heading", strings.Replace(goodGlossary, "**Beta**", "## Other\n\n**Beta**", 1), "## Other"},
 		{"no vocabulary section", strings.Replace(goodGlossary, "## ADP's vocabulary\n", "", 1), "## ADP's vocabulary"},
 		{"no developing section", strings.Replace(goodGlossary, "## For developing ADP\n", "", 1), "## For developing ADP"},

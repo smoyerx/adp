@@ -74,7 +74,7 @@ func adrCheckRows() []row {
 	}
 	return []row{
 		checkRow("X15", t10, add(payFlow), headADR(payFlow, validADR), pass()),
-		checkRow("X15/scoped", t10, add("libs/y/docs/adr/10-pay-flow.md"), headADR("libs/y/docs/adr/10-pay-flow.md", validADR), pass()),
+		checkRow("X15/project", t10, add("libs/y/docs/adr/10-pay-flow.md"), headADR("libs/y/docs/adr/10-pay-flow.md", validADR), pass()),
 		checkRow("X15/template-comments", t10, add(payFlow),
 			headADR(payFlow, "---\nstatus: accepted            # accepted | superseded\nsuperseded_by: null         # e.g. ADR-1-x\n---\n"), pass()),
 

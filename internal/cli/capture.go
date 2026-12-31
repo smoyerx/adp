@@ -23,7 +23,7 @@ func newCapture(src model.Source, w model.Writer, asJSON *bool) *cobra.Command {
 head commit, and no issue. Its one write creates an issue with no label: the issue is
 outside ADP until adp quickfix or adp spec adopts it. When the default branch has an
 issue template, it warns issue-templates, since an issue created this way doesn't use
-the project's issue templates.
+the repository's issue templates.
 
 With --apply, it makes the write a human confirmed:
   adp capture --apply --create --title <title> --body-file <file>

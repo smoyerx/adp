@@ -26,4 +26,4 @@ node = "26.15.1"
 # committed skills in .agents/skills/ must be the ones `adp install` of this
 # version writes, so an upgrade moves this pin and reinstalls them in one
 # PR.
-"github:smoyerx/adp" = "0.1.0-rc.8"
+"github:smoyerx/adp" = "0.1.0-rc.9"

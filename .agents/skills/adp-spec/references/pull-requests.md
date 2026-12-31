@@ -13,9 +13,9 @@ A PR names exactly one ticket in its `ADP-Ticket:` field, chosen by what the PR 
 | Implementation | Its slice or quickfix ticket |
 | ADR recorded on the fast path, or a quickfix's founding-document amendment | Its quickfix ticket |
 | Spec, design, any later amendment to the spec or design, including one `implement` proposes, and an ADR for the change | The change ticket |
-| Work outside ADP, such as dependency bumps, CI tweaks and other chores nobody needs to track | `none` |
+| Work outside ADP, such as dependency bumps, CI tweaks and small edits made without an ADP skill, whether or not an issue outside ADP describes it | `none` |
 
-Work that spans two slices is split into one PR per slice. Anything that needs tracking gets a ticket, never `none`.
+Work that spans two slices is split into one PR per slice. If an issue outside ADP describes the work, the PR's description mentions the issue, and a person closes it by hand.
 
 ## 2. Write the title and the body
 
@@ -39,7 +39,7 @@ Work that spans two slices is split into one PR per slice. Anything that needs t
 
 ```bash
 git push -u origin <branch>
-adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.8 <<'EOF'
+adp pr --ticket <N|none> --title "<title>" --body-file - --json --skill-version 0.1.0-rc.9 <<'EOF'
 <body>
 EOF
 ```
@@ -52,7 +52,8 @@ An `error` with `code` `pr-refused` means **no PR was opened**. `error.reasons` 
 
 - **`closing-keyword`:** reword the phrase in the title or the body, as in step 2. The message says which phrase and where it is.
 - **`adp-ticket-line`:** remove the `ADP-Ticket:` line from the body.
-- **`pr-names-non-issue`, `pr-names-closed`, `pr-names-outside-adp`:** the ticket given is wrong. Check it against step 1. If the right ticket is unclear, ask the developer.
+- **`pr-names-non-issue`, `pr-names-closed`:** the ticket given is wrong. Check it against step 1. If the right ticket is unclear, ask the developer.
+- **`pr-names-outside-adp`:** the issue given is outside ADP. If the work was done outside ADP, use `none`, and mention the issue in the description. Otherwise ask the developer, since the ticket may have lost its label.
 - **`not-pushed`:** push the branch, then run `adp pr` again.
 - **`default-branch`** or **`detached-head`:** the work isn't on a branch of its own. Tell the developer, and ask before creating or switching branches. A new branch starts at `HEAD`, so it carries the commits, and is named following [Name a new branch](branches.md#2-name-a-new-branch).
 
@@ -66,7 +67,7 @@ Every ADP PR runs the `adp check` CI check. It fails a PR whose `ADP-Ticket:` fi
 - after any `gh pr edit` of a PR's title or description.
 
 ```bash
-adp check <PR> --json --skill-version 0.1.0-rc.8
+adp check <PR> --json --skill-version 0.1.0-rc.9
 ```
 
 It reads the PR's head on GitHub, so push first. It exits 1 when the check fails, with the result still printed.

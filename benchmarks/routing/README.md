@@ -102,6 +102,6 @@ The reviewer judges the result with one rule: the must-fire and near-miss rates 
 
 Write prompts the way people really ask: realistic, detailed and casual, as skill-creator's guidance says.
 
-- **Must fire:** an ADP request in plain prose, such as "let's build #42". Include requests an agent could do with `gh` alone, such as closing an issue or opening a PR. Those are the requests most likely to skip the skill.
-- **Near-miss:** a request on one side of an overlap between skills, such as `adp-capture` and `adp-quickfix`, which both start from a problem. Make it genuinely tricky, not an easy pick.
+- **Must fire:** an ADP request in plain prose, such as "#42 isn't blocked anymore, let's build that slice". Include requests an agent could do with `gh` alone, such as closing an issue or opening a PR. Those are the requests most likely to skip the skill.
+- **Near-miss:** a request on one side of an overlap between skills, such as `adp-capture`, which starts from a conversation, and `adp-quickfix`, which starts from an issue. Make it genuinely tricky, not an easy pick.
 - **Must stay quiet:** a request that isn't ADP work, such as a git question or a `.gitignore` edit. A skill that isn't an adp-\* skill may fire.

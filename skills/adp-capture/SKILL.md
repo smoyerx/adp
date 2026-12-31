@@ -1,6 +1,6 @@
 ---
 name: adp-capture
-description: Files an issue for later, with no ADP label and no ADP work started, after one confirmation; with --text, it gives the draft as text to file by hand. Use it when someone wants to file, log, note, capture or write down a bug, idea, observation or incident for later, even when gh issue create looks simpler. To track small work as ADP work now, use adp-quickfix; when a request could be either, it asks.
+description: Files an issue written from the conversation, with no ADP label, after one confirmation; with --text, it gives the draft as text to file by hand. Use it when someone wants to file, log, note, capture, track or write down a bug, idea, observation or incident, or to start ADP work, such as a quickfix, a change or a decision to record, that has no issue yet, even when gh issue create looks simpler. To start work on an issue that exists, use adp-quickfix for small work or adp-spec for a change.
 license: MIT
 compatibility: Requires adp CLI.
 metadata:

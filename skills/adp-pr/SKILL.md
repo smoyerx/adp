@@ -1,6 +1,6 @@
 ---
 name: adp-pr
-description: Opens a pull request that names its ADP ticket, for work no other adp-* skill is opening a PR for, such as a spec or design amendment, a quickfix or slice built by hand, or a chore. Use it when someone wants to open, create or make a PR or pull request, or to push their work and open one, even when gh pr create looks simpler. adp-spec, adp-design, adp-adr, adp-implement and adp-quickfix --adr open their own PRs; during one of their runs, that skill's own step opens it.
+description: Opens a pull request for work that's already on a branch, in ADP or outside it, naming its ADP ticket if it has one. Use it when someone wants to open, create or make a PR or pull request, or to push their work and open one, such as for a small edit, a spec or design amendment, or a slice or quickfix finished by hand, even when gh pr create looks simpler. adp-spec, adp-design, adp-adr, adp-implement and adp-quickfix open their own PRs; during one of their runs, that skill's own step opens it.
 license: MIT
 compatibility: Requires adp CLI.
 metadata:

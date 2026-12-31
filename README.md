@@ -1,7 +1,7 @@
 # Agentic Development Protocol (ADP)
 
 - Monorepo native
-- Lean and opinionated workflows
+- Lean, opinionated workflows
 - Unapologetically built on GitHub Issues, Pull Requests, and Actions
 
 ## Installing

@@ -14,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/smoyerx/adp/internal/remote"
 )
@@ -23,14 +24,16 @@ import (
 // branch's head commit, so adp list must fetch it. The run's setup made its
 // fixtures (#51's design, The live tests): #1 a change ticket, #2 its slice
 // ticket for S1, unassigned, #3 a quickfix ticket, and an open PR naming
-// #3. A missing fixture fails the test: no check is skipped (#51's V1).
+// #3, and an open pre-ADP PR. A missing fixture fails the test: no check is skipped (#51's V1).
 //
 // E6 and W1: with a token that can only read, ADP_READONLY_TOKEN, every
 // command answers, the write commands without --apply included. W2: with
 // that token, an apply run is refused by GitHub and writes nothing. E7 and
 // W5: no command changes the clone's refs, FETCH_HEAD, index, config or
 // working tree, adp pr and the refused apply run included; it may only add
-// objects. (#1's spec §3.9; #32's spec §3.7; #54's spec §3.6.)
+// objects. Only adp pass-old-prs --apply gets a token that can write, and
+// only commit statuses, ADP_STATUS_TOKEN: it posts the pass on the pre-ADP
+// PR (#301's spec, G4). (#1's spec §3.9; #32's spec §3.7; #54's spec §3.6.)
 func TestLive(t *testing.T) {
 	repo := need(t, "ADP_TEST_REPO")
 	bin := need(t, "ADP_BIN")
@@ -103,7 +106,7 @@ func TestLive(t *testing.T) {
 	// quickfix, adp capture, adp adr and adp spec with no issue. The clone has the head commit now, so none of them
 	// fetches, and each one's E7 check sees only its own effect.
 	cmds := [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
-		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"},
+		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"}, {"pass-old-prs", "--help"},
 		{"list", "--changes"}, {"quickfix"}, {"capture"}, {"adr"}, {"spec"}}
 	for _, n := range []string{"1", "2", "3"} {
 		cmds = append(cmds, []string{"list", n})
@@ -131,10 +134,8 @@ func TestLive(t *testing.T) {
 	adpRun(t, bin, clone, "list", "--adrs", adrs[0].ProjectPath)
 
 	// adp check on the fixture PR.
-	pr := run(t, "", "gh", "pr", "list", "--repo", repo, "--state", "open", "--limit", "1", "--json", "number", "--jq", ".[0].number")
-	if pr == "" {
-		t.Fatal("the repository has no open PR, want the fixture PR")
-	}
+	fixture := openPR(t, repo, remote.FixtureBranch)
+	pr := fmt.Sprint(fixture.Number)
 	// The run's first commit installed the build's skills, so the
 	// installed skills and script are what this adp expects (#3's design, The remote
 	// tier installs the build).
@@ -145,6 +146,8 @@ func TestLive(t *testing.T) {
 			t.Errorf("adp check %s: failure %s, want none for what adp install wrote", pr, f.Code)
 		}
 	}
+
+	passOldPRs(t, bin, clone, repo, fixture.Number)
 
 	// W2: an apply run naming its write plan's writes, which GitHub refuses
 	// to the read-only token, with nothing written.
@@ -169,6 +172,97 @@ func need(t *testing.T, name string) string {
 		t.Fatalf("%s isn't set: the live tests run only in a remote run (internal/live/README.md)", name)
 	}
 	return v
+}
+
+// pull is an open PR, as gh pr list gives it.
+type pull struct {
+	Number     int
+	HeadRefOid string
+}
+
+// openPR is the one open PR from branch, a fixture; without it the test
+// fails.
+func openPR(t *testing.T, repo, branch string) pull {
+	t.Helper()
+	var prs []pull
+	out := run(t, "", "gh", "pr", "list", "--repo", repo, "--state", "open", "--head", branch, "--json", "number,headRefOid")
+	if err := json.Unmarshal([]byte(out), &prs); err != nil || len(prs) != 1 {
+		t.Fatalf("open PRs from %s: %v, %s; want the run's fixture", branch, err, out)
+	}
+	return prs[0]
+}
+
+// passOldPRs runs adp pass-old-prs on the fixtures: without --apply it
+// lists the pre-ADP PR and posts nothing, and with it, it posts the pass on
+// that PR's head commit. It skips the PR numbered fixture, whose branch has
+// the skills.
+func passOldPRs(t *testing.T, bin, clone, repo string, fixture int) {
+	t.Helper()
+	old := openPR(t, repo, remote.OldPRBranch)
+	check := func(name string, result map[string]any, applied bool) {
+		t.Helper()
+		var got struct {
+			Applied bool
+			Passes  []struct {
+				Number int
+				Commit string
+			}
+			Failed  []any
+			Skipped []struct {
+				Number int
+				Code   string
+			}
+		}
+		decode(t, result, &got)
+		if got.Applied != applied || len(got.Failed) != 0 ||
+			len(got.Passes) != 1 || got.Passes[0].Number != old.Number || got.Passes[0].Commit != old.HeadRefOid ||
+			len(got.Skipped) != 1 || got.Skipped[0].Number != fixture || got.Skipped[0].Code != "has-skills" {
+			t.Errorf("adp %s: %+v, want #%d at %s passed, and #%d skipped as has-skills", name, got, old.Number, old.HeadRefOid, fixture)
+		}
+	}
+	type status struct{ Context, State, Description string }
+	statuses := func() []status {
+		t.Helper()
+		var out []status
+		data := run(t, "", "gh", "api", "repos/"+repo+"/commits/"+old.HeadRefOid+"/statuses")
+		if err := json.Unmarshal([]byte(data), &out); err != nil {
+			t.Fatalf("statuses on %s: %v\n%s", old.HeadRefOid, err, data)
+		}
+		return out
+	}
+
+	check("pass-old-prs", adpRun(t, bin, clone, "pass-old-prs"), false)
+	if got := statuses(); len(got) != 0 {
+		t.Fatalf("adp pass-old-prs without --apply: #%d's head has statuses %+v, want none", old.Number, got)
+	}
+
+	// Once, as JSON only: a second run would find the PR already passed.
+	const name = "pass-old-prs --apply"
+	before := state(t, clone)
+	var stdout, stderr string
+	var code int
+	func() {
+		readOnly := os.Getenv("GH_TOKEN")
+		os.Setenv("GH_TOKEN", need(t, "ADP_STATUS_TOKEN"))
+		defer os.Setenv("GH_TOKEN", readOnly)
+		stdout, stderr, code = adpExec(t, bin, clone, "", "pass-old-prs", "--apply", "--json")
+	}()
+	checkState(t, clone, name, before)
+	var doc adpDoc
+	if err := json.Unmarshal([]byte(stdout), &doc); err != nil || code != 0 || doc.Version != binVersion || doc.Result == nil {
+		t.Fatalf("adp %s: exit %d, %v\n%s\n%s", name, code, err, stdout, stderr)
+	}
+	check(name, doc.Result, true)
+
+	// GitHub's list of statuses can lag the post by a few seconds.
+	got := statuses()
+	for deadline := time.Now().Add(30 * time.Second); len(got) == 0 && time.Now().Before(deadline); got = statuses() {
+		time.Sleep(2 * time.Second)
+	}
+	want := status{"adp-check", "success", "Not a run of adp check: this PR is from before ADP was adopted"}
+	if len(got) != 1 || got[0] != want {
+		t.Errorf("adp %s: #%d's head has statuses %+v, want only %+v", name, old.Number, got, want)
+	}
 }
 
 // refusedWrite is W2. With the read-only token, it names exactly the

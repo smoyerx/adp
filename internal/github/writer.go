@@ -164,18 +164,15 @@ func (w *Writer) mutate(ctx context.Context, what, q string, vars map[string]any
 	return fmt.Errorf("%s on GitHub: %w", what, err)
 }
 
-// CreateIssue creates an issue with its title and body, and its label or
-// parent, in one request, and returns its number (#54's design, The GitHub
-// writer). A parent makes it a sub-issue from the start.
+// CreateIssue creates an issue with its title and body, and its parent if
+// it has one, in one request, and returns its number (#54's design, The
+// GitHub writer). A parent makes it a sub-issue from the start.
 func (w *Writer) CreateIssue(ctx context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
-	if err := w.lookup(ctx, issue.Label, issue.Parent); err != nil {
+	if err := w.lookup(ctx, "", issue.Parent); err != nil {
 		return 0, err
 	}
 	const q = `mutation($input: CreateIssueInput!) { createIssue(input: $input) { issue { id number } } }`
 	input := map[string]any{"repositoryId": w.repoID, "title": issue.Title, "body": issue.Body}
-	if issue.Label != "" {
-		input["labelIds"] = []string{w.labels[issue.Label]}
-	}
 	if issue.Parent != 0 {
 		input["parentIssueId"] = w.issues[issue.Parent]
 	}

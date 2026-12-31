@@ -15,7 +15,7 @@ import (
 type Op string
 
 const (
-	OpCreate  Op = "create"  // create an issue with a label or none, or a slice ticket with its parent
+	OpCreate  Op = "create"  // create an issue with no label, or a slice ticket with its parent
 	OpLabel   Op = "label"   // add a label to an issue
 	OpAssign  Op = "assign"  // add the current user to an issue's assignees
 	OpClose   Op = "close"   // close an issue with a close reason
@@ -27,7 +27,7 @@ const (
 type Write struct {
 	Op    Op
 	Issue int    // the issue written to; 0 for a create until it's made
-	Label string // the label a create or label write adds
+	Label string // the label a label write adds
 
 	// A create's title and body, given only to an apply run, except in adp
 	// tickets' write plan; a comment's body, rendered by the write plan.
@@ -66,16 +66,10 @@ func (w Write) String() string {
 			}
 			return fmt.Sprintf("create %s's ticket, a sub-issue of #%d", w.Slice, w.Parent)
 		}
-		if w.Label == "" {
-			if w.Issue != 0 {
-				return fmt.Sprintf("create #%d, with no label", w.Issue)
-			}
-			return "create an issue with no label"
-		}
 		if w.Issue != 0 {
-			return fmt.Sprintf("create #%d, labeled %s", w.Issue, w.Label)
+			return fmt.Sprintf("create #%d, with no label", w.Issue)
 		}
-		return "create an issue labeled " + w.Label
+		return "create an issue with no label"
 	case OpLabel:
 		return fmt.Sprintf("add %s to #%d", w.Label, w.Issue)
 	case OpAssign:

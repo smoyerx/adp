@@ -27,7 +27,7 @@ func (f *fake) record(call string) error {
 }
 
 func (f *fake) CreateIssue(_ context.Context, _ model.Repo, issue model.NewIssue) (int, error) {
-	call := fmt.Sprintf("create %s|%s|%s", issue.Title, issue.Body, issue.Label)
+	call := fmt.Sprintf("create %s|%s", issue.Title, issue.Body)
 	if issue.Parent != 0 {
 		call += fmt.Sprintf("|parent #%d", issue.Parent)
 	}
@@ -41,11 +41,7 @@ func (f *fake) CreateIssue(_ context.Context, _ model.Repo, issue model.NewIssue
 	for i := range f.prs {
 		n = max(n, i)
 	}
-	if issue.Label == "" {
-		f.issue(n+1, issue.Body)
-	} else {
-		f.issue(n+1, issue.Body, issue.Label)
-	}
+	f.issue(n+1, issue.Body)
 	f.facts.Issues[n+1].Title = issue.Title
 	if issue.Parent != 0 {
 		f.link(issue.Parent, n+1)

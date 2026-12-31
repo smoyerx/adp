@@ -100,13 +100,11 @@ func TestLive(t *testing.T) {
 	// run within its budget): those whose arguments need no answers from
 	// GitHub; adp list --changes and on each ticket; and W1 and #54's W7,
 	// every skill command without --apply, on each ticket, and adp
-	// quickfix, adp capture, adp adr and adp spec with no issue, adp spec
-	// also with a title and the root scope, which reads the tree, as adp
-	// capture does. The clone has the head commit now, so none of them
+	// quickfix, adp capture, adp adr and adp spec with no issue. The clone has the head commit now, so none of them
 	// fetches, and each one's E7 check sees only its own effect.
 	cmds := [][]string{{"--version"}, {"--help"}, {"list", "--help"}, {"check", "--help"},
 		{"quickfix", "--help"}, {"implement", "--help"}, {"closeout", "--help"}, {"abandon", "--help"}, {"pr", "--help"}, {"adr", "--help"}, {"spec", "--help"}, {"design", "--help"}, {"tickets", "--help"},
-		{"list", "--changes"}, {"quickfix"}, {"capture"}, {"adr"}, {"spec"}, {"spec", "--title", "Live test", "--scope", "."}}
+		{"list", "--changes"}, {"quickfix"}, {"capture"}, {"adr"}, {"spec"}}
 	for _, n := range []string{"1", "2", "3"} {
 		cmds = append(cmds, []string{"list", n})
 		for _, cmd := range []string{"quickfix", "implement", "closeout", "abandon", "adr", "spec", "design", "tickets"} {

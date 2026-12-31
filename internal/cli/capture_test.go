@@ -23,15 +23,15 @@ var captureRows = []row{
 	// in the default branch's head commit, so the paths read don't have it.
 	writeRow("CP5", nil, []string{"capture"}, writeWant{target: "null", writes: []string{"create an issue with no label"}}),
 	writeRow("CP6", nil, []string{"capture", "--apply", "--create", "--title", "T", "--body-file", "F"},
-		writeWant{bodyFile: "The body.\n", made: []string{"create #31, with no label"}, wrote: []string{"create T|The body.\n|"},
+		writeWant{bodyFile: "The body.\n", made: []string{"create #31, with no label"}, wrote: []string{"create T|The body.\n"},
 			url: captureURL, labels: map[int][]string{31: {}}}),
 	writeRow("CP6/stdin", nil, []string{"capture", "--apply", "--create", "--title", "T", "--body-file", "-"},
-		writeWant{stdin: "From stdin.", made: []string{"create #31, with no label"}, wrote: []string{"create T|From stdin.|"}, url: captureURL}),
+		writeWant{stdin: "From stdin.", made: []string{"create #31, with no label"}, wrote: []string{"create T|From stdin."}, url: captureURL}),
 	writeRow("CP6/write-failed", func(f *fake) { f.failAt = 1 }, []string{"capture", "--apply", "--create", "--title", "T", "--body-file", "-"},
-		writeWant{errCode: "write-failed", errWrites: []string{"create an issue with no label | not made"}, wrote: []string{"create T||"}}),
+		writeWant{errCode: "write-failed", errWrites: []string{"create an issue with no label | not made"}, wrote: []string{"create T|"}}),
 	writeRow("CP7", nil, []string{"capture", "--apply", "--create", "--title", "T", "--body-file", "F"},
 		writeWant{plan: []string{"capture"}, between: withPaths(".github/ISSUE_TEMPLATE/bug.yml"),
-			bodyFile: "The body.\n", made: []string{"create #31, with no label"}, wrote: []string{"create T|The body.\n|"}, url: captureURL}),
+			bodyFile: "The body.\n", made: []string{"create #31, with no label"}, wrote: []string{"create T|The body.\n"}, url: captureURL}),
 	{id: "CP8", args: []string{"capture", "30"}, errMsg: "adp capture takes no issue number"},
 	// CP9: the write plan only reads; the live suite checks it with a token
 	// that can only read (W1).

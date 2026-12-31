@@ -11,30 +11,13 @@ import (
 	"github.com/smoyerx/adp/internal/rules"
 )
 
-// SpecPointer is the sentence adp spec --apply --create appends to every
-// change ticket's body (#54's spec §2.4). It names neither the number, which
-// doesn't exist until the issue does, nor the scope, which may change.
-const SpecPointer = "The spec is in this issue's change folder once its PR merges; `adp list` with this issue's number shows where."
-
-// SpecBody is a change ticket's body: the skill's text, with trailing
-// whitespace trimmed, then a blank line and the pointer; the pointer alone
-// when the text is empty.
-func SpecBody(text string) string {
-	if text = strings.TrimRight(text, " \t\r\n"); text == "" {
-		return SpecPointer
-	}
-	return text + "\n\n" + SpecPointer
-}
-
 // SpecEvidence is adp spec's evidence when it takes its input: the issue's
-// title and body, and the change folder (#54's spec §2.4). Each string is ""
-// when it isn't known.
+// title and body, and the change folder (#54's spec §2.4).
 type SpecEvidence struct {
-	Issue       bool   // whether an issue was given, so Title and Body are its own
 	Title, Body string // the issue's
-	Slug        string // from the issue's title, or from --title when creating
+	Slug        string // from the issue's title
 	Docs        string // <docs>, with a trailing slash, such as "libs/x/docs/"
-	Folder      string // <docs>changes/<N>-<slug>/, given only with an issue
+	Folder      string // <docs>changes/<N>-<slug>/
 }
 
 // FolderName is a change folder's name, <N>-<slug>, from its ticket's
@@ -57,28 +40,15 @@ func SpecDocs(paths []string, scope string) (string, error) {
 }
 
 // Spec is adp spec's write plan for issue n, or for no issue when n is 0
-// (#54's spec §2.4). title is --title, given only with no issue; docs is
-// <docs>, from SpecDocs, or "" when it isn't known: with no issue and no
-// --scope. scoped is whether --scope was given: only then is a missing
-// <docs> a warning, since with none the scope isn't settled yet. f.Paths
-// must be read whenever docs isn't "". The evidence is nil when the input
-// isn't taken.
-func Spec(f *model.Facts, n int, title, docs string, scoped bool) WritePlan {
+// (#54's spec §2.4, #355's spec §2.6): label an issue outside ADP adp:change.
+// It never creates an issue. docs is <docs>, from SpecDocs; it and f.Paths
+// aren't read with no issue. scoped is whether --scope was given: only then
+// is a missing <docs> a warning, since with none the scope isn't settled yet.
+// The evidence is nil when the input isn't taken.
+func Spec(f *model.Facts, n int, docs string, scoped bool) WritePlan {
 	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
-	take := func(ev *SpecEvidence) {
-		p.Spec = ev
-		if scoped && docs != "" && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, docs) }) {
-			p.Warnings = append(p.Warnings, Warning{Code: WarningDocsMissing,
-				Message: fmt.Sprintf("%s doesn't exist on the default branch yet", docs), Assignees: []string{}, PRs: []int{}})
-		}
-	}
 	if n == 0 {
-		p.Writes = append(p.Writes, Write{Op: OpCreate, Label: model.LabelChange})
-		ev := &SpecEvidence{Docs: docs}
-		if strings.TrimSpace(title) != "" {
-			ev.Slug = grammar.Slug(title)
-		}
-		take(ev)
+		p.Reports = append(p.Reports, noIssue())
 		return p
 	}
 	t, findings := target(f, n)
@@ -108,8 +78,12 @@ func Spec(f *model.Facts, n int, title, docs string, scoped bool) WritePlan {
 		p.Writes = append(p.Writes, Write{Op: OpLabel, Issue: n, Label: model.LabelChange})
 	}
 	issue := f.Issues[n]
-	take(&SpecEvidence{Issue: true, Title: issue.Title, Body: issue.Body, Slug: grammar.Slug(issue.Title),
-		Docs: docs, Folder: docs + "changes/" + FolderName(n, issue.Title) + "/"})
+	p.Spec = &SpecEvidence{Title: issue.Title, Body: issue.Body, Slug: grammar.Slug(issue.Title),
+		Docs: docs, Folder: docs + "changes/" + FolderName(n, issue.Title) + "/"}
+	if scoped && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, docs) }) {
+		p.Warnings = append(p.Warnings, Warning{Code: WarningDocsMissing,
+			Message: fmt.Sprintf("%s doesn't exist on the default branch yet", docs), Assignees: []string{}, PRs: []int{}})
+	}
 	if t.Status != nil && len(t.Status.OpenPRs) > 0 {
 		p.Warnings = append(p.Warnings, Warning{Code: WarningOpenPR,
 			Message: fmt.Sprintf("#%d is named by open %s", n, prList(t.Status.OpenPRs)), Assignees: []string{}, PRs: t.Status.OpenPRs})
@@ -124,12 +98,8 @@ func hasFolder(paths []string, n int) bool {
 	return slices.ContainsFunc(grammar.ChangeFolders(paths), func(c grammar.ChangeFolder) bool { return c.Number == n })
 }
 
-// CheckSpec checks adp spec's named writes against its new write plan: a
-// create always holds; an adopt holds only when the named writes are exactly
-// the write plan's.
+// CheckSpec checks adp spec's named writes against its new write plan: they
+// hold only when they are exactly the write plan's.
 func CheckSpec(p WritePlan, named []Write) []Refusal {
-	if len(named) == 1 && named[0].Op == OpCreate {
-		return nil
-	}
 	return exact(p, named)
 }

@@ -1,6 +1,6 @@
 # Agentic Development Protocol (ADP)
 
-- Monorepo native
+- Monorepo native, with planning artifacts beside each project's code
 - Lean, opinionated workflows
 - Unapologetically built on GitHub Issues, Pull Requests, and Actions
 

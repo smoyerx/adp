@@ -82,7 +82,7 @@ var Hints = []HintSpec{
 	{HintNotDesigned, "Merge the spec and design PRs, run `tickets` and implement the slices, then re-run."},
 	{HintNothingToClose, "Nothing to close."},
 	{HintNothingDelivered, "Run `abandon` on the change ticket."},
-	{HintOutsideADP, "`closeout` takes a change ticket or a quickfix ticket. To track this issue in ADP, run `quickfix` on it."},
+	{HintOutsideADP, "`closeout` takes a change ticket or a quickfix ticket. If this issue's work is done, close it by hand. To start its work in ADP, run `quickfix` on it for small work, or `spec` for a change."},
 	{HintNothingToAbandon, "Nothing to abandon. To remove code that already shipped, file a quickfix; to withdraw a decision a closed quickfix recorded, supersede its ADR (`quickfix --adr`)."},
 	{HintAbandonOutsideADP, "If it's an ADP ticket that lost its label, add the label and re-run. If its work is moving to the full flow, run `spec` and adopt it. Otherwise close it by hand as *not planned*."},
 	{HintOpenPRNamesTicket, "Merge it and re-run, or close it, first moving any work worth salvaging to a PR for another ticket."},

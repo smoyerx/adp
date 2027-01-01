@@ -11,15 +11,17 @@ import (
 const slugMax = 50
 
 // Slug is a change folder's slug, worked out from an issue title by #54's
-// spec §2.5's steps: decompose (NFKD) and drop combining marks, lowercase,
-// turn each run of characters other than a–z and 0–9 into one hyphen and trim
-// hyphens at either end, cut a result longer than 50 characters after the
-// last whole word that fits, and give "change" when nothing is left.
+// spec §2.5's steps, except that apostrophes are dropped (#392): decompose
+// (NFKD) and drop combining marks and apostrophes, straight or curly, so
+// "ADP's" gives "adps", lowercase, turn each run of characters other than a–z
+// and 0–9 into one hyphen and trim hyphens at either end, cut a result longer
+// than 50 characters after the last whole word that fits, and give "change"
+// when nothing is left.
 func Slug(title string) string {
 	var b strings.Builder
 	hyphen := false
 	for _, r := range norm.NFKD.String(title) {
-		if unicode.Is(unicode.Mn, r) {
+		if unicode.Is(unicode.Mn, r) || r == '\'' || r == '’' {
 			continue
 		}
 		r = unicode.ToLower(r)

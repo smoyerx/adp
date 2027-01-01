@@ -24,6 +24,10 @@ func TestSlug(t *testing.T) {
 		{"compatibility forms", "ﬁle Ⅻ ２", "file-xii-2"},
 		{"other scripts are separators", "Δ ok 漢字", "ok"},
 		{"uppercase accented", "ÉLAN", "elan"},
+		{"apostrophe in a word", "Keep ADP's documents", "keep-adps-documents"},
+		{"apostrophe in a contraction", "Don't retry", "dont-retry"},
+		{"curly apostrophe", "Don’t retry", "dont-retry"},
+		{"apostrophes at a word's edge", "The users' 'quoted' words", "the-users-quoted-words"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.id, func(t *testing.T) {

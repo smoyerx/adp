@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -91,24 +92,26 @@ func git(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
-// TestVersionFromRef extracts the skills' source at a ref from a repository
-// in which they sit under a prefix, as a monorepo's might, and builds them.
-func TestVersionFromRef(t *testing.T) {
-	repo := t.TempDir()
-	dir := filepath.Join(repo, "tools", "x")
+// copySource copies this repository's bundle source into dir, with the
+// glossary at the path glossary.
+func copySource(t *testing.T, dir, glossary string) {
+	t.Helper()
 	src := os.DirFS("../..")
 	if err := fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
 		}
-		if !strings.HasPrefix(p, "skills/") && !strings.HasPrefix(p, "references/") && p != "docs/glossary.md" {
+		to := p
+		if p == glossaryPath {
+			to = glossary
+		} else if !strings.HasPrefix(p, "skills/") && !strings.HasPrefix(p, "references/") {
 			return nil
 		}
 		data, err := fs.ReadFile(src, p)
 		if err != nil {
 			return err
 		}
-		dst := filepath.Join(dir, filepath.FromSlash(p))
+		dst := filepath.Join(dir, filepath.FromSlash(to))
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return err
 		}
@@ -116,6 +119,14 @@ func TestVersionFromRef(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// TestVersionFromRef extracts the skills' source at a ref from a repository
+// in which they sit under a prefix, as a monorepo's might, and builds them.
+func TestVersionFromRef(t *testing.T) {
+	repo := t.TempDir()
+	dir := filepath.Join(repo, "tools", "x")
+	copySource(t, dir, glossaryPath)
 	if err := os.WriteFile(filepath.Join(repo, "outside.md"), []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -195,37 +206,18 @@ func TestNothingAffected(t *testing.T) {
 
 // TestVersionFromBeforeTheMove builds the skills at a commit from before
 // ADP's tree moved to the repository root, when the source sat under
-// tools/adp, from a directory at the root.
+// tools/adp and its glossary in docs/, from a directory at the root.
 func TestVersionFromBeforeTheMove(t *testing.T) {
 	repo := t.TempDir()
 	former := filepath.Join(repo, "tools", "adp")
-	src := os.DirFS("../..")
-	if err := fs.WalkDir(src, ".", func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return err
-		}
-		if !strings.HasPrefix(p, "skills/") && !strings.HasPrefix(p, "references/") && p != "docs/glossary.md" {
-			return nil
-		}
-		data, err := fs.ReadFile(src, p)
-		if err != nil {
-			return err
-		}
-		dst := filepath.Join(former, filepath.FromSlash(p))
-		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-			return err
-		}
-		return os.WriteFile(dst, data, 0o644)
-	}); err != nil {
-		t.Fatal(err)
-	}
+	copySource(t, former, formerGlossaryPath)
 	git(t, repo, "init", "-q")
 	git(t, repo, "add", ".")
 	git(t, repo, "commit", "-qm", "under tools/adp")
 	first := git(t, repo, "rev-parse", "HEAD")
-	for _, p := range []string{"skills", "references", "docs"} {
-		git(t, repo, "mv", "tools/adp/"+p, p)
-	}
+	git(t, repo, "mv", "tools/adp/skills", "skills")
+	git(t, repo, "mv", "tools/adp/references", "references")
+	git(t, repo, "mv", "tools/adp/docs", "devdocs")
 	git(t, repo, "commit", "-qm", "at the root")
 
 	before, err := VersionAt(repo, "before", first)
@@ -241,5 +233,30 @@ func TestVersionFromBeforeTheMove(t *testing.T) {
 	}
 	if got, err := Affected(before.Skills, after.Skills); err != nil || len(got) != 0 {
 		t.Errorf("affected %v, %v; want none, since only the place moved", got, err)
+	}
+}
+
+// TestVersionWithGlossaryInDocs builds the skills at a commit from before
+// ADP's documents moved to devdocs/, when the glossary was in docs/.
+func TestVersionWithGlossaryInDocs(t *testing.T) {
+	repo := t.TempDir()
+	copySource(t, repo, formerGlossaryPath)
+	git(t, repo, "init", "-q")
+	git(t, repo, "add", ".")
+	git(t, repo, "commit", "-qm", "in docs/")
+	first := git(t, repo, "rev-parse", "HEAD")
+	git(t, repo, "mv", "docs", "devdocs")
+	git(t, repo, "commit", "-qm", "in devdocs/")
+
+	before, err := VersionAt(repo, "before", first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := VersionAt(repo, "after", "HEAD")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(before.Skills) == 0 || !reflect.DeepEqual(before.Skills, after.Skills) {
+		t.Errorf("%d skills before, %d after; want the same skills, since only the glossary's place moved", len(before.Skills), len(after.Skills))
 	}
 }

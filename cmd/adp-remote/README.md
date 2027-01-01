@@ -1,6 +1,6 @@
 # adp-remote: the remote tier
 
-`adp-remote` runs ADP's remote tier: the tests that reach GitHub (#51's spec and design, `docs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/`). Each run installs the test build of the commit under test, which the home repository built, creates a throwaway repository of its own in a test organization with the build's skills, sets it up, runs the suites, completes each suite's check on that commit in the home repository, and deletes the repository, pass or fail.
+`adp-remote` runs ADP's remote tier: the tests that reach GitHub (#51's spec and design, `devdocs/changes/51-separate-adp-s-tests-into-local-and-remote-tiers/`). Each run installs the test build of the commit under test, which the home repository built, creates a throwaway repository of its own in a test organization with the build's skills, sets it up, runs the suites, completes each suite's check on that commit in the home repository, and deletes the repository, pass or fail.
 
 ```text
 home repository                         test organization
@@ -29,7 +29,7 @@ Nothing in ADP names a test organization, App, user or home repository. They're 
 | A release tag | Live, on the draft's artifacts | The release (below) |
 | On demand | As asked | Nothing |
 
-- **A PR changes ADP** when it changes what reaches the build or the live tests: the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `docs/glossary.md`, which the build embeds, `install.sh`, and `.goreleaser.yaml`; the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`; or `mise.toml`, which pins the GoReleaser that builds it. Its other docs, `AGENTS.md`, `CLAUDE.md` and `benchmarks/` reach neither. The run is for the PR's head commit. The home repository's ruleset may require `adp-live`, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
+- **A PR changes ADP** when it changes what reaches the build or the live tests: the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `devdocs/glossary.md`, which the build embeds, `install.sh`, and `.goreleaser.yaml`; the workflows that run its tests, `.github/workflows/adp-test.yml` and `.github/workflows/adp-remote.yml`; or `mise.toml`, which pins the GoReleaser that builds it. Its other docs, `AGENTS.md`, `CLAUDE.md` and `benchmarks/` reach neither. The run is for the PR's head commit. The home repository's ruleset may require `adp-live`, and should. On every other PR, `adp-live` is posted as passed, titled "Not needed".
 - **A PR changes the contract suite** when it changes `internal/contract/**`. On every other PR, `adp-contract` is posted as passed, titled "Not needed".
 - **The weekly run** is the default branch's regular check of both suites, and of their run budgets.
 - **On demand,** as below.

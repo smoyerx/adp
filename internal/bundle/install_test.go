@@ -20,9 +20,9 @@ func skillSrc(name string) string {
 // source is a bundle source with the named skills.
 func source(names ...string) fstest.MapFS {
 	src := fstest.MapFS{
-		"references/cli.md": {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
-		"docs/glossary.md":  {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
-		"install.sh":        {Data: []byte("#!/bin/sh\necho the script\n")},
+		"references/cli.md":   {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
+		"devdocs/glossary.md": {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
+		"install.sh":          {Data: []byte("#!/bin/sh\necho the script\n")},
 	}
 	for _, n := range names {
 		src["skills/"+n+"/SKILL.md"] = &fstest.MapFile{Data: []byte(skillSrc(n))}

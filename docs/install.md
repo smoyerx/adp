@@ -264,11 +264,10 @@ In a monorepo, decide which directories are projects, so that developers put eac
 
 ## Repositories with existing documents or work
 
-- **A `devdocs/` of your own** can be shared with ADP, which uses only `changes/`, `adr/` and `glossary.md` in it.
 - **Decision records (ADRs)** stay where they are, under their own names, or move to their project's `devdocs/adr/` if you want `adp list --adrs` to list them. New ones go in a project's `devdocs/adr/`, named for their ticket, such as `104-use-postgres.md`. If an existing one there also starts with a bare number, `adp-abandon` may list it with the ticket that has that number, which is only a warning. When a new ADR replaces an existing one, the skill marks the old file as superseded, in its frontmatter.
-- **Folders in a `devdocs/changes/` whose names start with a number,** such as `2024-q1-release/`, look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
 - **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `devdocs/glossary.md` in their project, where the skills look for them.
 - **Work already in flight** finishes the way it started. New work starts from an issue, with `adp-spec` or `adp-quickfix`.
+- **If the repository had a `devdocs/` before it adopted ADP,** which is rare, ADP can share it. ADP uses only `changes/`, `adr/` and `glossary.md` in it. Check `devdocs/changes/` for folders whose names start with a number, such as `2024-q1-release/`: they look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
 
 ## Upgrading
 

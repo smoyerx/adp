@@ -23,7 +23,9 @@ const benchVersion = "0.0.0-benchmark"
 
 // sourcePaths are the bundle's source, relative to the directory that holds
 // skills/ (the repository root here).
-var sourcePaths = []string{"skills", "references", "docs/glossary.md"}
+var sourcePaths = []string{"skills", "references", glossaryPath}
+
+const glossaryPath = "devdocs/glossary.md"
 
 // VersionAt builds the skills in dir's source at a git ref, or in its
 // working tree when ref is "". A ref's source is extracted under dir's own
@@ -81,16 +83,39 @@ func sourceAt(dir, commit string) (fs.FS, error) {
 			prefix = formerPrefix
 		}
 	}
+	// A commit from before ADP's documents moved to devdocs/
+	// (ADR-390-keep-documents-in-devdocs) has the glossary at
+	// formerGlossaryPath instead.
+	glossary := glossaryPath
+	if _, err := gitOut(top, "cat-file", "-e", commit+":"+prefix+glossaryPath); err != nil {
+		glossary = formerGlossaryPath
+	}
 	var paths []string
 	for _, p := range sourcePaths {
+		if p == glossaryPath {
+			p = glossary
+		}
 		paths = append(paths, prefix+p)
 	}
-	return archive(top, commit, prefix, paths)
+	files, err := archive(top, commit, prefix, paths)
+	if err != nil {
+		return nil, err
+	}
+	if glossary != glossaryPath {
+		// Today's bundle code reads it at the new path.
+		files[glossaryPath] = files[glossary]
+		delete(files, glossary)
+	}
+	return files, nil
 }
 
 // formerPrefix is where the bundle's source sat before ADP's tree moved to
 // the repository root.
 const formerPrefix = "tools/adp/"
+
+// formerGlossaryPath is where the glossary sat, up to and including
+// v0.1.0-rc.11, before ADP's documents moved to devdocs/.
+const formerGlossaryPath = "docs/glossary.md"
 
 // archive reads the files under paths at commit in the repository at dir,
 // with git archive, each named without prefix.

@@ -2,11 +2,11 @@
 
 The terms ADP's skills and the `adp` CLI use. Look up a term here when an instruction or the CLI's output uses one you can't interpret.
 
-**`<docs>`** — A scope's `<scope>/docs/` directory, or the root `docs/` for work with no home scope. Where a change's folder, its ADRs and its glossary live.
+**`<devdocs>`** — A project's `devdocs/` directory: `<project-path>/devdocs/`, or `devdocs/` for the root project. Where a change's folder, its ADRs and its glossary live.
 
 **ADP label** — `adp:change` or `adp:quickfix`, the only labels ADP reads. An issue's ADP label gives its kind. The names are fixed.
 
-**ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<docs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any scope. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited.
+**ADR** — An architecture decision record: one decision, why it was made and what would change it, in a file `<devdocs>/adr/<N>-<slug>.md`, referred to as `ADR-<N>-<slug>`. It is *named for* ticket `<N>`, the change ticket it belongs to or the quickfix ticket that recorded it, and its slug is unique among the ADRs named for that ticket, in any project. Its status is `accepted` from the moment it merges, or `superseded`, with `superseded_by` naming the ADR that replaced it; an accepted ADR is otherwise never edited.
 
 **ADR tests** — The three tests for whether a decision deserves an ADR: it's hard to reverse, surprising without context, and the result of a real trade-off. Guidance for interviews, `quickfix`'s eligibility check, the implementation plan and review; never a gate.
 
@@ -18,7 +18,7 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Change** — Work that takes the full lifecycle: a change ticket, a change folder holding its `spec.md` and `design.md`, and one slice ticket per slice. Current while its change ticket is open. Contrast *quickfix*. *Avoid:* feature, epic, project.
 
-**Change folder** — The folder `<docs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory.
+**Change folder** — The folder `<devdocs>/changes/<N>-<slug>/` on the default branch that holds a change's `spec.md` and `design.md`, named for its change ticket's number. It never moves. *Avoid:* spec folder, change directory.
 
 **Change ticket** — An issue with the `adp:change` label. It holds a change's intent and work state, and its slice tickets are its sub-issues. Its number names the change's folder and ADRs.
 
@@ -56,13 +56,13 @@ The terms ADP's skills and the `adp` CLI use. Look up a term here when an instru
 
 **Pre-ADP PR** — An open PR whose branch has no ADP skills, usually because it was opened before the repository adopted ADP. `adp pass-old-prs` posts a passing result for the ADP check on each one that changes none of the files ADP installs and has no `ADP-Ticket:` line. *Avoid:* old PR, except in the command's name; a pre-ADP PR can be recent. Also stale PR, which says nobody is working on it.
 
+**Project** — A directory whose work is documented in its own `devdocs/`, such as `products/app1`. At any depth, and one project may sit inside another. The repository root is always a project, the *root project*, and its `devdocs/` also holds repo-wide work; a repository that isn't a monorepo usually has only that one. Its *project path* is relative to the repository root, `.` for the root project. A change's project decides only where its folder lives; its slices cross projects freely. *Avoid:* scope; also project for the whole repository.
+
 **Quickfix ticket** — An issue with the `adp:quickfix` label: small, single-ticket work on the fast path, with no spec, design or slices, or the recording of one decision with no code. *Avoid:* bug, bugfix; a quickfix needn't fix a bug.
 
 **Reference section** — The `reference` object in every `--json` document the `adp` CLI prints: each field present in that document, by its path, such as `result.writes[].op`, with its description. A skill reads a field's meaning there.
 
 **Report** — A normal state that a skill or write plan doesn't act on, given with its next step, such as a slice ticket In progress during `closeout`. Not a finding: it takes away no status.
-
-**Scope** — The directory path of a software artifact developed with ADP, such as `products/app1`. At any depth, and one scope may sit inside another. A change's scope decides only where its folder lives; its slices cross scopes freely.
 
 **Slug** — The words after the number in a change folder's or an ADR's name, such as `card-refunds` in `31-card-refunds`. A change folder's slug is worked out from its change ticket's title when `spec` adopts the ticket, and never changes, even when the title is edited. An ADR's slug is chosen when it's written, unique among the ADRs named for its ticket.
 

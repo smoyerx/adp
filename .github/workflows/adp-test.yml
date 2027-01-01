@@ -24,7 +24,7 @@ on:
       - "skills/**"
       - "references/**"
       - "benchmarks/**"
-      - "docs/glossary.md"
+      - "devdocs/glossary.md"
       - "examples/ci/**"
       - "install.sh"
       - "setup/**"

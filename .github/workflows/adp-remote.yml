@@ -143,7 +143,7 @@ jobs:
           # script, and the build's configuration. Other docs, benchmarks/,
           # AGENTS.md and CLAUDE.md reach neither; adp-test runs the
           # benchmarks' own tests.
-          if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|docs/glossary\.md|install\.sh|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
+          if printf '%s\n' "$files" | grep -Eq '^([^/]+\.go|go\.(mod|sum)|(cmd|internal|skills|references)/.*|devdocs/glossary\.md|install\.sh|\.goreleaser\.yaml|mise\.toml|\.github/workflows/(adp-test|adp-remote)\.yml)$'; then
             run="$run live"
           else
             skip="$skip live"
@@ -172,7 +172,7 @@ jobs:
           for s in $SKIP; do
             case "$s" in
               contract) paths='`internal/contract/**`' ;;
-              live) paths='the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `docs/glossary.md`, `install.sh`, `.goreleaser.yaml`, `mise.toml`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
+              live) paths='the root `*.go`, `go.mod`, `go.sum`, `cmd/`, `internal/`, `skills/`, `references/`, `devdocs/glossary.md`, `install.sh`, `.goreleaser.yaml`, `mise.toml`, `.github/workflows/adp-test.yml` or `.github/workflows/adp-remote.yml`' ;;
             esac
             gh api -X POST "repos/$GITHUB_REPOSITORY/check-runs" \
               -f name="adp-$s" -f head_sha="$INPUT_COMMIT" \

@@ -4,16 +4,16 @@ description: Files an issue written from the conversation, with no ADP label, af
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.10"
+  adp-version: "0.1.0-rc.11"
 ---
 
 # adp-capture
 
 Writes an issue from the conversation, for work that starts now or later: a small fix, a change, a decision to record, the outcome of a brainstorm, or an observation, an incident or a failure while it's fresh. The issue is outside ADP: it has no ADP label, and no ADP work starts on it. Starting its work, with `adp-quickfix <N>` or `adp-spec <N>`, is what makes it an ADP ticket. The skill writes to GitHub only through `adp capture --apply`, and only after the developer confirms the write. The apply run works the write plan out again from current state, and writes only if it still holds.
 
-**With `--text`,** the skill gives the draft as text for the developer to file by hand, such as with the project's own issue template, and files nothing. Use `--text` when you're asked for it, or when the developer asks for the draft as text.
+**With `--text`,** the skill gives the draft as text for the developer to file by hand, such as with the repository's own issue template, and files nothing. Use `--text` when you're asked for it, or when the developer asks for the draft as text.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.10**.
+This skill requires the `adp` CLI at version **0.1.0-rc.11**.
 
 ## 1. Draft
 
@@ -25,7 +25,7 @@ Give the title and the body as text, ready to paste. Say plainly that nothing wa
 
 ## 3. Run the write plan
 
-Run `adp capture --json --skill-version 0.1.0-rc.10`, following [Calling the CLI](references/cli.md#calling-the-cli).
+Run `adp capture --json --skill-version 0.1.0-rc.11`, following [Calling the CLI](references/cli.md#calling-the-cli).
 
 - **An `error`:** follow [Errors](references/cli.md#errors).
 - **`issue-templates`:** name the warning with its message and hint, following [Reporting](references/cli.md#reporting), and ask whether to continue. If the developer doesn't, give the draft as text, as in step 2, and stop. Nothing was filed.
@@ -36,7 +36,7 @@ Run `adp capture --json --skill-version 0.1.0-rc.10`, following [Calling the CLI
 Follow [`references/writes.md`](references/writes.md). Show the write, "create an issue with no label", with the title and the body, and ask the developer to confirm them or edit them. Once they confirm, run:
 
 ```bash
-adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.10 <<'EOF'
+adp capture --apply --create --title "<title>" --body-file - --json --skill-version 0.1.0-rc.11 <<'EOF'
 <body>
 EOF
 ```

@@ -2,7 +2,7 @@
 
 This repository develops the Agentic Development Protocol (ADP), a workflow in which agents do development work through GitHub issues and PRs, and humans approve each step. ADP is a set of Agent Skills, named `adp-*`, and the `adp` CLI they run. This repository uses ADP for its own work.
 
-In ADP's terms, `docs/adp.md` is this repository's founding document.
+In ADP's terms, `devdocs/adp.md` is this repository's founding document.
 
 ## Prior art
 
@@ -10,7 +10,7 @@ In ADP's terms, `docs/adp.md` is this repository's founding document.
 
 ## Vocabulary
 
-Before working on ADP, read `docs/glossary.md`, and use its terms.
+Before working on ADP, read `devdocs/glossary.md`, and use its terms.
 
 ## Conventions in this repository
 
@@ -22,8 +22,9 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 
 ## Where things are
 
-- `docs/adp.md`: ADP's founding document, with its principles and current rules. `docs/glossary.md`: its terms, ADP's vocabulary, which ships, apart from the terms for developing ADP only. `docs/install.md`: the repository owner's documentation.
-- `docs/adr/`: accepted decisions. `docs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
+- `docs/` is for people who use ADP, and `devdocs/` is for people who develop it.
+- `devdocs/adp.md`: ADP's founding document, with its principles and current rules. `devdocs/glossary.md`: its terms, ADP's vocabulary, which ships, apart from the terms for developing ADP only. `docs/install.md`: the repository owner's documentation.
+- `devdocs/adr/`: accepted decisions. `devdocs/changes/<n>-<slug>/`: each change's `spec.md` and `design.md`, which are snapshots taken when they merged, not living documents.
 - `skills/<name>/SKILL.md` and `references/`: the source for the skills. `adp-bundle` copies the shared `references/`, and ADP's vocabulary from the glossary, into each skill (ADR `209-copy-references-and-vocabulary-into-each-skill`).
 - `internal/reference/`: the YAML that describes each field of the CLI's `--json` output, its contract with the skills. Read it when writing or changing a skill.
 - `cmd/adp`: the CLI. `internal/bundle` builds a version's skills and installs them, for `adp install` and `cmd/adp-bundle`, which checks the source.
@@ -64,12 +65,12 @@ A maintainer cuts a release by pushing a release tag. Merging a PR cuts nothing.
 
 ## Conventions for changing ADP
 
-- **Each rule lives in one place.** Other places point to a rule rather than restating it. Before editing `docs/adp.md`, a skill or a reference, grep for every place that states the rule or relies on its meaning, and say what each place becomes. A line can change meaning without its wording changing.
+- **Each rule lives in one place.** Other places point to a rule rather than restating it. Before editing `devdocs/adp.md`, a skill or a reference, grep for every place that states the rule or relies on its meaning, and say what each place becomes. A line can change meaning without its wording changing.
 - **Normal case exact, everything else to a human.** Specify the normal shapes exactly. Anything else is "needs attention", with a hint. Don't add rules for individual edge cases or new machinery when a hint will do.
 - **A review acts only on what matters.** When reviewing ADP's documents, skills or references, act only on findings that would make a skill take a wrong action or get stuck, and on true contradictions between rules. Note or drop wording nits, and never start another review pass for them.
 - **Cite another file's step or section by a heading link,** such as [Check the PR](references/pull-requests.md#5-check-the-pr), never by its number in prose. Within one file, numbers are fine. Where callers would cite a range of steps or splice a step of their own into a shared procedure, the shared file says what each caller follows instead, as `references/adr.md`'s table does. `adp-bundle` fails on a link or fragment that doesn't resolve, on a prose citation, and on a code the CLI doesn't give.
 - **What a release shows stands on its own.** The CLI's messages, hints, help and JSON field descriptions, `install.sh`, `setup/action.yml` and the skills with their references never cite ADP's own documents, specs, designs, ADRs, issues or sections, since an adopter doesn't have them. A message says what to do itself, with the exact command where there is one. The test `TestM2NoCitations` fails on such a citation, except a section named only by its title, such as "(Status)", which review looks for.
-- **Until ADP v1, mechanics go in the CLI's code and specs,** not `docs/adp.md`.
+- **Until ADP v1, mechanics go in the CLI's code and specs,** not `devdocs/adp.md`.
 - **Lint Markdown.** After adding or editing Markdown files, run `markdownlint-cli2 --fix <files>` from the repository root, which uses the repository's config and corrects what it can, and fix what it still reports. `adp-lint.yml` lints every Markdown file on a PR that changes one.
 - **Before changing an adp-\* skill's `description`, or adding a skill,** read [Changing a skill's description](benchmarks/routing/README.md#changing-a-skills-description). It says what a description holds, and when to run the routing benchmark. Ask the developer before running it, since a run uses a lot of their usage limits.
 - **Tests.** The contract suite covers GitHub's own behavior only, not ADP commands. By v1 every test is automated, so name any by-hand step as a gap and say why. The long-term strategy is #51.

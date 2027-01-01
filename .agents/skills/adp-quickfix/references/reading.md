@@ -12,8 +12,8 @@ A file already read at `commit` in this session isn't read again, such as when a
 
 ## 2. What every skill reads
 
-- **The glossaries:** the root `docs/glossary.md`, and `<docs>/glossary.md` for each scope that encloses the code the work touches. For a change, `<docs>` is its change folder without its last two parts, `changes/<name>/`. Skip a glossary that doesn't exist.
-- **The ADRs:** `adp list --adrs --json --skill-version 0.1.0-rc.10`, following [Calling the CLI](cli.md#calling-the-cli), lists them. Read those that cover the code the work touches.
+- **The glossaries:** the root `devdocs/glossary.md`, and `<devdocs>/glossary.md` for each project that encloses the code the work touches. For a change, `<devdocs>` is its change folder without its last two parts, `changes/<name>/`. Skip a glossary that doesn't exist.
+- **The ADRs:** `adp list --adrs --json --skill-version 0.1.0-rc.11`, following [Calling the CLI](cli.md#calling-the-cli), lists them. Read those that cover the code the work touches.
 - **`CLAUDE.md` and `AGENTS.md`** files that cover that code, and the code itself, enough to answer what the codebase can.
 
 ## 3. Each skill's own reads

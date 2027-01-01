@@ -42,7 +42,7 @@ func citationPattern(names []string) *regexp.Regexp {
 func artifactNames(t *testing.T) []string {
 	t.Helper()
 	var names []string
-	for _, dir := range []string{"docs/adr", "docs/changes"} {
+	for _, dir := range []string{"devdocs/adr", "devdocs/changes"} {
 		entries, err := os.ReadDir(filepath.Join(root, dir))
 		if err != nil {
 			t.Fatal(err)
@@ -210,20 +210,20 @@ func TestM2NoCitations(t *testing.T) {
 func TestCitationPattern(t *testing.T) {
 	re := citationPattern([]string{"1-exact-normal-case", "3-adp-release-and-installation"})
 	for text, want := range map[string][]string{
-		"as adp.md says":                               {"adp.md"},
-		"see docs/install.md":                          {"docs/install.md"},
-		"add the label (§8)":                           {"§"},
-		"#32's spec":                                   {"#32's spec"},
-		"# as #3's\n# design says":                     {"#3's\n# design"},
-		"ADR-1-exact-normal-case":                      {"1-exact-normal-case"},
-		"docs/adr/1-exact-normal-case.md":              {"1-exact-normal-case"},
-		"docs/changes/3-adp-release-and-installation/": {"3-adp-release-and-installation"},
+		"as adp.md says":                                  {"adp.md"},
+		"see docs/install.md":                             {"docs/install.md"},
+		"add the label (§8)":                              {"§"},
+		"#32's spec":                                      {"#32's spec"},
+		"# as #3's\n# design says":                        {"#3's\n# design"},
+		"ADR-1-exact-normal-case":                         {"1-exact-normal-case"},
+		"devdocs/adr/1-exact-normal-case.md":              {"1-exact-normal-case"},
+		"devdocs/changes/3-adp-release-and-installation/": {"3-adp-release-and-installation"},
 
 		"ADR-212-idempotency-via-request-hash":     nil,
 		"closes #10, by #10's PR":                  nil,
 		"#%d's spec has merged":                    nil,
 		"21-exact-normal-case":                     nil,
-		".adp/install.sh and docs/glossary.md":     nil,
+		".adp/install.sh and devdocs/glossary.md":  nil,
 		"[Check](pull-requests.md#5-check-the-pr)": nil,
 	} {
 		if got := re.FindAllString(text, -1); !slices.Equal(got, want) {

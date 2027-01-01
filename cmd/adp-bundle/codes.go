@@ -30,7 +30,7 @@ var codeLike = regexp.MustCompile(`^[a-z]+(-[a-z]+)+$`)
 
 // checkCodes checks every Markdown file of the bundle's source, once each:
 // every SKILL.md and other file under skills/, the shared references/ and
-// docs/glossary.md. A code span that looks like a code must be one of codes,
+// devdocs/glossary.md. A code span that looks like a code must be one of codes,
 // a skill's name, or in nonCodes; and each entry of nonCodes must be used, and
 // not be a code (#123's spec §2.3).
 func checkCodes(src fs.FS, codes, nonCodes []string) []error {
@@ -57,7 +57,7 @@ func checkCodes(src fs.FS, codes, nonCodes []string) []error {
 			return []error{err}
 		}
 	}
-	files = append(files, "docs/glossary.md")
+	files = append(files, "devdocs/glossary.md")
 	used := map[string]bool{}
 	for _, p := range files {
 		data, err := fs.ReadFile(src, p)

@@ -64,7 +64,7 @@ func Build(src fs.FS, version string) (Bundle, error) {
 // BuildSkills builds every skill in src's skills/ at version, in name order,
 // from a source that needs no install.sh, such as an earlier commit's: each
 // skill's own files, a copy of every file in the shared references/, and
-// ADP's vocabulary from docs/glossary.md as references/glossary.md (ADR
+// ADP's vocabulary from devdocs/glossary.md as references/glossary.md (ADR
 // 209-copy-references-and-vocabulary-into-each-skill), with every
 // {{adp-version}} stamped.
 // Each skill is validated before and after stamping.
@@ -106,7 +106,7 @@ func BuildSkills(src fs.FS, version string) ([]Skill, error) {
 
 // Assemble puts one skill together in memory, unstamped, at its built paths
 // under <name>/: the skill's own files, every file in the shared references/,
-// and ADP's vocabulary from docs/glossary.md, by Vocabulary, as
+// and ADP's vocabulary from devdocs/glossary.md, by Vocabulary, as
 // references/glossary.md. A skill file at a shared path is an error (ADR
 // 209-copy-references-and-vocabulary-into-each-skill).
 func Assemble(src fs.FS, name string) (fstest.MapFS, error) {
@@ -140,13 +140,13 @@ func Assemble(src fs.FS, name string) (fstest.MapFS, error) {
 	if _, ok := files[to]; ok {
 		return nil, fmt.Errorf("skills/%s has its own references/glossary.md, which the build writes", name)
 	}
-	glossary, err := fs.ReadFile(src, "docs/glossary.md")
+	glossary, err := fs.ReadFile(src, "devdocs/glossary.md")
 	if err != nil {
 		return nil, err
 	}
 	vocabulary, err := Vocabulary(glossary)
 	if err != nil {
-		return nil, fmt.Errorf("docs/glossary.md: %w", err)
+		return nil, fmt.Errorf("devdocs/glossary.md: %w", err)
 	}
 	files[to] = &fstest.MapFile{Data: vocabulary, Mode: 0o644}
 	return files, nil

@@ -43,7 +43,7 @@ func sharedFiles(t *testing.T) map[string][]byte {
 	if err != nil {
 		t.Fatal(err)
 	}
-	glossary, err := fs.ReadFile(adp.Source, "docs/glossary.md")
+	glossary, err := fs.ReadFile(adp.Source, "devdocs/glossary.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func sharedFiles(t *testing.T) map[string][]byte {
 // returning the entries of each, one paragraph each, in order.
 func glossarySections(t *testing.T) (vocabulary, developing []string) {
 	t.Helper()
-	data, err := fs.ReadFile(adp.Source, "docs/glossary.md")
+	data, err := fs.ReadFile(adp.Source, "devdocs/glossary.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func glossarySections(t *testing.T) (vocabulary, developing []string) {
 	i := strings.Index(s, "\n## ADP's vocabulary\n")
 	j := strings.Index(s, "\n## For developing ADP\n")
 	if i < 0 || j < i {
-		t.Fatal("docs/glossary.md doesn't have its two sections in order")
+		t.Fatal("devdocs/glossary.md doesn't have its two sections in order")
 	}
 	entries := func(section string) []string {
 		var out []string
@@ -80,7 +80,7 @@ func glossarySections(t *testing.T) (vocabulary, developing []string) {
 	}
 	vocabulary, developing = entries(s[i:j]), entries(s[j:])
 	if len(vocabulary) == 0 || len(developing) == 0 {
-		t.Fatalf("docs/glossary.md has %d vocabulary entries and %d for developing ADP; want some of each", len(vocabulary), len(developing))
+		t.Fatalf("devdocs/glossary.md has %d vocabulary entries and %d for developing ADP; want some of each", len(vocabulary), len(developing))
 	}
 	return vocabulary, developing
 }
@@ -121,7 +121,7 @@ func TestB11VocabularyOnly(t *testing.T) {
 // fails the build, naming the term, and writes nothing (#209's spec §3.1).
 func TestB13UnplacedEntry(t *testing.T) {
 	src := fixture(goodSkill)
-	src["docs/glossary.md"] = &fstest.MapFile{Data: []byte("# Glossary\n\n**Stray term** — Placed nowhere.\n\n" + string(fixtureGlossary()[len("# Glossary\n\n"):]))}
+	src["devdocs/glossary.md"] = &fstest.MapFile{Data: []byte("# Glossary\n\n**Stray term** — Placed nowhere.\n\n" + string(fixtureGlossary()[len("# Glossary\n\n"):]))}
 	out := t.TempDir()
 	_, err := build(src, "9.9.9", out)
 	if err == nil || !strings.Contains(err.Error(), "Stray term") {
@@ -410,7 +410,7 @@ func fixture(skill string) fstest.MapFS {
 	return fstest.MapFS{
 		"skills/adp-x/SKILL.md": {Data: []byte(skill)},
 		"references/cli.md":     {Data: []byte("Run `adp list --json --skill-version {{adp-version}}`.\n")},
-		"docs/glossary.md":      {Data: fixtureGlossary()},
+		"devdocs/glossary.md":   {Data: fixtureGlossary()},
 	}
 }
 
@@ -645,7 +645,7 @@ func TestCitedCodeSpans(t *testing.T) {
 	src := fstest.MapFS{
 		"skills/adp-x/SKILL.md": {Data: []byte(goodSkill + "\nRun `adp-x`, see `103-spec` and `--skill-version`.\n\n```text\nnot-a-code\n```\n\nIt gives `pr-refused`, or `made-up-code`.\n")},
 		"references/cli.md":     {Data: []byte("Spans like `idempotency-via-request-hash`.\n")},
-		"docs/glossary.md":      {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
+		"devdocs/glossary.md":   {Data: []byte("# Glossary\n\n## ADP's vocabulary\n\n## For developing ADP\n")},
 	}
 	errs := checkCodes(src, []string{"pr-refused"}, []string{"idempotency-via-request-hash"})
 	want := "skills/adp-x/SKILL.md:15: `made-up-code` isn't a code the CLI gives. Fix it, or if it isn't a code, add it to adp-bundle's non-code list"

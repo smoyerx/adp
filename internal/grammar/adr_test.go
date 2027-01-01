@@ -9,28 +9,30 @@ import (
 func TestADRs(t *testing.T) {
 	paths := []string{
 		"README.md",
-		"docs/adr/10-use-go.md",                // A1
-		"docs/adr/README.md",                   // A5: not listed
-		"docs/adr/old/10-x.md",                 // A6: not directly in docs/adr/
-		"docs/adr/use-x.md",                    // A3: named by its file name
-		"docs/adr/0104-x.md",                   // a leading zero: no number
-		"docs/adr/10-.md",                      // no slug: no number
-		"docs/adr/notes.txt",                   // not *.md
-		"Docs/adr/1-x.md",                      // components compare case-sensitively
-		"docs/ADR/1-x.md",                      //
-		"products/app1/docs/adr/10-x.md",       // A2
-		"products/app1/sub/docs/adr/11-y.md",   // a nested project
-		"docs/changes/10-pay/docs/adr/12-z.md", // a project inside a change folder still counts
-		"libs/x/docs/adr/README.md",            //
+		"devdocs/adr/10-use-go.md",                   // A1
+		"devdocs/adr/README.md",                      // A5: not listed
+		"devdocs/adr/old/10-x.md",                    // A6: not directly in devdocs/adr/
+		"devdocs/adr/use-x.md",                       // A3: named by its file name
+		"devdocs/adr/0104-x.md",                      // a leading zero: no number
+		"devdocs/adr/10-.md",                         // no slug: no number
+		"devdocs/adr/notes.txt",                      // not *.md
+		"Devdocs/adr/1-x.md",                         // components compare case-sensitively
+		"devdocs/ADR/1-x.md",                         //
+		"products/app1/devdocs/adr/10-x.md",          // A2
+		"products/app1/sub/devdocs/adr/11-y.md",      // a nested project
+		"devdocs/changes/10-pay/devdocs/adr/12-z.md", // a project inside a change folder still counts
+		"libs/x/devdocs/adr/README.md",               //
+		"docs/adr/13-x.md",                           // docs/ is the repository's own
+		"libs/x/docs/adr/14-y.md",                    //
 	}
 	want := []ADR{
-		{Path: "docs/adr/0104-x.md", Dir: "docs/adr/", ProjectPath: ".", Name: "0104-x"},
-		{Path: "docs/adr/10-.md", Dir: "docs/adr/", ProjectPath: ".", Name: "10-"},
-		{Path: "docs/adr/10-use-go.md", Dir: "docs/adr/", ProjectPath: ".", Name: "ADR-10-use-go", Number: 10},
-		{Path: "docs/adr/use-x.md", Dir: "docs/adr/", ProjectPath: ".", Name: "use-x"},
-		{Path: "docs/changes/10-pay/docs/adr/12-z.md", Dir: "docs/changes/10-pay/docs/adr/", ProjectPath: "docs/changes/10-pay", Name: "ADR-12-z", Number: 12},
-		{Path: "products/app1/docs/adr/10-x.md", Dir: "products/app1/docs/adr/", ProjectPath: "products/app1", Name: "ADR-10-x", Number: 10},
-		{Path: "products/app1/sub/docs/adr/11-y.md", Dir: "products/app1/sub/docs/adr/", ProjectPath: "products/app1/sub", Name: "ADR-11-y", Number: 11},
+		{Path: "devdocs/adr/0104-x.md", Dir: "devdocs/adr/", ProjectPath: ".", Name: "0104-x"},
+		{Path: "devdocs/adr/10-.md", Dir: "devdocs/adr/", ProjectPath: ".", Name: "10-"},
+		{Path: "devdocs/adr/10-use-go.md", Dir: "devdocs/adr/", ProjectPath: ".", Name: "ADR-10-use-go", Number: 10},
+		{Path: "devdocs/adr/use-x.md", Dir: "devdocs/adr/", ProjectPath: ".", Name: "use-x"},
+		{Path: "devdocs/changes/10-pay/devdocs/adr/12-z.md", Dir: "devdocs/changes/10-pay/devdocs/adr/", ProjectPath: "devdocs/changes/10-pay", Name: "ADR-12-z", Number: 12},
+		{Path: "products/app1/devdocs/adr/10-x.md", Dir: "products/app1/devdocs/adr/", ProjectPath: "products/app1", Name: "ADR-10-x", Number: 10},
+		{Path: "products/app1/sub/devdocs/adr/11-y.md", Dir: "products/app1/sub/devdocs/adr/", ProjectPath: "products/app1/sub", Name: "ADR-11-y", Number: 11},
 	}
 	if got := ADRs(paths); !reflect.DeepEqual(got, want) {
 		t.Errorf("ADRs:\n got %+v\nwant %+v", got, want)

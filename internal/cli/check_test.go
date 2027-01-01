@@ -59,7 +59,7 @@ func (f *fake) HeadContents(_ context.Context, _ model.Repo, n int, oid string, 
 }
 
 // checkPR makes #40 a PR with the given description, and with each file a
-// "TYPE path" pair, such as "MODIFIED docs/changes/10-pay/design.md".
+// "TYPE path" pair, such as "MODIFIED devdocs/changes/10-pay/design.md".
 func (f *fake) checkPR(body string, files ...string) {
 	pr := &model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Add card payments", Body: body, HeadOID: "4040beef", HeadRepo: "acme/shop"}
 	for _, file := range files {
@@ -103,8 +103,8 @@ func fail(failures []string, msgs ...string) checkWant {
 }
 
 const (
-	design10 = "docs/changes/10-pay/design.md"
-	design40 = "docs/changes/40-new/design.md"
+	design10 = "devdocs/changes/10-pay/design.md"
+	design40 = "devdocs/changes/40-new/design.md"
 )
 
 // headDesign gives path the named D row's design at #40's head.
@@ -136,13 +136,13 @@ func checkRows() []row {
 		}),
 		checkRow("X5/and-field", "ADP-Ticket: #<num>", []string{"MODIFIED " + design10}, headDesign(design10, "D4"),
 			fail([]string{"pr-field-invalid", "design-invalid " + design10})),
-		checkRow("X6/outside-folder", ok, []string{"MODIFIED docs/design.md", "MODIFIED docs/changes/notes/design.md",
-			"MODIFIED docs/changes/10-pay/notes/design.md", "MODIFIED docs/changes/10-pay/Design.md"}, nil, pass()),
+		checkRow("X6/outside-folder", ok, []string{"MODIFIED devdocs/design.md", "MODIFIED devdocs/changes/notes/design.md",
+			"MODIFIED devdocs/changes/10-pay/notes/design.md", "MODIFIED devdocs/changes/10-pay/Design.md"}, nil, pass()),
 		checkRow("X7", ok, []string{"DELETED " + design10}, nil, pass()),
-		checkRow("X8", ok, []string{"ADDED docs/changes/40-new/spec.md", "ADDED " + design40}, headDesign(design40, "D7"),
+		checkRow("X8", ok, []string{"ADDED devdocs/changes/40-new/spec.md", "ADDED " + design40}, headDesign(design40, "D7"),
 			fail([]string{"design-invalid " + design40}, design40)),
-		checkRow("X8/project", ok, []string{"ADDED pay/docs/changes/40-new/design.md"},
-			headDesign("pay/docs/changes/40-new/design.md", "D24"), fail([]string{"design-invalid pay/docs/changes/40-new/design.md"})),
+		checkRow("X8/project", ok, []string{"ADDED pay/devdocs/changes/40-new/design.md"},
+			headDesign("pay/devdocs/changes/40-new/design.md", "D24"), fail([]string{"design-invalid pay/devdocs/changes/40-new/design.md"})),
 		checkRow("X8/two-designs", ok, []string{"ADDED " + design40, "MODIFIED " + design10},
 			and(headDesign(design40, "D4"), headDesign(design10, "D13")),
 			fail([]string{"design-invalid " + design10, "design-invalid " + design40})),

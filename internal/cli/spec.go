@@ -29,9 +29,9 @@ comes from the issue's title.
 
 --project-path <path> is the project the change belongs to: a directory on the default
 branch, relative to the repository root, such as products/app1. The change folder goes in
-<path>/docs/changes/. With no --project-path, or --project-path ., it's the root project, and
-the folder goes in docs/changes/. Only a --project-path given, . included, warns docs-missing
-when its docs/ doesn't exist yet.
+<path>/devdocs/changes/. With no --project-path, or --project-path ., it's the root project, and
+the folder goes in devdocs/changes/. Only a --project-path given, . included, warns devdocs-missing
+when its devdocs/ doesn't exist yet.
 
 With --apply, it makes the write a human confirmed:
   adp spec <N> --apply --adopt
@@ -124,7 +124,7 @@ func specPlan(ctx context.Context, src model.Source, n int, project string, hasP
 	if err != nil {
 		return plan.WritePlan{}, err
 	}
-	return plan.Spec(facts, n, plan.ProjectDocs(project), hasProject), nil
+	return plan.Spec(facts, n, plan.ProjectDevdocs(project), hasProject), nil
 }
 
 // applySpec works the write plan out again, checks that adding adp:change to
@@ -155,9 +155,9 @@ func applySpec(ctx context.Context, src model.Source, w model.Writer, n int) ([]
 func specPlanJSON(p plan.WritePlan) map[string]any {
 	out := planJSON(p)
 	out["warnings"] = warningsJSON(p.Warnings)
-	out["title"], out["body"], out["slug"], out["docs"], out["folder"] = nil, nil, nil, nil, nil
+	out["title"], out["body"], out["slug"], out["devdocs"], out["folder"] = nil, nil, nil, nil, nil
 	if ev := p.Spec; ev != nil {
-		out["title"], out["body"], out["slug"], out["docs"], out["folder"] = ev.Title, ev.Body, ev.Slug, ev.Docs, ev.Folder
+		out["title"], out["body"], out["slug"], out["devdocs"], out["folder"] = ev.Title, ev.Body, ev.Slug, ev.Devdocs, ev.Folder
 	}
 	return out
 }

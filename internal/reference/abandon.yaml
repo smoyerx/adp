@@ -92,7 +92,7 @@ result:
   adrs:
     type: "array"
     always: "false"
-    description: "For a change or quickfix ticket, the ADRs named for it, the files <N>-*.md in any docs/adr/ on the default branch, ordered by path; empty for a slice ticket, or when merged is empty. They stay accepted. One that no longer holds without the work is superseded by a new ADR. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record. Absent in an apply run."
+    description: "For a change or quickfix ticket, the ADRs named for it, the files <N>-*.md in any devdocs/adr/ on the default branch, ordered by path; empty for a slice ticket, or when merged is empty. They stay accepted. One that no longer holds without the work is superseded by a new ADR. A pre-ADP ADR whose file name starts with the same bare number is included, so treat the list as a warning, not a record. Absent in an apply run."
     items:
       type: "object"
       always: "true"

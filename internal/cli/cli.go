@@ -215,11 +215,11 @@ folder and status, or its findings in place of a status.
 adp list <N> shows issue #N's title, kind and status, with the PRs that name it. For a change
 ticket, it shows the change folder on the default branch and each slice with its ticket and
 status; for a slice ticket, its change's status too; for a change or quickfix ticket, the ADRs
-named for it (files <N>-*.md in any docs/adr/). <N> may have a leading #.
+named for it (files <N>-*.md in any devdocs/adr/). <N> may have a leading #.
 
 adp list --adrs lists every ADR on the default branch, with its project path, status
 and superseded_by. Given a project path, it lists only the ADRs directly in that project's
-docs/adr/. The path is relative to the repository root, such as products/app1; "." is the
+devdocs/adr/. The path is relative to the repository root, such as products/app1; "." is the
 root project.
 
 Run it inside a clone of the repository.`,
@@ -284,7 +284,7 @@ Run it inside a clone of the repository.`,
 		},
 	}
 	cmd.Flags().BoolVar(&changes, "changes", false, "show only the open change tickets, each with its folder and status")
-	cmd.Flags().BoolVar(&adrs, "adrs", false, "list the ADRs, or with a project path, only those in that project's docs/adr/")
+	cmd.Flags().BoolVar(&adrs, "adrs", false, "list the ADRs, or with a project path, only those in that project's devdocs/adr/")
 	return cmd
 }
 
@@ -317,7 +317,7 @@ func readADRs(ctx context.Context, src model.Source, repo model.Repo, list []gra
 }
 
 // listADRs lists the ADRs on the default branch, or with hasProject, only
-// those directly in the project's docs/adr/ (spec §2.7).
+// those directly in the project's devdocs/adr/ (spec §2.7).
 func listADRs(ctx context.Context, src model.Source, project string, hasProject bool) ([]adr, error) {
 	if err := src.RequireClone(ctx); err != nil {
 		return nil, err

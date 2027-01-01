@@ -54,7 +54,7 @@ func TestKind(t *testing.T) {
 		{"stray slice line", facts(nil, iss(30, 0, "ADP-Slice: S3")), 30, Kind{Name: KindNone}},
 		{"stray slice line under a parent with both labels", facts(nil, iss(10, 0, "", ch, qf), iss(11, 10, "ADP-Slice: S1")), 11,
 			Kind{Name: KindNone}},
-		{"unlabeled issue a change folder names", facts([]string{"docs/changes/30-x/spec.md"}, iss(30, 0, "")), 30,
+		{"unlabeled issue a change folder names", facts([]string{"devdocs/changes/30-x/spec.md"}, iss(30, 0, "")), 30,
 			Kind{Name: KindNone}},
 	}
 	for _, tt := range tests {
@@ -67,8 +67,8 @@ func TestKind(t *testing.T) {
 }
 
 func TestFolderOf(t *testing.T) {
-	paths := []string{"docs/changes/10-pay/spec.md", "a/docs/changes/11-x/spec.md", "b/docs/changes/11-y/spec.md"}
-	if got, ok := FolderOf(paths, 10); !ok || got.Path != "docs/changes/10-pay/" {
+	paths := []string{"devdocs/changes/10-pay/spec.md", "a/devdocs/changes/11-x/spec.md", "b/devdocs/changes/11-y/spec.md"}
+	if got, ok := FolderOf(paths, 10); !ok || got.Path != "devdocs/changes/10-pay/" {
 		t.Errorf("FolderOf(10) = %+v, %v", got, ok)
 	}
 	if _, ok := FolderOf(paths, 11); ok {

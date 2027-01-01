@@ -51,8 +51,8 @@ On exit 0, report the write made, with the ticket's number and the result's `fol
 
 With the change ticket's number, `<N>`:
 
-1. **Settle the project** once the interview shows where the bulk of the work lands. A project is a directory with its own `docs/`, given by its path relative to the repository root, such as `libs/payments`. Repository-wide work belongs to the root project, `.`, which is often a repository's only one. The developer decides.
-2. **Find the folder.** Run `adp spec <N> --project-path <path> --json --skill-version {{adp-version}}`, with `.` for the root project. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `docs-missing`, say that this PR creates `<docs>`. If it gives a report or an error, give it and stop.
+1. **Settle the project** once the interview shows where the bulk of the work lands. A project is a directory with its own `devdocs/`, given by its path relative to the repository root, such as `libs/payments`. Repository-wide work belongs to the root project, `.`, which is often a repository's only one. The developer decides.
+2. **Find the folder.** Run `adp spec <N> --project-path <path> --json --skill-version {{adp-version}}`, with `.` for the root project. It writes nothing for a ticket that is now Specifying. The change folder is its `folder`. If it gives `devdocs-missing`, say that this PR creates `<devdocs>`. If it gives a report or an error, give it and stop.
 3. **Start a branch.** Follow [`references/branches.md`](references/branches.md), with the write plan's `commit` and the kind `spec`.
 4. **Write `<folder>spec.md`,** in that folder and nowhere else. It's the *what*, for whoever owns the problem, with no frontmatter. It opens with the title `# Spec: <title>`, with the change ticket's title, followed directly by Intent, with no opening paragraph. Then three sections, and a fourth, Scenarios, when it has one:
     - **Intent:** the problem, the proposed outcome, the affected users and systems, the constraints, and the open questions. Start from the issue's `body`, and refine it with the interview.

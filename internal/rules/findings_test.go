@@ -40,36 +40,36 @@ func TestFindings(t *testing.T) {
 		want  []string
 	}{
 		// Facts not read decide nothing.
-		{"folder whose issue wasn't read", facts([]string{"docs/changes/99-x/design.md"}), nil},
+		{"folder whose issue wasn't read", facts([]string{"devdocs/changes/99-x/design.md"}), nil},
 		{"PR naming an issue that wasn't read", withPRs(facts(nil), pr(40, "release-1", "ADP-Ticket: #77")), nil},
-		{"design that wasn't read", facts([]string{"docs/changes/10-pay/spec.md", "docs/changes/10-pay/design.md"},
+		{"design that wasn't read", facts([]string{"devdocs/changes/10-pay/spec.md", "devdocs/changes/10-pay/design.md"},
 			iss(10, 0, "", ch), iss(11, 10, "ADP-Slice: S9")), nil},
 		{"sub-issue that wasn't read", func() *model.Facts {
-			f := facts([]string{"docs/changes/10-pay/spec.md"}, iss(10, 0, "", ch))
+			f := facts([]string{"devdocs/changes/10-pay/spec.md"}, iss(10, 0, "", ch))
 			f.Issues[10].SubIssues = []int{11}
 			return f
 		}(), nil},
 		// Where a finding belongs.
-		{"PR naming a change ticket, off the default branch", withPRs(facts([]string{"docs/changes/10-pay/spec.md"},
+		{"PR naming a change ticket, off the default branch", withPRs(facts([]string{"devdocs/changes/10-pay/spec.md"},
 			iss(10, 0, "", ch)), pr(40, "release-1", "ADP-Ticket: #10")), []string{"pr-off-branch c:10"}},
-		{"labeled sub-issue", facts([]string{"docs/changes/10-pay/spec.md"}, iss(10, 0, "", ch), iss(20, 10, "", qf)),
+		{"labeled sub-issue", facts([]string{"devdocs/changes/10-pay/spec.md"}, iss(10, 0, "", ch), iss(20, 10, "", qf)),
 			[]string{"not-a-slice-ticket c:10 q:20"}},
-		{"folder of a change ticket", facts([]string{"docs/changes/10-pay/design.md"}, iss(10, 0, "", ch)),
+		{"folder of a change ticket", facts([]string{"devdocs/changes/10-pay/design.md"}, iss(10, 0, "", ch)),
 			[]string{"folder-without-spec c:10"}},
 		{"both labels, alone", facts(nil, iss(30, 0, "", ch, qf)), []string{"both-labels"}},
 		{"stray line blocks nothing", facts(nil, iss(30, 0, "ADP-Slice: S1")), []string{"stray-slice-line"}},
 		// The overview's findings belong to nothing, even beside a change.
-		{"invalid field", withPRs(facts([]string{"docs/changes/10-pay/spec.md"}, iss(10, 0, "", ch)),
+		{"invalid field", withPRs(facts([]string{"devdocs/changes/10-pay/spec.md"}, iss(10, 0, "", ch)),
 			pr(40, "main", "ADP-Ticket: #10."), pr(41, "main", "ADP-Ticket: #10\nADP-Ticket: #10")),
 			[]string{"pr-field-invalid", "pr-field-invalid"}},
 		{"names a non-issue", notIssues(withPRs(facts(nil), pr(40, "release-1", "ADP-Ticket: #5")), 5),
 			[]string{"pr-names-non-issue"}},
-		{"folder of a non-issue", notIssues(facts([]string{"docs/changes/5-x/spec.md"}), 5),
+		{"folder of a non-issue", notIssues(facts([]string{"devdocs/changes/5-x/spec.md"}), 5),
 			[]string{"folder-number-not-issue"}},
-		{"folders of a non-issue, reused", notIssues(facts([]string{"docs/changes/5-x/spec.md", "libs/docs/changes/5-y/spec.md"}), 5),
+		{"folders of a non-issue, reused", notIssues(facts([]string{"devdocs/changes/5-x/spec.md", "libs/devdocs/changes/5-y/spec.md"}), 5),
 			[]string{"folder-number-not-issue", "folder-number-not-issue", "folder-number-reused"}},
 		// A non-issue number decides nothing until it is read as one.
-		{"non-issue not read", withPRs(facts([]string{"docs/changes/5-x/spec.md"}), pr(40, "main", "ADP-Ticket: #5")), nil},
+		{"non-issue not read", withPRs(facts([]string{"devdocs/changes/5-x/spec.md"}), pr(40, "main", "ADP-Ticket: #5")), nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

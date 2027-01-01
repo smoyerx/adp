@@ -119,9 +119,14 @@ func ParseIssueNumber(s string) (int, bool) {
 	return n, err == nil
 }
 
+// Devdocs is the directory in each project that holds its ADP documents: its
+// change folders, ADRs and glossary. Everything that finds or builds a path in
+// it uses this name.
+const Devdocs = "devdocs"
+
 // ChangeFolder is a change folder on the default branch (spec §2.6.3).
 type ChangeFolder struct {
-	Path      string // with a trailing slash, e.g. "docs/changes/10-pay/"
+	Path      string // with a trailing slash, e.g. "devdocs/changes/10-pay/"
 	Number    int
 	HasSpec   bool
 	HasDesign bool
@@ -133,10 +138,10 @@ func ChangeFolders(paths []string) []ChangeFolder {
 	folders := map[string]*ChangeFolder{}
 	for _, p := range paths {
 		parts := strings.Split(p, "/")
-		// parts[i], parts[i+1], parts[i+2] = docs, changes, <N>-<slug>, and
+		// parts[i], parts[i+1], parts[i+2] = devdocs, changes, <N>-<slug>, and
 		// at least one more component below the folder.
 		for i := 0; i+3 < len(parts); i++ {
-			if parts[i] != "docs" || parts[i+1] != "changes" {
+			if parts[i] != Devdocs || parts[i+1] != "changes" {
 				continue
 			}
 			m := folderRe.FindStringSubmatch(parts[i+2])

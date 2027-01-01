@@ -67,7 +67,7 @@ func newWorld(t *testing.T) *world {
 	git(t, root, "init", "-q", "--bare", "-b", "main", w.bare)
 	git(t, root, "clone", "-q", w.bare, w.work)
 	commitFile(t, w.work, "README.md")
-	commitFile(t, w.work, "docs/changes/10-pay/spec.md")
+	commitFile(t, w.work, "devdocs/changes/10-pay/spec.md")
 	git(t, w.work, "push", "-q", "origin", "main")
 	git(t, root, "clone", "-q", w.bare, w.clone)
 	git(t, w.clone, "remote", "set-url", "origin", remoteURL)
@@ -117,8 +117,8 @@ func TestSnapshot(t *testing.T) {
 	t.Run("C14", func(t *testing.T) {
 		w := newWorld(t)
 		git(t, w.clone, "checkout", "-q", "-b", "feature")
-		commitFile(t, w.clone, "docs/changes/30-feature/design.md")
-		head := w.push(t, "docs/changes/20-new/spec.md")
+		commitFile(t, w.clone, "devdocs/changes/30-feature/design.md")
+		head := w.push(t, "devdocs/changes/20-new/spec.md")
 
 		before := state(t, w.clone)
 		if err := RequireClone(ctx, w.clone); err != nil {
@@ -130,7 +130,7 @@ func TestSnapshot(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want := []string{"README.md", "docs/changes/10-pay/spec.md", "docs/changes/20-new/spec.md"}
+		want := []string{"README.md", "devdocs/changes/10-pay/spec.md", "devdocs/changes/20-new/spec.md"}
 		if !slices.Equal(paths, want) {
 			t.Errorf("paths = %q, want %q", paths, want)
 		}
@@ -141,11 +141,11 @@ func TestSnapshot(t *testing.T) {
 
 		// Contents reads files at the head commit only: the feature
 		// branch's design.md isn't there.
-		files, err := Contents(ctx, w.clone, r, []string{"docs/changes/20-new/spec.md", "docs/changes/30-feature/design.md", "README.md"})
+		files, err := Contents(ctx, w.clone, r, []string{"devdocs/changes/20-new/spec.md", "devdocs/changes/30-feature/design.md", "README.md"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		wantFiles := map[string]string{"docs/changes/20-new/spec.md": "docs/changes/20-new/spec.md\n", "README.md": "README.md\n"}
+		wantFiles := map[string]string{"devdocs/changes/20-new/spec.md": "devdocs/changes/20-new/spec.md\n", "README.md": "README.md\n"}
 		if len(files) != len(wantFiles) {
 			t.Errorf("files = %q, want %q", files, wantFiles)
 		}
@@ -171,7 +171,7 @@ func TestSnapshot(t *testing.T) {
 		w := newWorld(t)
 		r := repo
 		r.HeadOID = git(t, w.clone, "rev-parse", "HEAD")
-		paths, err := Paths(ctx, filepath.Join(w.clone, "docs"), r)
+		paths, err := Paths(ctx, filepath.Join(w.clone, "devdocs"), r)
 		if err != nil || len(paths) != 2 {
 			t.Errorf("paths = %q, %v", paths, err)
 		}
@@ -208,7 +208,7 @@ func TestSnapshot(t *testing.T) {
 
 	t.Run("E5 fetch fails", func(t *testing.T) {
 		w := newWorld(t)
-		head := w.push(t, "docs/changes/20-new/spec.md")
+		head := w.push(t, "devdocs/changes/20-new/spec.md")
 		if err := os.RemoveAll(w.bare); err != nil {
 			t.Fatal(err)
 		}
@@ -255,7 +255,7 @@ func TestCurrentBranch(t *testing.T) {
 
 	t.Run("from a subdirectory", func(t *testing.T) {
 		w := newWorld(t)
-		check(t, filepath.Join(w.clone, "docs"), "main", git(t, w.clone, "rev-parse", "HEAD"))
+		check(t, filepath.Join(w.clone, "devdocs"), "main", git(t, w.clone, "rev-parse", "HEAD"))
 	})
 
 	t.Run("detached head", func(t *testing.T) {

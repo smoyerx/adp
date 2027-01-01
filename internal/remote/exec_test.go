@@ -45,7 +45,7 @@ func TestExecPush(t *testing.T) {
 		t.Errorf("main has %s commits, want 2", n)
 	}
 	withFixtures := strings.Split(git("ls-tree", "-r", "--name-only", "main"), "\n")
-	for _, p := range append(first, "docs/changes/1-fixture-change/design.md", "docs/adr/1-fixture-decision.md") {
+	for _, p := range append(first, "devdocs/changes/1-fixture-change/design.md", "devdocs/adr/1-fixture-decision.md") {
 		if !slices.Contains(withFixtures, p) {
 			t.Errorf("main lacks %s: %q", p, withFixtures)
 		}

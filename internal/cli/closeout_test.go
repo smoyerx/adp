@@ -27,7 +27,7 @@ func (f *fake) Comment(_ context.Context, _ model.Repo, n int, body string) erro
 	return nil
 }
 
-const specPath = "docs/changes/10-pay/spec.md"
+const specPath = "devdocs/changes/10-pay/spec.md"
 
 // criteriaSpec is the base state's spec.md (#32's spec §3, base state), with
 // its Acceptance criteria section headed as given.
@@ -38,12 +38,12 @@ func criteriaSpec(heading string) string {
 const wantCriteria = "1. A card payment works end to end.\n2. A declined card shows an error."
 
 // closeoutBase is #32's spec §3's base state for closeout: the spec.md with
-// its Acceptance criteria section, and docs/adr/10-a.md. It isn't in base(),
+// its Acceptance criteria section, and devdocs/adr/10-a.md. It isn't in base(),
 // so #1's rows read the state they always have.
 func closeoutBase(spec string) func(*fake) {
 	return func(f *fake) {
 		f.facts.Files[specPath] = []byte(spec)
-		withADR("docs/adr/10-a.md", acceptedADR)(f)
+		withADR("devdocs/adr/10-a.md", acceptedADR)(f)
 	}
 }
 

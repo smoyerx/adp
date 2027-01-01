@@ -8,11 +8,11 @@ import (
 	"github.com/smoyerx/adp/internal/model"
 )
 
-// specEvidence is adp spec's evidence as "title|body|slug|docs|folder",
+// specEvidence is adp spec's evidence as "title|body|slug|devdocs|folder",
 // each "null" when it's null.
 func specEvidence(result map[string]any) string {
 	var parts []string
-	for _, k := range []string{"title", "body", "slug", "docs", "folder"} {
+	for _, k := range []string{"title", "body", "slug", "devdocs", "folder"} {
 		v, ok := result[k]
 		switch {
 		case !ok:
@@ -40,9 +40,9 @@ func badProjectPath(p string) string {
 	return fmt.Sprintf("project path %q isn't a directory on the default branch: give a path relative to the repository root, such as products/app1, or . for the root project", p)
 }
 
-// noRootDocs drops the root docs/ from the default branch's tree.
-func noRootDocs(f *fake) {
-	f.facts.Paths = slices.DeleteFunc(f.facts.Paths, func(p string) bool { return strings.HasPrefix(p, "docs/") })
+// noRootDevdocs drops the root devdocs/ from the default branch's tree.
+func noRootDevdocs(f *fake) {
+	f.facts.Paths = slices.DeleteFunc(f.facts.Paths, func(p string) bool { return strings.HasPrefix(p, "devdocs/") })
 }
 
 // withBody30 gives #30 a body, for its evidence.
@@ -50,7 +50,7 @@ func withBody30(f *fake) { f.facts.Issues[30].Body = "Customers can't get refund
 
 const (
 	refund30 = "Refund flow|Customers can't get refunds.|refund-flow|"
-	card40   = "Card refunds|Refunds by card.|card-refunds|docs/|docs/changes/40-card-refunds/"
+	card40   = "Card refunds|Refunds by card.|card-refunds|devdocs/|devdocs/changes/40-card-refunds/"
 )
 
 // #54's spec §3.1, SP3–SP18, less its cases with no issue, which #355's BQ13
@@ -66,11 +66,11 @@ var specRows = []row{
 	{id: "SP/scope-gone", args: []string{"spec", "30", "--scope", "libs/x"}, errMsg: "unknown flag: --scope"},
 	{id: "BQ14/spec-title", args: []string{"spec", "--title", "T"}, errMsg: "unknown flag: --title"},
 	writeRow("SP3", withBody30, []string{"spec", "30"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/", text: []string{"docs/changes/30-refund-flow/", "Refund flow"}}),
-	writeRow("SP3/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "devdocs/|devdocs/changes/30-refund-flow/", text: []string{"devdocs/changes/30-refund-flow/", "Refund flow"}}),
+	writeRow("SP3/no-root-devdocs", and(withBody30, noRootDevdocs), []string{"spec", "30"},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "devdocs/|devdocs/changes/30-refund-flow/"}),
 	writeRow("SP3/open-pr", and(withBody30, func(f *fake) { f.openPR(40, "ADP-Ticket: #30") }), []string{"spec", "30"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, findings: []string{"pr-names-outside-adp"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, findings: []string{"pr-names-outside-adp"}, evidence: refund30 + "devdocs/|devdocs/changes/30-refund-flow/"}),
 	writeRow("SP4", with40, []string{"spec", "40"},
 		writeWant{target: "#40 change open specifying", evidence: card40}),
 	writeRow("SP5", and(with40, func(f *fake) { f.openPR(41, "ADP-Ticket: #40") }), []string{"spec", "40"},
@@ -94,20 +94,20 @@ var specRows = []row{
 	writeRow("SP9", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"spec", "30"},
 		writeWant{target: "#30 none open none", findings: []string{"both-labels"}, evidence: "null|null|null|null|null"}),
 	writeRow("SP10", withBody30, []string{"spec", "30", "--project-path", "libs/x"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/docs/|libs/x/docs/changes/30-refund-flow/"}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/devdocs/|libs/x/devdocs/changes/30-refund-flow/"}),
 	writeRow("SP10/cleaned", withBody30, []string{"spec", "30", "--project-path", "/libs/x/"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/docs/|libs/x/docs/changes/30-refund-flow/"}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "libs/x/devdocs/|libs/x/devdocs/changes/30-refund-flow/"}),
 	writeRow("SP11", withBody30, []string{"spec", "30", "--project-path", "libs/y"},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"docs-missing"},
-			evidence: refund30 + "libs/y/docs/|libs/y/docs/changes/30-refund-flow/", text: []string{"libs/y/docs/"}}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"devdocs-missing"},
+			evidence: refund30 + "libs/y/devdocs/|libs/y/devdocs/changes/30-refund-flow/", text: []string{"libs/y/devdocs/"}}),
 	writeRow("SP11/report", nil, []string{"spec", "11", "--project-path", "libs/y"},
 		writeWant{target: "#11 slice open ready_to_start", reports: []string{"#11 spec-adp-ticket"}, evidence: "null|null|null|null|null"}),
 	{id: "SP12/no-such", args: []string{"spec", "30", "--project-path", "no/such"}, errMsg: badProjectPath("no/such")},
-	{id: "SP12/file", args: []string{"spec", "30", "--project-path", "docs/changes/10-pay/spec.md"}, errMsg: badProjectPath("docs/changes/10-pay/spec.md")},
+	{id: "SP12/file", args: []string{"spec", "30", "--project-path", "devdocs/changes/10-pay/spec.md"}, errMsg: badProjectPath("devdocs/changes/10-pay/spec.md")},
 	writeRow("SP13", withBody30, []string{"spec", "30", "--project-path", "."},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
-	writeRow("SP13/no-root-docs", and(withBody30, noRootDocs), []string{"spec", "30", "--project-path", "."},
-		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"docs-missing"}, evidence: refund30 + "docs/|docs/changes/30-refund-flow/"}),
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, evidence: refund30 + "devdocs/|devdocs/changes/30-refund-flow/"}),
+	writeRow("SP13/no-root-devdocs", and(withBody30, noRootDevdocs), []string{"spec", "30", "--project-path", "."},
+		writeWant{target: "#30 outside open none", writes: []string{"add adp:change to #30"}, warnings: []string{"devdocs-missing"}, evidence: refund30 + "devdocs/|devdocs/changes/30-refund-flow/"}),
 	writeRow("SP15", func(f *fake) { f.facts.Issues[30].Labels = []string{"bug"}; f.facts.Issues[30].Title = "Refund flow" }, []string{"spec", "30", "--apply", "--adopt"},
 		writeWant{plan: []string{"spec", "30"}, made: []string{"add adp:change to #30"}, folderName: "30-refund-flow",
 			wrote: []string{"label #30 adp:change"}, labels: map[int][]string{30: {"bug", model.LabelChange}}}),

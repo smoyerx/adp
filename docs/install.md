@@ -133,7 +133,7 @@ adp install --claude
 
 This repository uses ADP: development work goes through GitHub issues and pull requests, with the `adp-*` skills.
 
-- Before working on code, read the root `docs/glossary.md`, and the `docs/glossary.md` of each project directory that encloses the code. Skip any that don't exist. Use their terms.
+- Before working on code, read the root `devdocs/glossary.md`, and the `devdocs/glossary.md` of each project directory that encloses the code. Skip any that don't exist. Use their terms.
 - Open every pull request with the `adp-pr` skill, unless another `adp-*` skill opens it. Never use `gh pr create`.
 - After editing a pull request's title or description, such as with `gh pr edit`, run `adp check <PR number>` and fix what it reports.
 ```
@@ -258,15 +258,16 @@ Every developer needs `gh`, logged in, and `adp` at the skills' version:
 
 ## Projects
 
-A project is a directory whose work is documented in its own `docs/`, such as `products/app1`, with its documents in `products/app1/docs/`. The repository's root is always a project, and its `docs/` also holds work that concerns the whole repository. Most repositories that hold one product need only the root.
+A project is a directory whose work is documented in its own `devdocs/`, such as `products/app1`, with its documents in `products/app1/devdocs/`. The repository's root is always a project, and its `devdocs/` also holds work that concerns the whole repository. Most repositories that hold one product need only the root.
 
-In a monorepo, decide which directories are projects, so that developers put each change's documents in the same places. A project can be at any depth, and one can sit inside another. There's nothing to configure or create: the skills ask which project a change belongs to, and create its `docs/` with its first document.
+In a monorepo, decide which directories are projects, so that developers put each change's documents in the same places. A project can be at any depth, and one can sit inside another. There's nothing to configure or create: the skills ask which project a change belongs to, and create its `devdocs/` with its first document.
 
 ## Repositories with existing documents or work
 
-- **Decision records (ADRs)** stay where they are, under their own names. New ones go in a project's `docs/adr/`, named for their ticket, such as `104-use-postgres.md`. If an existing one also starts with a bare number, `adp-abandon` may list it with the ticket that has that number, which is only a warning. When a new ADR replaces an existing one, the skill marks the old file as superseded, in its frontmatter.
-- **Folders in a `docs/changes/` whose names start with a number,** such as `2024-q1-release/`, look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
-- **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `docs/glossary.md` in their project, where the skills look for them.
+- **A `devdocs/` of your own** can be shared with ADP, which uses only `changes/`, `adr/` and `glossary.md` in it.
+- **Decision records (ADRs)** stay where they are, under their own names, or move to their project's `devdocs/adr/` if you want `adp list --adrs` to list them. New ones go in a project's `devdocs/adr/`, named for their ticket, such as `104-use-postgres.md`. If an existing one there also starts with a bare number, `adp-abandon` may list it with the ticket that has that number, which is only a warning. When a new ADR replaces an existing one, the skill marks the old file as superseded, in its frontmatter.
+- **Folders in a `devdocs/changes/` whose names start with a number,** such as `2024-q1-release/`, look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
+- **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `devdocs/glossary.md` in their project, where the skills look for them.
 - **Work already in flight** finishes the way it started. New work starts from an issue, with `adp-spec` or `adp-quickfix`.
 
 ## Upgrading

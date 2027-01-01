@@ -149,8 +149,8 @@ func TestCheckRerunsAndRulesetGates(t *testing.T) {
 func TestReaderReadsPRFilesAndHead(t *testing.T) {
 	rec := newRecorder(t)
 	files := map[string]string{
-		"contract/docs/changes/1-x/design.md":    "# Design\n\n## Slices\n",
-		`contract/docs/changes/2-a "b"/notes.md`: "notes: ü\n",
+		"contract/devdocs/changes/1-x/design.md":    "# Design\n\n## Slices\n",
+		`contract/devdocs/changes/2-a "b"/notes.md`: "notes: ü\n",
 	}
 	p, branch := newPRWithFiles(t, "files", "ADP-Ticket: none", files)
 	r := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name)
@@ -184,15 +184,15 @@ func TestReaderReadsPRFilesAndHead(t *testing.T) {
 
 // The head tree adp check reads for ADR files (#123's design): a PR's
 // headRepository names the repository to read its head from, and the trees
-// API with recursive=1 lists every file at the head, nested docs/adr/
+// API with recursive=1 lists every file at the head, nested devdocs/adr/
 // files included, and says whether it truncated the list.
 func TestReaderReadsPRHeadTree(t *testing.T) {
 	rec := newRecorder(t)
 	ctx := context.Background()
 	files := map[string]string{
-		"contract/docs/adr/1-x.md":             "---\nstatus: accepted\nsuperseded_by: null\n---\n# X\n",
-		"contract/libs/a b/docs/adr/2-y.md":    "# Y\n",
-		"contract/libs/a b/docs/adr/README.md": "# ADRs\n",
+		"contract/devdocs/adr/1-x.md":             "---\nstatus: accepted\nsuperseded_by: null\n---\n# X\n",
+		"contract/libs/a b/devdocs/adr/2-y.md":    "# Y\n",
+		"contract/libs/a b/devdocs/adr/README.md": "# ADRs\n",
 	}
 	p, _ := newPRWithFiles(t, "tree", "ADP-Ticket: none", files)
 	pr, err := github.NewReader(rec, testRepo.repo.Owner, testRepo.repo.Name).PR(ctx, p)
@@ -212,7 +212,7 @@ func TestReaderReadsPRHeadTree(t *testing.T) {
 		}
 	}
 	// Directories aren't listed: only blobs.
-	for _, dir := range []string{"contract", "contract/docs/adr", "contract/libs/a b/docs/adr"} {
+	for _, dir := range []string{"contract", "contract/devdocs/adr", "contract/libs/a b/devdocs/adr"} {
 		if slices.Contains(got, dir) {
 			t.Errorf("head tree lists the directory %s", dir)
 		}

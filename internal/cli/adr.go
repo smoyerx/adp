@@ -21,7 +21,7 @@ func newADR(src model.Source, asJSON *bool) *cobra.Command {
 		Short: "Check the ticket an ADR is recorded for, and list the ADRs named for it",
 		Long: `adp adr prints its write plan, which never has writes: it makes the adr skill's input
 decision. Given an open change ticket, or an open quickfix ticket that no PR names, it
-takes the ticket, and gives the ADRs already named for it in any docs/adr/ and, for a
+takes the ticket, and gives the ADRs already named for it in any devdocs/adr/ and, for a
 change ticket, its change folder. Any other input gives a report and its hint: no issue
 or an issue outside ADP, a slice ticket, a quickfix ticket a PR names, or a closed
 issue. Findings are listed; only both labels on the issue stop it.

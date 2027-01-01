@@ -20,8 +20,8 @@ func facts() *model.Facts {
 	f := &model.Facts{
 		Repo:   model.Repo{DefaultBranch: "main", HeadOID: "abc"},
 		Issues: map[int]*model.Issue{},
-		Paths:  []string{"docs/changes/10-pay/spec.md", "docs/changes/10-pay/design.md"},
-		Files:  map[string][]byte{"docs/changes/10-pay/design.md": []byte(design)},
+		Paths:  []string{"devdocs/changes/10-pay/spec.md", "devdocs/changes/10-pay/design.md"},
+		Files:  map[string][]byte{"devdocs/changes/10-pay/design.md": []byte(design)},
 	}
 	add := func(n int, body string, labels ...string) {
 		f.Issues[n] = &model.Issue{Number: n, State: "OPEN", Body: body, Labels: labels}
@@ -173,13 +173,13 @@ func TestCheckQuickfix(t *testing.T) {
 // no longer makes, is refused.
 func TestCheckSpec(t *testing.T) {
 	adopt := Write{Op: OpLabel, Issue: 30, Label: model.LabelChange}
-	if r := CheckSpec(Spec(facts(), 30, "docs/", false), []Write{adopt}); len(r) != 0 {
+	if r := CheckSpec(Spec(facts(), 30, "devdocs/", false), []Write{adopt}); len(r) != 0 {
 		t.Errorf("adopt refused: %+v", r)
 	}
 	if r := CheckSpec(Spec(facts(), 0, "", false), []Write{{Op: OpCreate, Title: "T"}}); len(r) != 1 || !strings.Contains(r[0].Reason, "no issue was given") {
 		t.Errorf("refusals %+v, want the create's", r)
 	}
-	if r := CheckSpec(Spec(facts(), 10, "docs/", false), []Write{{Op: OpLabel, Issue: 10, Label: model.LabelChange}}); len(r) != 1 {
+	if r := CheckSpec(Spec(facts(), 10, "devdocs/", false), []Write{{Op: OpLabel, Issue: 10, Label: model.LabelChange}}); len(r) != 1 {
 		t.Errorf("refusals %+v, want one", r)
 	}
 }
@@ -354,8 +354,8 @@ func TestImplementChangeEvidence(t *testing.T) {
 	f := facts()
 	f.Viewer = "me"
 	p := Implement(f, 11)
-	want := ChangeEvidence{Ticket: 10, Folder: "docs/changes/10-pay/", Spec: "docs/changes/10-pay/spec.md",
-		Design: "docs/changes/10-pay/design.md", SliceID: "S1", SliceTitle: "One"}
+	want := ChangeEvidence{Ticket: 10, Folder: "devdocs/changes/10-pay/", Spec: "devdocs/changes/10-pay/spec.md",
+		Design: "devdocs/changes/10-pay/design.md", SliceID: "S1", SliceTitle: "One"}
 	if p.Change == nil || *p.Change != want {
 		t.Errorf("change = %+v, want %+v", p.Change, want)
 	}
@@ -482,7 +482,7 @@ func TestBlockWriteString(t *testing.T) {
 // non-empty hint, fixed for its code.
 func TestWarningHints(t *testing.T) {
 	codes := []string{WarningAssignedToOther, WarningOpenPR, WarningUnblocksDependents,
-		WarningSpecMayOverpromise, WarningDocsMissing, WarningPlainDesignLinks, WarningIssueTemplates}
+		WarningSpecMayOverpromise, WarningDevdocsMissing, WarningPlainDesignLinks, WarningIssueTemplates}
 	if len(Warnings) != len(codes) {
 		t.Errorf("%d warnings in the catalogue, want %d", len(Warnings), len(codes))
 	}

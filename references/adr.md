@@ -31,9 +31,9 @@ Follow [the `adr` interview](interviewing.md#adr) in `interviewing.md`. Cover th
 
 ## 3. Propose the project
 
-An ADR lives in the `docs/adr/` of the project it belongs to: `<project-path>/docs/adr/`, or `docs/adr/` for the root project, which also takes a decision that is genuinely repo-wide. Propose its project yourself. Never ask a question per ADR: the path shows in the PR's diff, where the reviewer confirms or corrects it.
+An ADR lives in the `devdocs/adr/` of the project it belongs to: `<project-path>/devdocs/adr/`, or `devdocs/adr/` for the root project, which also takes a decision that is genuinely repo-wide. Propose its project yourself. Never ask a question per ADR: the path shows in the PR's diff, where the reviewer confirms or corrects it.
 
-- **For a change ticket,** the default is the change's own project. With `folder` `<project-path>/docs/changes/<name>/`, that's `<project-path>`; with `docs/changes/<name>/`, it's the root project. Propose a different project only when the decision clearly binds another one, such as a library's public API, or the whole repo. When you do, say so and why in the PR description. If `folder` is null, the change has no folder yet: propose the project the decision governs.
+- **For a change ticket,** the default is the change's own project. With `folder` `<project-path>/devdocs/changes/<name>/`, that's `<project-path>`; with `devdocs/changes/<name>/`, it's the root project. Propose a different project only when the decision clearly binds another one, such as a library's public API, or the whole repo. When you do, say so and why in the PR description. If `folder` is null, the change has no folder yet: propose the project the decision governs.
 - **For a quickfix ticket,** there's no default. Propose the project the decision governs, or the root project for a repo-wide decision.
 
 ## 4. Name it
@@ -41,7 +41,7 @@ An ADR lives in the `docs/adr/` of the project it belongs to: `<project-path>/do
 The file is `<N>-<slug>.md`, and the ADR is referred to as `ADR-<N>-<slug>`.
 
 - **The slug** is a few lowercase words, joined by hyphens, that summarize the decision, such as `idempotency-via-request-hash`.
-- **It must differ from every slug** already named for `<N>`: each entry in `adrs`, in any `<docs>/adr/`, and each ADR for `<N>` already drafted in this branch. The filesystem only stops a clash within one directory, and one ticket's ADRs can land in several projects.
+- **It must differ from every slug** already named for `<N>`: each entry in `adrs`, in any `<devdocs>/adr/`, and each ADR for `<N>` already drafted in this branch. The filesystem only stops a clash within one directory, and one ticket's ADRs can land in several projects.
 
 ## 5. Start a branch
 

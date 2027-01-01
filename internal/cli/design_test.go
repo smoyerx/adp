@@ -22,14 +22,14 @@ func designEvidence(result map[string]any) string {
 	return field("folder") + "|" + field("spec")
 }
 
-const designing10Evidence = "docs/changes/10-pay/|docs/changes/10-pay/spec.md"
+const designing10Evidence = "devdocs/changes/10-pay/|devdocs/changes/10-pay/spec.md"
 
 // #54's spec §3.3, DS1–DS9, with the extras the plan adds. Each write plan
 // is checked whole: no writes, and no reports, findings or warnings unless
 // listed.
 var designRows = []row{
 	writeRow("DS1", designing10, []string{"design", "10"},
-		writeWant{target: "#10 change open designing", evidence: designing10Evidence, text: []string{"docs/changes/10-pay/", "docs/changes/10-pay/spec.md"}}),
+		writeWant{target: "#10 change open designing", evidence: designing10Evidence, text: []string{"devdocs/changes/10-pay/", "devdocs/changes/10-pay/spec.md"}}),
 	writeRow("DS2", and(designing10, func(f *fake) { f.openPR(40, "ADP-Ticket: #10") }), []string{"design", "10"},
 		writeWant{target: "#10 change open designing", warnings: []string{"open-pr #40"}, evidence: designing10Evidence}),
 	writeRow("DS3", specifying10, []string{"design", "10"},

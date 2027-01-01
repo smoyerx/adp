@@ -59,9 +59,9 @@ func FirstCommit() fs.FS { return sub(assets, "assets") }
 // folder for #1, with its spec and a design with one slice, S1, and an ADR.
 func FixtureMain() fs.FS {
 	return laidOut(map[string]string{
-		"docs/changes/1-fixture-change/spec.md":   "spec.md",
-		"docs/changes/1-fixture-change/design.md": "design.md",
-		"docs/adr/1-fixture-decision.md":          "adr.md",
+		"devdocs/changes/1-fixture-change/spec.md":   "spec.md",
+		"devdocs/changes/1-fixture-change/design.md": "design.md",
+		"devdocs/adr/1-fixture-decision.md":          "adr.md",
 	})
 }
 

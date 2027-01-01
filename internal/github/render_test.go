@@ -89,11 +89,11 @@ func (c *restClient) RequestWithContext(_ context.Context, method, path string, 
 
 func TestRenderAnchors(t *testing.T) {
 	c := &restClient{body: `<a class="anchor" href="#s1-one">x</a>`}
-	got, err := RenderAnchors(context.Background(), c, "o", "r", "libs/my x/docs/changes/10-pay/design.md", "abc123")
+	got, err := RenderAnchors(context.Background(), c, "o", "r", "libs/my x/devdocs/changes/10-pay/design.md", "abc123")
 	if err != nil || !slices.Equal(got, []string{"s1-one"}) {
 		t.Fatalf("got %q, %v", got, err)
 	}
-	if c.method != "GET" || c.path != "repos/o/r/contents/libs/my%20x/docs/changes/10-pay/design.md?ref=abc123" {
+	if c.method != "GET" || c.path != "repos/o/r/contents/libs/my%20x/devdocs/changes/10-pay/design.md?ref=abc123" {
 		t.Errorf("sent %s %s", c.method, c.path)
 	}
 	_, err = RenderAnchors(context.Background(), &restClient{err: errors.New("HTTP 404")}, "o", "r", "d.md", "abc")

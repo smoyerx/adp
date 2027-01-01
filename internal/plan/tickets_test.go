@@ -13,7 +13,7 @@ import (
 func ticketsFacts(design string, anchors ...string) *model.Facts {
 	f := facts()
 	f.Repo.Host, f.Repo.Owner, f.Repo.Name = "github.com", "acme", "shop"
-	f.Files["docs/changes/10-pay/design.md"] = []byte(design)
+	f.Files["devdocs/changes/10-pay/design.md"] = []byte(design)
 	f.Issues[10].SubIssues = nil
 	delete(f.Issues, 11)
 	delete(f.Issues, 12)
@@ -59,8 +59,8 @@ func TestTicketsBody(t *testing.T) {
 	d := "# D\n\n## Slices\n\n### S1: One `x`\n- **Blocked by:** none\n"
 	p := Tickets(ticketsFacts(d, "d", "slices", "s1-one-x"), 10)
 	w := p.Writes[0]
-	want := "ADP-Slice: S1\n\n[Spec](https://github.com/acme/shop/blob/main/docs/changes/10-pay/spec.md) · " +
-		"[Design, S1](https://github.com/acme/shop/blob/main/docs/changes/10-pay/design.md#s1-one-x)"
+	want := "ADP-Slice: S1\n\n[Spec](https://github.com/acme/shop/blob/main/devdocs/changes/10-pay/spec.md) · " +
+		"[Design, S1](https://github.com/acme/shop/blob/main/devdocs/changes/10-pay/design.md#s1-one-x)"
 	if w.Title != "One x" || w.Body != want || w.Parent != 10 || w.Slice != "S1" || w.Label != "" {
 		t.Errorf("create %+v\nwant body %q", w, want)
 	}

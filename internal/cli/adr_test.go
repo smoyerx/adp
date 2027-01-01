@@ -37,15 +37,15 @@ func designing10(f *fake) {
 	f.facts.Paths = []string{"README.md", specPath}
 }
 
-const adr10a = "docs/adr/10-a.md"
+const adr10a = "devdocs/adr/10-a.md"
 
 // #54's spec §3.4, AD1–AD11, with the extras the plan adds. Each write plan
 // is checked whole: no writes, and no reports or findings unless listed.
 var adrRows = []row{
 	writeRow("AD1", withADR(adr10a, acceptedADR), []string{"adr", "10"},
-		writeWant{target: "#10 change open in_progress", evidence: "docs/changes/10-pay/|ADR-10-a", adrs: []string{"ADR-10-a"}}),
+		writeWant{target: "#10 change open in_progress", evidence: "devdocs/changes/10-pay/|ADR-10-a", adrs: []string{"ADR-10-a"}}),
 	writeRow("AD2/designing", designing10, []string{"adr", "10"},
-		writeWant{target: "#10 change open designing", evidence: "docs/changes/10-pay/|"}),
+		writeWant{target: "#10 change open designing", evidence: "devdocs/changes/10-pay/|"}),
 	writeRow("AD2/specifying", specifying10, []string{"adr", "10"},
 		writeWant{target: "#10 change open specifying", evidence: "-|"}),
 	writeRow("AD3", nil, []string{"adr", "20"},
@@ -69,14 +69,14 @@ var adrRows = []row{
 	writeRow("AD7/slice", func(f *fake) { f.closeIssue(11, "COMPLETED") }, []string{"adr", "11"},
 		writeWant{target: "#11 slice closed closed", reports: []string{"#11 closed-ticket"}, evidence: "null"}),
 	writeRow("AD8/K10", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"adr", "10"},
-		writeWant{target: "#10 change open none", findings: []string{"duplicate-slice-id"}, evidence: "docs/changes/10-pay/|"}),
+		writeWant{target: "#10 change open none", findings: []string{"duplicate-slice-id"}, evidence: "devdocs/changes/10-pay/|"}),
 	writeRow("AD8/S19", withDesign("D26"), []string{"adr", "10"},
-		writeWant{target: "#10 change open none", findings: []string{"open-dropped-slice"}, evidence: "docs/changes/10-pay/|"}),
+		writeWant{target: "#10 change open none", findings: []string{"open-dropped-slice"}, evidence: "devdocs/changes/10-pay/|"}),
 	writeRow("AD9", func(f *fake) { f.facts.Issues[30].Labels = []string{model.LabelChange, model.LabelQuickfix} }, []string{"adr", "30"},
 		writeWant{target: "#30 none open none", findings: []string{"both-labels"}, evidence: "null"}),
-	writeRow("AD10", and(withADR(adr10a, acceptedADR), withADR("libs/x/docs/adr/10-b.md", supersededADR), withADR("docs/adr/100-c.md", acceptedADR)),
+	writeRow("AD10", and(withADR(adr10a, acceptedADR), withADR("libs/x/devdocs/adr/10-b.md", supersededADR), withADR("devdocs/adr/100-c.md", acceptedADR)),
 		[]string{"adr", "10"},
-		writeWant{target: "#10 change open in_progress", evidence: "docs/changes/10-pay/|ADR-10-a,ADR-10-b", adrs: []string{"ADR-10-a", "ADR-10-b"}}),
+		writeWant{target: "#10 change open in_progress", evidence: "devdocs/changes/10-pay/|ADR-10-a,ADR-10-b", adrs: []string{"ADR-10-a", "ADR-10-b"}}),
 	{id: "AD11", args: []string{"adr", "10", "--apply"}, errMsg: "unknown flag: --apply"},
 	{id: "AD/5", args: []string{"adr", "5"}, errMsg: "#5 is a pull request, not an issue"},
 	{id: "AD/99", args: []string{"adr", "99"}, errMsg: "#99 isn't an issue in this repository"},

@@ -62,7 +62,7 @@ result:
       folder:
         type: "string"
         always: "true"
-        description: "The change folder, with a trailing slash, such as \"docs/changes/10-pay/\"."
+        description: "The change folder, with a trailing slash, such as \"devdocs/changes/10-pay/\"."
       spec:
         type: "string"
         always: "true"

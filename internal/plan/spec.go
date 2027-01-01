@@ -16,8 +16,8 @@ import (
 type SpecEvidence struct {
 	Title, Body string // the issue's
 	Slug        string // from the issue's title
-	Docs        string // <docs>, with a trailing slash, such as "libs/x/docs/"
-	Folder      string // <docs>changes/<N>-<slug>/
+	Devdocs     string // <devdocs>, with a trailing slash, such as "libs/x/devdocs/"
+	Folder      string // <devdocs>changes/<N>-<slug>/
 }
 
 // FolderName is a change folder's name, <N>-<slug>, from its ticket's
@@ -39,23 +39,23 @@ func ProjectPath(paths []string, project string) (string, error) {
 	return clean, nil
 }
 
-// ProjectDocs is <docs> for a project path from ProjectPath, with a trailing
+// ProjectDevdocs is <devdocs> for a project path from ProjectPath, with a trailing
 // slash.
-func ProjectDocs(project string) string {
+func ProjectDevdocs(project string) string {
 	if project == grammar.RootProject {
-		return "docs/"
+		return grammar.Devdocs + "/"
 	}
-	return project + "/docs/"
+	return project + "/" + grammar.Devdocs + "/"
 }
 
 // Spec is adp spec's write plan for issue n, or for no issue when n is 0
 // (#54's spec §2.4, #355's spec §2.6): label an issue outside ADP adp:change.
-// It never creates an issue. docs is <docs>, from ProjectDocs; it and f.Paths
+// It never creates an issue. devdocs is <devdocs>, from ProjectDevdocs; it and f.Paths
 // aren't read with no issue. hasProject is whether --project-path was given:
-// only then is a missing <docs> a warning, since with none the project isn't
+// only then is a missing <devdocs> a warning, since with none the project isn't
 // settled yet.
 // The evidence is nil when the input isn't taken.
-func Spec(f *model.Facts, n int, docs string, hasProject bool) WritePlan {
+func Spec(f *model.Facts, n int, devdocs string, hasProject bool) WritePlan {
 	p := WritePlan{Commit: f.Repo.HeadOID, Writes: []Write{}, Reports: []Report{}, Findings: []rules.Finding{}, Warnings: []Warning{}}
 	if n == 0 {
 		p.Reports = append(p.Reports, noIssue())
@@ -89,10 +89,10 @@ func Spec(f *model.Facts, n int, docs string, hasProject bool) WritePlan {
 	}
 	issue := f.Issues[n]
 	p.Spec = &SpecEvidence{Title: issue.Title, Body: issue.Body, Slug: grammar.Slug(issue.Title),
-		Docs: docs, Folder: docs + "changes/" + FolderName(n, issue.Title) + "/"}
-	if hasProject && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, docs) }) {
-		p.Warnings = append(p.Warnings, Warning{Code: WarningDocsMissing,
-			Message: fmt.Sprintf("%s doesn't exist on the default branch yet", docs), Assignees: []string{}, PRs: []int{}})
+		Devdocs: devdocs, Folder: devdocs + "changes/" + FolderName(n, issue.Title) + "/"}
+	if hasProject && !slices.ContainsFunc(f.Paths, func(x string) bool { return strings.HasPrefix(x, devdocs) }) {
+		p.Warnings = append(p.Warnings, Warning{Code: WarningDevdocsMissing,
+			Message: fmt.Sprintf("%s doesn't exist on the default branch yet", devdocs), Assignees: []string{}, PRs: []int{}})
 	}
 	if t.Status != nil && len(t.Status.OpenPRs) > 0 {
 		p.Warnings = append(p.Warnings, Warning{Code: WarningOpenPR,

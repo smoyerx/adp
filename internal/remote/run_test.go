@@ -196,7 +196,7 @@ func TestRunLiveFixtures(t *testing.T) {
 		t.Fatalf("pushed %d commits, want 5: %+v", len(cmd.commits), cmd.commits)
 	}
 	second, third := cmd.commits[1], cmd.commits[2]
-	wantMain := []string{"docs/adr/1-fixture-decision.md", "docs/changes/1-fixture-change/design.md", "docs/changes/1-fixture-change/spec.md"}
+	wantMain := []string{"devdocs/adr/1-fixture-decision.md", "devdocs/changes/1-fixture-change/design.md", "devdocs/changes/1-fixture-change/spec.md"}
 	if second.Base != "main" || second.Branch != "main" || !slices.Equal(second.Files, wantMain) {
 		t.Errorf("second commit %+v, want %q on main", second, wantMain)
 	}

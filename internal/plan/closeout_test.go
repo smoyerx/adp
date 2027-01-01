@@ -15,7 +15,7 @@ const spec = "# Spec\n\n## 4. Acceptance criteria\n\n1. It pays.\n"
 // closeoutFacts is facts() with the change's spec.md read.
 func closeoutFacts() *model.Facts {
 	f := facts()
-	f.Files["docs/changes/10-pay/spec.md"] = []byte(spec)
+	f.Files["devdocs/changes/10-pay/spec.md"] = []byte(spec)
 	return f
 }
 
@@ -63,7 +63,7 @@ func TestCloseout(t *testing.T) {
 			merged(f, 40, 11)
 		}, 10, "close #11 as completed; #10 needs-tickets"},
 		{"designing", func(f *model.Facts) {
-			f.Paths = []string{"docs/changes/10-pay/spec.md"}
+			f.Paths = []string{"devdocs/changes/10-pay/spec.md"}
 			f.Issues[10].SubIssues = nil
 			f.Issues[11].Parent, f.Issues[12].Parent = 0, 0
 			f.Issues[11].Body, f.Issues[12].Body = "", ""
@@ -98,7 +98,7 @@ func TestCloseoutEvidence(t *testing.T) {
 	if !slices.Equal(p.Writes[0].MergedPRs, []int{39, 40}) {
 		t.Errorf("merged PRs %v", p.Writes[0].MergedPRs)
 	}
-	want := Criteria{Path: "docs/changes/10-pay/spec.md", Found: true, Text: "1. It pays."}
+	want := Criteria{Path: "devdocs/changes/10-pay/spec.md", Found: true, Text: "1. It pays."}
 	if p.Criteria == nil || *p.Criteria != want {
 		t.Errorf("criteria %+v, want %+v", p.Criteria, want)
 	}
@@ -110,7 +110,7 @@ func TestCloseoutEvidence(t *testing.T) {
 		t.Errorf("comment:\n%s\nwant:\n%s", p.Writes[2].Body, comment)
 	}
 
-	f.Files["docs/changes/10-pay/spec.md"] = []byte("# Spec\n")
+	f.Files["devdocs/changes/10-pay/spec.md"] = []byte("# Spec\n")
 	if c := Closeout(f, 10, nil).Criteria; c == nil || c.Found || c.Text != "" {
 		t.Errorf("no section: criteria %+v", c)
 	}
@@ -121,7 +121,7 @@ func TestCloseoutEvidence(t *testing.T) {
 
 func TestClosingCommentRows(t *testing.T) {
 	f := closeoutFacts()
-	f.Files["docs/changes/10-pay/design.md"] = []byte(design + "\n### S3: Three\n- **Blocked by:** none\n- **Dropped:** cut\n")
+	f.Files["devdocs/changes/10-pay/design.md"] = []byte(design + "\n### S3: Three\n- **Blocked by:** none\n- **Dropped:** cut\n")
 	closed(f, 11, "COMPLETED")
 	closed(f, 12, "NOT_PLANNED")
 	p := Closeout(f, 10, nil)

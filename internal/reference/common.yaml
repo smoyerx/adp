@@ -407,7 +407,7 @@ shapes:
         items:
           type: "string"
           always: "true"
-          description: "A change folder's path, such as \"docs/changes/10-pay/\"."
+          description: "A change folder's path, such as \"devdocs/changes/10-pay/\"."
       slices:
         type: "array"
         always: "true"
@@ -463,11 +463,11 @@ shapes:
       path:
         type: "string"
         always: "true"
-        description: "The file's path on the default branch, such as \"libs/x/docs/adr/10-use-go.md\"."
+        description: "The file's path on the default branch, such as \"libs/x/devdocs/adr/10-use-go.md\"."
       project_path:
         type: "string"
         always: "true"
-        description: "The path of the project it belongs to, relative to the repository root, such as \"libs/x\", or \".\" for the root project, whose ADRs are in the root docs/adr/. `adp list --adrs <project-path>` and `adp spec --project-path <path>` take this value."
+        description: "The path of the project it belongs to, relative to the repository root, such as \"libs/x\", or \".\" for the root project, whose ADRs are in the root devdocs/adr/. `adp list --adrs <project-path>` and `adp spec --project-path <path>` take this value."
       status:
         type: "string"
         nullable: "true"

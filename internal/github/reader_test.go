@@ -390,7 +390,7 @@ func prPage(hasNext bool, cursor string, files ...string) string {
 
 func TestPRWithFilesPaging(t *testing.T) {
 	c := &fakeClient{t: t, responses: []fakeResponse{
-		{match: `"after":null`, data: prPage(true, "f1", "MODIFIED docs/changes/10-pay/design.md")},
+		{match: `"after":null`, data: prPage(true, "f1", "MODIFIED devdocs/changes/10-pay/design.md")},
 		{match: `"after":"f1"`, data: prPage(false, "", "DELETED README.md")},
 	}}
 	got, err := NewReader(c, "o", "r").PR(context.Background(), 40)
@@ -398,7 +398,7 @@ func TestPRWithFilesPaging(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := model.PR{Number: 40, State: "OPEN", Base: "main", Title: "Fix #12", Body: "ADP-Ticket: #11", HeadOID: "beef", HeadRepo: "fork/shop", Files: []model.PRFile{
-		{Path: "docs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
+		{Path: "devdocs/changes/10-pay/design.md", ChangeType: "MODIFIED"}, {Path: "README.md", ChangeType: "DELETED"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("PR = %+v, want %+v", got, want)
 	}

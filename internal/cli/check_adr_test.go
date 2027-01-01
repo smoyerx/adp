@@ -14,7 +14,7 @@ import (
 // files.
 
 // checkBaseADRs are #123's spec §3's ADRs on main.
-var checkBaseADRs = []string{"docs/adr/0001-old.md", "docs/adr/10-use-go.md", "libs/x/docs/adr/10-cache.md"}
+var checkBaseADRs = []string{"devdocs/adr/0001-old.md", "devdocs/adr/10-use-go.md", "libs/x/devdocs/adr/10-cache.md"}
 
 func (f *fake) HeadTree(_ context.Context, _ model.Repo, pr model.PR) ([]string, error) {
 	if err := f.errs["HeadTree"]; err != nil {
@@ -45,9 +45,9 @@ func (f *fake) HeadTree(_ context.Context, _ model.Repo, pr model.PR) ([]string,
 // ADR texts at #40's head.
 const (
 	validADR = "---\nstatus: accepted\nsuperseded_by: null\n---\n# Pay flow\n"
-	payFlow  = "docs/adr/10-pay-flow.md"
-	useGo    = "docs/adr/10-use-go.md"
-	oldADR   = "docs/adr/0001-old.md"
+	payFlow  = "devdocs/adr/10-pay-flow.md"
+	useGo    = "devdocs/adr/10-use-go.md"
+	oldADR   = "devdocs/adr/0001-old.md"
 )
 
 // headADR gives path the text at #40's head.
@@ -74,24 +74,24 @@ func adrCheckRows() []row {
 	}
 	return []row{
 		checkRow("X15", t10, add(payFlow), headADR(payFlow, validADR), pass()),
-		checkRow("X15/project", t10, add("libs/y/docs/adr/10-pay-flow.md"), headADR("libs/y/docs/adr/10-pay-flow.md", validADR), pass()),
+		checkRow("X15/project", t10, add("libs/y/devdocs/adr/10-pay-flow.md"), headADR("libs/y/devdocs/adr/10-pay-flow.md", validADR), pass()),
 		checkRow("X15/template-comments", t10, add(payFlow),
 			headADR(payFlow, "---\nstatus: accepted            # accepted | superseded\nsuperseded_by: null         # e.g. ADR-1-x\n---\n"), pass()),
 
-		checkRow("X16", t10, add("docs/adr/11-pay-flow.md"), headADR("docs/adr/11-pay-flow.md", validADR),
-			adrFail("docs/adr/11-pay-flow.md", prob{1, "its name isn't `<N>-<slug>.md`, with <N> the ticket the PR names, #10"})),
-		checkRow("X16/no-number", t10, add("docs/adr/pay-flow.md"), headADR("docs/adr/pay-flow.md", validADR),
-			adrFail("docs/adr/pay-flow.md", prob{1, "the ticket the PR names, #10"})),
-		checkRow("X16/leading-zero", t10, add("docs/adr/010-pay-flow.md"), headADR("docs/adr/010-pay-flow.md", validADR),
-			adrFail("docs/adr/010-pay-flow.md", prob{1, "#10"})),
+		checkRow("X16", t10, add("devdocs/adr/11-pay-flow.md"), headADR("devdocs/adr/11-pay-flow.md", validADR),
+			adrFail("devdocs/adr/11-pay-flow.md", prob{1, "its name isn't `<N>-<slug>.md`, with <N> the ticket the PR names, #10"})),
+		checkRow("X16/no-number", t10, add("devdocs/adr/pay-flow.md"), headADR("devdocs/adr/pay-flow.md", validADR),
+			adrFail("devdocs/adr/pay-flow.md", prob{1, "the ticket the PR names, #10"})),
+		checkRow("X16/leading-zero", t10, add("devdocs/adr/010-pay-flow.md"), headADR("devdocs/adr/010-pay-flow.md", validADR),
+			adrFail("devdocs/adr/010-pay-flow.md", prob{1, "#10"})),
 
-		checkRow("X17", t10, add("libs/y/docs/adr/10-cache.md"), headADR("libs/y/docs/adr/10-cache.md", validADR),
-			adrFail("libs/y/docs/adr/10-cache.md", prob{1, "its slug `cache` is also that of libs/x/docs/adr/10-cache.md, named for #10"})),
+		checkRow("X17", t10, add("libs/y/devdocs/adr/10-cache.md"), headADR("libs/y/devdocs/adr/10-cache.md", validADR),
+			adrFail("libs/y/devdocs/adr/10-cache.md", prob{1, "its slug `cache` is also that of libs/x/devdocs/adr/10-cache.md, named for #10"})),
 
-		checkRow("X18", t10, add(payFlow, "libs/y/docs/adr/10-pay-flow.md"),
-			and(headADR(payFlow, validADR), headADR("libs/y/docs/adr/10-pay-flow.md", validADR)),
-			fail([]string{"adr-invalid " + payFlow, "adr-invalid libs/y/docs/adr/10-pay-flow.md"},
-				"is also that of libs/y/docs/adr/10-pay-flow.md", "is also that of docs/adr/10-pay-flow.md")),
+		checkRow("X18", t10, add(payFlow, "libs/y/devdocs/adr/10-pay-flow.md"),
+			and(headADR(payFlow, validADR), headADR("libs/y/devdocs/adr/10-pay-flow.md", validADR)),
+			fail([]string{"adr-invalid " + payFlow, "adr-invalid libs/y/devdocs/adr/10-pay-flow.md"},
+				"is also that of libs/y/devdocs/adr/10-pay-flow.md", "is also that of devdocs/adr/10-pay-flow.md")),
 
 		checkRow("X19/no-frontmatter", t10, add(payFlow), headADR(payFlow, "# Pay flow\n"),
 			adrFail(payFlow, prob{1, "it has no frontmatter: an added ADR starts with `status: accepted` and `superseded_by: null`"})),
@@ -110,11 +110,11 @@ func adrCheckRows() []row {
 
 		checkRow("X20", "ADP-Ticket: none", add(payFlow), headADR(payFlow, validADR),
 			adrFail(payFlow, prob{1, "the PR adds an ADR, but its `ADP-Ticket:` is `none`: an ADR is named for its ticket"})),
-		checkRow("X20/and-frontmatter", "ADP-Ticket: none", add("docs/adr/pay-flow.md"), headADR("docs/adr/pay-flow.md", "# Pay flow\n"),
-			adrFail("docs/adr/pay-flow.md", prob{1, "`none`"}, prob{1, "it has no frontmatter"})),
+		checkRow("X20/and-frontmatter", "ADP-Ticket: none", add("devdocs/adr/pay-flow.md"), headADR("devdocs/adr/pay-flow.md", "# Pay flow\n"),
+			adrFail("devdocs/adr/pay-flow.md", prob{1, "`none`"}, prob{1, "it has no frontmatter"})),
 
-		checkRow("X21", "Bumps a dependency.", add("docs/adr/11-anything.md"), headADR("docs/adr/11-anything.md", "# Anything\n"), pass()),
-		checkRow("X21/invalid-field", "ADP-Ticket: #<num>", add("docs/adr/11-anything.md"), headADR("docs/adr/11-anything.md", "# Anything\n"),
+		checkRow("X21", "Bumps a dependency.", add("devdocs/adr/11-anything.md"), headADR("devdocs/adr/11-anything.md", "# Anything\n"), pass()),
+		checkRow("X21/invalid-field", "ADP-Ticket: #<num>", add("devdocs/adr/11-anything.md"), headADR("devdocs/adr/11-anything.md", "# Anything\n"),
 			fail([]string{"pr-field-invalid"})),
 
 		checkRow("X22", t10, []string{"ADDED " + payFlow, "MODIFIED " + useGo},
@@ -138,15 +138,15 @@ func adrCheckRows() []row {
 		checkRow("X26/proposed", t20, []string{"MODIFIED " + useGo}, headADR(useGo, "---\nstatus: proposed\n---\n"),
 			adrFail(useGo, prob{2, "its `status` is `proposed`, not `accepted` or `superseded`"})),
 
-		checkRow("X27", t10, []string{"RENAMED libs/x/docs/adr/10-use-go.md"},
-			and(headADR("libs/x/docs/adr/10-use-go.md", "---\nstatus: accepted\nsuperseded_by: null\n---\n# Use Go\n"),
+		checkRow("X27", t10, []string{"RENAMED libs/x/devdocs/adr/10-use-go.md"},
+			and(headADR("libs/x/devdocs/adr/10-use-go.md", "---\nstatus: accepted\nsuperseded_by: null\n---\n# Use Go\n"),
 				func(f *fake) { f.headGone = append(f.headGone, useGo) }), pass()),
 
-		checkRow("X28", t10, []string{"DELETED " + useGo, "ADDED docs/adr/README.md", "ADDED docs/notes/10-x.md"}, nil, pass()),
+		checkRow("X28", t10, []string{"DELETED " + useGo, "ADDED devdocs/adr/README.md", "ADDED devdocs/notes/10-x.md"}, nil, pass()),
 
-		checkRow("X29", t10, []string{"MODIFIED " + design10, "ADDED docs/adr/11-pay-flow.md"},
-			and(headDesign(design10, "D8"), headADR("docs/adr/11-pay-flow.md", validADR)),
-			fail([]string{"design-invalid " + design10, "adr-invalid docs/adr/11-pay-flow.md"})),
+		checkRow("X29", t10, []string{"MODIFIED " + design10, "ADDED devdocs/adr/11-pay-flow.md"},
+			and(headDesign(design10, "D8"), headADR("devdocs/adr/11-pay-flow.md", validADR)),
+			fail([]string{"design-invalid " + design10, "adr-invalid devdocs/adr/11-pay-flow.md"})),
 
 		{id: "E3/check-tree", args: []string{"check", "40"}, given: func(f *fake) {
 			f.checkPR(t10, "ADDED "+payFlow)

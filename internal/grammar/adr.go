@@ -15,21 +15,21 @@ const RootProject = "."
 
 // ADR is an ADR file on the default branch (spec §2.6.4).
 type ADR struct {
-	Path        string // e.g. "libs/x/docs/adr/10-use-go.md"
-	Dir         string // its docs/adr/ directory, with a trailing slash
-	ProjectPath string // the path above docs/, or RootProject for the root docs/adr/
+	Path        string // e.g. "libs/x/devdocs/adr/10-use-go.md"
+	Dir         string // its devdocs/adr/ directory, with a trailing slash
+	ProjectPath string // the path above devdocs/, or RootProject for the root devdocs/adr/
 	Name        string // "ADR-<N>-<slug>", or the file name without .md
 	Number      int    // <N> for a <N>-<slug>.md file; 0 otherwise
 }
 
 // ADRs finds every ADR among a tree's file paths, ordered by path: each
-// *.md file other than README.md directly in a docs/adr/ directory.
+// *.md file other than README.md directly in a devdocs/adr/ directory.
 func ADRs(paths []string) []ADR {
 	var out []ADR
 	for _, p := range paths {
 		parts := strings.Split(p, "/")
 		n := len(parts)
-		if n < 3 || parts[n-3] != "docs" || parts[n-2] != "adr" {
+		if n < 3 || parts[n-3] != Devdocs || parts[n-2] != "adr" {
 			continue
 		}
 		file := parts[n-1]

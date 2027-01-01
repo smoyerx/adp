@@ -29,7 +29,7 @@ func changeSummary(v any) string {
 	return fmt.Sprintf("#%d %s %s %s %s %s", int(m["ticket"].(float64)), m["folder"], m["spec"], m["design"], slice["id"], slice["title"])
 }
 
-const changeC = "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S1 Walking skeleton — one card payment end to end"
+const changeC = "#10 devdocs/changes/10-pay/ devdocs/changes/10-pay/spec.md devdocs/changes/10-pay/design.md S1 Walking skeleton — one card payment end to end"
 
 // issueText is a write plan's issue text as "title|body", each "null" when
 // it's null and "missing" when it's absent.
@@ -94,7 +94,7 @@ var implementRows = []row{
 			warnings: []string{"open-pr #40"}, change: changeC}),
 	writeRow("I5", nil, []string{"implement", "12"},
 		writeWant{target: "#12 slice open blocked", reports: []string{"#12 blocked"},
-			change: "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S2 Declined cards show an error"}),
+			change: "#10 devdocs/changes/10-pay/ devdocs/changes/10-pay/spec.md devdocs/changes/10-pay/design.md S2 Declined cards show an error"}),
 	writeRow("I6", nil, []string{"implement", "10"},
 		writeWant{target: "#10 change open in_progress", reports: []string{"#10 change-ticket"}, change: "null"}),
 	writeRow("I7", func(f *fake) { f.closeIssue(11, "COMPLETED") }, []string{"implement", "11"},
@@ -112,7 +112,7 @@ var implementRows = []row{
 		writeWant{target: "#20 quickfix closed closed", reports: []string{"#20 closed-ticket"}, change: "null", issueText: "null|null"}),
 	writeRow("I15/blocked", nil, []string{"implement", "12"},
 		writeWant{target: "#12 slice open blocked", reports: []string{"#12 blocked"},
-			change: "#10 docs/changes/10-pay/ docs/changes/10-pay/spec.md docs/changes/10-pay/design.md S2 Declined cards show an error", issueText: "null|null"}),
+			change: "#10 devdocs/changes/10-pay/ devdocs/changes/10-pay/spec.md devdocs/changes/10-pay/design.md S2 Declined cards show an error", issueText: "null|null"}),
 	writeRow("I15/change", nil, []string{"implement", "10"},
 		writeWant{target: "#10 change open in_progress", reports: []string{"#10 change-ticket"}, change: "null", issueText: "null|null"}),
 	writeRow("I15/finding", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"implement", "11"},

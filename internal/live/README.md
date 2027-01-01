@@ -14,7 +14,7 @@ The run's setup creates them with its write token, before the tests run, so ever
 1. `#1`, labeled `adp:change`: the change ticket;
 2. `#2`, a sub-issue of `#1` whose body is `ADP-Slice: S1`, unassigned: its slice ticket, Ready to start, so `adp implement 2` plans an assign, for W2;
 3. `#3`, labeled `adp:quickfix`: a quickfix ticket;
-4. a second commit on `main`, with `docs/changes/1-fixture-change/`'s `spec.md` and `design.md`, whose one slice, `S1`, is blocked by none, and the ADR `docs/adr/1-fixture-decision.md`. The default branch's head then has a parent;
+4. a second commit on `main`, with `devdocs/changes/1-fixture-change/`'s `spec.md` and `design.md`, whose one slice, `S1`, is blocked by none, and the ADR `devdocs/adr/1-fixture-decision.md`. The default branch's head then has a parent;
 5. after the ruleset, an open PR from the branch `adp-live-fixture`, whose description is `ADP-Ticket: #3`, for `adp check`;
 6. an open pre-ADP PR, for `adp pass-old-prs`, whose description has no `ADP-Ticket:` line, from the branch `adp-live-old-pr` into `adp-live-before-adp`. Those branches have a history of their own, with no ADP skills and no workflow. The PR isn't into `main`, since GitHub would run `main`'s stub `adp-check` on it, which would fail.
 

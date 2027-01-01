@@ -262,7 +262,7 @@ func TestPointsAway(t *testing.T) {
 		{"See the description Above.", true},
 		{`The issue, as "list <N>" gives it.`, true},
 		{`For "tickets <N>", the slice.`, true},
-		{"The path that holds docs/, such as libs/x.", false},
+		{"The path that holds devdocs/, such as libs/x.", false},
 	} {
 		if got := pointsAway(c.description, commands) != ""; got != c.points {
 			t.Errorf("%q: points away %v, want %v", c.description, got, c.points)

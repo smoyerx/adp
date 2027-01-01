@@ -212,7 +212,7 @@ func design(name string) []byte {
 	return data
 }
 
-const designPath = "docs/changes/10-pay/design.md"
+const designPath = "devdocs/changes/10-pay/design.md"
 
 // base builds spec §3's base state.
 func base() *fake {
@@ -220,8 +220,8 @@ func base() *fake {
 		facts: &model.Facts{
 			Repo:   model.Repo{Host: "github.com", Owner: "acme", Name: "shop", DefaultBranch: "main", HeadOID: "0123abcd"},
 			Issues: map[int]*model.Issue{},
-			// libs/x/docs/ exists, and libs/y/ with no docs/ (#54's spec §3).
-			Paths: []string{"README.md", "docs/changes/10-pay/spec.md", designPath, "libs/x/docs/glossary.md", "libs/y/main.go"},
+			// libs/x/devdocs/ exists, and libs/y/ with no devdocs/ (#54's spec §3).
+			Paths: []string{"README.md", "devdocs/changes/10-pay/spec.md", designPath, "libs/x/devdocs/glossary.md", "libs/y/main.go"},
 			Files: map[string][]byte{designPath: design("D1")},
 		},
 		prs:       map[int]bool{5: true},
@@ -317,7 +317,7 @@ func and(given ...func(*fake)) func(*fake) {
 	}
 }
 
-// moveFolder replaces docs/changes/10-pay/ with the given folders.
+// moveFolder replaces devdocs/changes/10-pay/ with the given folders.
 func (f *fake) moveFolder(to ...string) {
 	paths := []string{"README.md"}
 	for _, d := range to {
@@ -327,7 +327,7 @@ func (f *fake) moveFolder(to ...string) {
 	f.facts.Paths = paths
 }
 
-// withDesign makes docs/changes/10-pay/design.md a D row's design.
+// withDesign makes devdocs/changes/10-pay/design.md a D row's design.
 func withDesign(name string) func(*fake) {
 	return func(f *fake) { f.facts.Files[designPath] = design(name) }
 }
@@ -604,7 +604,7 @@ func overviewSummary(result map[string]any) []string {
 
 // The base state's overview, as overviewSummary gives it.
 var baseOverview = []string{
-	"change #10 docs/changes/10-pay/ in_progress",
+	"change #10 devdocs/changes/10-pay/ in_progress",
 	"  S1 #11 ready_to_start",
 	"  S2 #12 blocked S1",
 	"quickfix #20 ready_to_start",
@@ -680,7 +680,7 @@ func invalidRow(id, design string, probs ...prob) row {
 }
 
 // k1Result is adp list 10's result in the base state.
-const k1Result = `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": ` + baseTickets + `, "folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
+const k1Result = `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": ` + baseTickets + `, "folder": "devdocs/changes/10-pay/", "status": ` + inProgress + `, "findings": [], "slices": [
 	{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
 	{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}], "adrs": []}`
 
@@ -699,7 +699,7 @@ var (
 
 var rows = []row{
 	{id: "K1", args: []string{"list", "10"},
-		text: []string{"#10: change ticket", "title: Card payments", "folder: docs/changes/10-pay/",
+		text: []string{"#10: change ticket", "title: Card payments", "folder: devdocs/changes/10-pay/",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none",
 			"S2 #12: Declined cards show an error; blocked by: S1"},
 		result: k1Result},
@@ -714,40 +714,40 @@ var rows = []row{
 		result: `{"number": 30, "title": "Refund flow", "kind": "outside", "state": "open", "status": null, "findings": []}`},
 	{id: "K15", args: []string{"list", "10"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 10) },
-		text:   []string{"#10: change ticket", "folder: docs/changes/10-pay/"},
+		text:   []string{"#10: change ticket", "folder: devdocs/changes/10-pay/"},
 		result: k1Result},
 	{id: "K16", args: []string{"list", "20"},
 		given:  func(f *fake) { f.issue(40, ""); f.link(40, 20) },
 		text:   []string{"#20: quickfix ticket"},
 		result: `{"number": 20, "title": "Fix the receipt's rounding", "kind": "quickfix", "state": "open", "prs": ` + noPRs + `, "status": ` + readyToStart + `, "findings": [], "adrs": []}`},
 	{id: "C1", args: []string{"list", "10"},
-		given:  func(f *fake) { f.moveFolder("products/app1/docs/changes/10-pay/") },
-		text:   []string{"folder: products/app1/docs/changes/10-pay/"},
-		result: strings.Replace(k1Result, `"docs/changes/10-pay/"`, `"products/app1/docs/changes/10-pay/"`, 1)},
+		given:  func(f *fake) { f.moveFolder("products/app1/devdocs/changes/10-pay/") },
+		text:   []string{"folder: products/app1/devdocs/changes/10-pay/"},
+		result: strings.Replace(k1Result, `"devdocs/changes/10-pay/"`, `"products/app1/devdocs/changes/10-pay/"`, 1)},
 	{id: "C6", args: []string{"list", "10"},
-		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/010-pay/") }),
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("devdocs/changes/010-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C7", args: []string{"list", "10"},
-		given:  and(noSubIssues, func(f *fake) { f.moveFolder("docs/changes/10-/", "docs/changes/10/") }),
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("devdocs/changes/10-/", "devdocs/changes/10/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C8", args: []string{"list", "10"},
-		given:  and(noSubIssues, func(f *fake) { f.moveFolder("Docs/changes/10-pay/") }),
+		given:  and(noSubIssues, func(f *fake) { f.moveFolder("Devdocs/changes/10-pay/") }),
 		text:   []string{"folder: none", "status: Specifying"},
 		result: noFolderResult},
 	{id: "C3", args: []string{"list", "10"},
-		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }),
+		given:  and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"devdocs/changes/10-pay/spec.md"} }),
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
+		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "devdocs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	{id: "C15", args: []string{"list", "10"},
 		given: func(f *fake) {
 			noSubIssues(f)
-			f.facts.Paths = []string{"docs/changes/10-pay/Design.md", "docs/changes/10-pay/spec.md"}
-			f.facts.Files["docs/changes/10-pay/Design.md"] = design("D1")
+			f.facts.Paths = []string{"devdocs/changes/10-pay/Design.md", "devdocs/changes/10-pay/spec.md"}
+			f.facts.Files["devdocs/changes/10-pay/Design.md"] = design("D1")
 		},
 		text:   []string{"status: Designing", "slices: none; the folder has no design.md"},
-		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "docs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
+		result: `{"number": 10, "title": "Card payments", "kind": "change", "state": "open", "prs": ` + noPRs + `, "tickets": [], "folder": "devdocs/changes/10-pay/", "status": ` + designing + `, "slices": null, "findings": [], "adrs": []}`},
 	statusRow("C2", func(f *fake) { noSubIssues(f); f.facts.Paths = []string{"README.md"} }, 10,
 		map[string]string{"status": "specifying"}, "status: Specifying"),
 	statusRow("C13", func(f *fake) {
@@ -934,7 +934,7 @@ var rows = []row{
 	findingRow("K12", func(f *fake) { f.facts.Issues[10].Labels = nil }, 11,
 		[]string{"stray-slice-line i:11"}, map[string]string{"status": "none"}),
 	findingRow("K13", func(f *fake) { f.facts.Issues[10].Labels = nil }, 10,
-		[]string{"folder-issue-not-change i:10 f:docs/changes/10-pay/"}, map[string]string{"status": "none"}),
+		[]string{"folder-issue-not-change i:10 f:devdocs/changes/10-pay/"}, map[string]string{"status": "none"}),
 	findingRow("K14", func(f *fake) { f.link(10, 20) }, 10,
 		[]string{"not-a-slice-ticket i:20 c:10 q:20"}, map[string]string{"status": "none"}, "labeled"),
 	findingRow("K14/quickfix", func(f *fake) { f.link(10, 20) }, 20,
@@ -944,13 +944,13 @@ var rows = []row{
 	findingRow("K17/10", func(f *fake) { f.issue(50, "", model.LabelChange); f.link(50, 10) }, 10,
 		[]string{"not-a-slice-ticket i:10 c:10 c:50"}, map[string]string{"status": "none", "S1": "none"}),
 	findingRow("C4", func(f *fake) { f.facts.Paths = []string{designPath} }, 10,
-		[]string{"folder-without-spec f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
-	findingRow("C5", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/docs/changes/10-other/spec.md") }, 10,
-		[]string{"folder-number-reused f:docs/changes/10-pay/ f:libs/x/docs/changes/10-other/ c:10"}, map[string]string{"status": "none"}),
-	findingRow("C11", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/30-x/spec.md") }, 30,
-		[]string{"folder-issue-not-change i:30 f:docs/changes/30-x/"}, map[string]string{"status": "none"}),
-	findingRow("C12", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/20-x/spec.md") }, 20,
-		[]string{"folder-issue-not-change i:20 f:docs/changes/20-x/ q:20"}, map[string]string{"status": "none"}),
+		[]string{"folder-without-spec f:devdocs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
+	findingRow("C5", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/devdocs/changes/10-other/spec.md") }, 10,
+		[]string{"folder-number-reused f:devdocs/changes/10-pay/ f:libs/x/devdocs/changes/10-other/ c:10"}, map[string]string{"status": "none"}),
+	findingRow("C11", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "devdocs/changes/30-x/spec.md") }, 30,
+		[]string{"folder-issue-not-change i:30 f:devdocs/changes/30-x/"}, map[string]string{"status": "none"}),
+	findingRow("C12", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "devdocs/changes/20-x/spec.md") }, 20,
+		[]string{"folder-issue-not-change i:20 f:devdocs/changes/20-x/ q:20"}, map[string]string{"status": "none"}),
 	findingRow("S17", func(f *fake) { f.closeIssue(10, "COMPLETED") }, 10,
 		[]string{"open-slice-under-closed-change i:11 c:10", "open-slice-under-closed-change i:12 c:10"},
 		map[string]string{"status": "none", "S1": "none"}),
@@ -958,9 +958,9 @@ var rows = []row{
 		[]string{"open-dropped-slice i:12 s:S2 c:10"}, map[string]string{"status": "none", "S1": "none"}),
 	findingRow("S20", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S9" }, 10,
 		[]string{"unknown-slice i:12 s:S9 c:10"}, map[string]string{"status": "none"}),
-	findingRow("S21", func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }, 10,
+	findingRow("S21", func(f *fake) { f.facts.Paths = []string{"devdocs/changes/10-pay/spec.md"} }, 10,
 		[]string{"unknown-slice i:11 s:S1 c:10", "unknown-slice i:12 s:S2 c:10"}, map[string]string{"status": "none"}, "no design.md"),
-	findingRow("S21/slice-ticket", func(f *fake) { f.facts.Paths = []string{"docs/changes/10-pay/spec.md"} }, 11,
+	findingRow("S21/slice-ticket", func(f *fake) { f.facts.Paths = []string{"devdocs/changes/10-pay/spec.md"} }, 11,
 		[]string{"unknown-slice i:11 s:S1 c:10", "unknown-slice i:12 s:S2 c:10"}, map[string]string{"status": "none", "change_status": "none"}),
 	findingRow("S22", func(f *fake) {
 		noSubIssues(f)
@@ -969,9 +969,9 @@ var rows = []row{
 		f.link(10, 13)
 	}, 10, []string{"not-a-slice-ticket i:13 c:10"}, map[string]string{"status": "none"}, "no `ADP-Slice:` line"),
 	findingRow("S23", withDesign("D19"), 10,
-		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
+		[]string{"design-invalid f:devdocs/changes/10-pay/ c:10"}, map[string]string{"status": "none"}),
 	findingRow("S23/slice-ticket", withDesign("D19"), 12,
-		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}, map[string]string{"status": "none", "change_status": "none"}),
+		[]string{"design-invalid f:devdocs/changes/10-pay/ c:10"}, map[string]string{"status": "none", "change_status": "none"}),
 	findingRow("P2", func(f *fake) { f.openPR(40, "ADP-Ticket: #110") }, 11,
 		nil, map[string]string{"status": "ready_to_start"}),
 	findingRow("P11", func(f *fake) { f.openPR(40, "ADP-Ticket: #30") }, 30,
@@ -1037,11 +1037,11 @@ var rows = []row{
 
 	// The overview and --changes, spec §3.8.
 	{id: "L1", args: []string{"list"}, overview: baseOverview, findings: []string{},
-		text: []string{"changes:", "#10: Card payments; folder: docs/changes/10-pay/; status: In progress",
+		text: []string{"changes:", "#10: Card payments; folder: devdocs/changes/10-pay/; status: In progress",
 			"S1 #11: Walking skeleton — one card payment end to end; blocked by: none; status: Ready to start",
 			"S2 #12: Declined cards show an error; blocked by: S1; status: Blocked by S1",
 			"quickfixes:", "#20: Fix the receipt's rounding; status: Ready to start", "needs attention: nothing"}},
-	{id: "L1/titles", args: []string{"list"}, result: `{"changes": [{"number": 10, "title": "Card payments", "folder": "docs/changes/10-pay/",
+	{id: "L1/titles", args: []string{"list"}, result: `{"changes": [{"number": 10, "title": "Card payments", "folder": "devdocs/changes/10-pay/",
 		"status": ` + inProgress + `, "slices": [
 		{"id": "S1", "title": "Walking skeleton — one card payment end to end", "blocked_by": [], "dropped": null, "ticket": 11, "status": ` + readyToStart + `},
 		{"id": "S2", "title": "Declined cards show an error", "blocked_by": ["S1"], "dropped": null, "ticket": 12, "status": ` + blockedByS1 + `}]}],
@@ -1050,12 +1050,12 @@ var rows = []row{
 	prRow("L2", "ADP-Ticket: #<num>", []string{"pr-field-invalid p:40"}),
 	overviewRow("L3", func(f *fake) { f.facts.Issues[30].Body = "ADP-Slice: S3" }, nil, baseOverview, nil),
 	{id: "L4", args: []string{"list", "--changes"},
-		overview: []string{"change #10 docs/changes/10-pay/ in_progress"},
-		text:     []string{"#10: Card payments; folder: docs/changes/10-pay/; status: In progress"}},
+		overview: []string{"change #10 devdocs/changes/10-pay/ in_progress"},
+		text:     []string{"#10: Card payments; folder: devdocs/changes/10-pay/; status: In progress"}},
 	{id: "L4/titles", args: []string{"list", "--changes"}, result: `{"changes": [{"number": 10, "title": "Card payments",
-		"folder": "docs/changes/10-pay/", "status": ` + inProgress + `, "findings": []}]}`},
+		"folder": "devdocs/changes/10-pay/", "status": ` + inProgress + `, "findings": []}]}`},
 	overviewRow("L5", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S1" }, []string{"--changes"},
-		[]string{"change #10 docs/changes/10-pay/ none", "  duplicate-slice-id i:11 i:12 s:S1 c:10"}, nil),
+		[]string{"change #10 devdocs/changes/10-pay/ none", "  duplicate-slice-id i:11 i:12 s:S1 c:10"}, nil),
 	overviewRow("L6", func(f *fake) { f.closeIssue(10, "COMPLETED") }, nil,
 		[]string{"quickfix #20 ready_to_start"},
 		[]string{"open-slice-under-closed-change i:11 c:10", "open-slice-under-closed-change i:12 c:10"}),
@@ -1068,7 +1068,7 @@ var rows = []row{
 		f.openPR(44, "ADP-Ticket: #20")
 		f.mergedPR(45, 20)
 	}, nil, []string{
-		"change #10 docs/changes/10-pay/ in_progress open #42 merged #43",
+		"change #10 devdocs/changes/10-pay/ in_progress open #42 merged #43",
 		"  S1 #11 in_progress open #40 merged #41",
 		"  S2 #12 blocked S1",
 		"quickfix #20 in_progress open #44 merged #45",
@@ -1077,22 +1077,22 @@ var rows = []row{
 		f.facts.Issues[12].Body = "ADP-Slice: S1"
 		f.closeIssue(20, "COMPLETED")
 		f.openPR(40, "ADP-Ticket: #20")
-	}, nil, []string{"change #10 docs/changes/10-pay/ none", "  S1 - none", "  S2 - none"},
+	}, nil, []string{"change #10 devdocs/changes/10-pay/ none", "  S1 - none", "  S2 - none"},
 		[]string{"duplicate-slice-id i:11 i:12 s:S1 c:10", "pr-names-closed i:20 p:40 q:20"}),
 	overviewRow("L4/evidence", func(f *fake) { f.openPR(42, "ADP-Ticket: #10"); f.mergedPR(43, 10) }, []string{"--changes"},
-		[]string{"change #10 docs/changes/10-pay/ in_progress open #42 merged #43"}, nil),
+		[]string{"change #10 devdocs/changes/10-pay/ in_progress open #42 merged #43"}, nil),
 	overviewRow("L5/subjects", func(f *fake) { f.link(10, 20); f.openPROn(40, "release-1", "ADP-Ticket: #11") }, []string{"--changes"},
-		[]string{"change #10 docs/changes/10-pay/ none", "  not-a-slice-ticket i:20 c:10 q:20", "  pr-off-branch p:40 c:10"}, nil),
+		[]string{"change #10 devdocs/changes/10-pay/ none", "  not-a-slice-ticket i:20 c:10 q:20", "  pr-off-branch p:40 c:10"}, nil),
 	// An overview and --changes with design-invalid, for its problems.
 	overviewRow("L1/design-invalid", withDesign("D19"), nil,
-		[]string{"change #10 docs/changes/10-pay/ none", "quickfix #20 ready_to_start"},
-		[]string{"design-invalid f:docs/changes/10-pay/ c:10"}),
+		[]string{"change #10 devdocs/changes/10-pay/ none", "quickfix #20 ready_to_start"},
+		[]string{"design-invalid f:devdocs/changes/10-pay/ c:10"}),
 	overviewRow("L4/design-invalid", withDesign("D19"), []string{"--changes"},
-		[]string{"change #10 docs/changes/10-pay/ none", "  design-invalid f:docs/changes/10-pay/ c:10"}, nil),
-	overviewRow("C9", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/99-x/spec.md") }, nil,
-		baseOverview, []string{"folder-number-not-issue f:docs/changes/99-x/"}, "#99"),
-	overviewRow("C10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "docs/changes/5-x/spec.md") }, nil,
-		baseOverview, []string{"folder-number-not-issue f:docs/changes/5-x/"}, "#5"),
+		[]string{"change #10 devdocs/changes/10-pay/ none", "  design-invalid f:devdocs/changes/10-pay/ c:10"}, nil),
+	overviewRow("C9", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "devdocs/changes/99-x/spec.md") }, nil,
+		baseOverview, []string{"folder-number-not-issue f:devdocs/changes/99-x/"}, "#99"),
+	overviewRow("C10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "devdocs/changes/5-x/spec.md") }, nil,
+		baseOverview, []string{"folder-number-not-issue f:devdocs/changes/5-x/"}, "#5"),
 	prRow("P2/overview", "ADP-Ticket: #110", []string{"pr-names-non-issue p:40"}, "#110"),
 	prRow("P3", "Fixes a typo.", nil),
 	prRow("P4", "ADP-Ticket: none", nil),
@@ -1120,35 +1120,35 @@ var rows = []row{
 		given:  func(f *fake) { f.errs["Issues"] = &github.FeatureError{Feature: "sub-issues"} },
 		errMsg: "this GitHub host doesn't support sub-issues"},
 	// ADRs, spec §3.7.
-	adrsRow("A1", withADR("docs/adr/10-use-go.md", acceptedADR), []string{"--adrs"}, "ADR-10-use-go|.|accepted|-"),
-	adrsRow("A2", withADR("products/app1/docs/adr/10-x.md", supersededADR), []string{"--adrs"},
+	adrsRow("A1", withADR("devdocs/adr/10-use-go.md", acceptedADR), []string{"--adrs"}, "ADR-10-use-go|.|accepted|-"),
+	adrsRow("A2", withADR("products/app1/devdocs/adr/10-x.md", supersededADR), []string{"--adrs"},
 		"ADR-10-x|products/app1|superseded|ADR-12-y"),
-	adrsRow("A3", withADR("docs/adr/use-x.md", acceptedADR), []string{"--adrs"}, "use-x|.|accepted|-"),
-	adrsRow("A4/no-frontmatter", withADR("docs/adr/10-x.md", "# X\n\nstatus: accepted\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
-	adrsRow("A4/unparseable", withADR("docs/adr/10-x.md", "---\nstatus: [accepted\n---\n# X\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
-	adrsRow("A4/proposed", withADR("docs/adr/10-x.md", "---\nstatus: proposed\nsuperseded_by: null\n---\n# X\n"), []string{"--adrs"},
+	adrsRow("A3", withADR("devdocs/adr/use-x.md", acceptedADR), []string{"--adrs"}, "use-x|.|accepted|-"),
+	adrsRow("A4/no-frontmatter", withADR("devdocs/adr/10-x.md", "# X\n\nstatus: accepted\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
+	adrsRow("A4/unparseable", withADR("devdocs/adr/10-x.md", "---\nstatus: [accepted\n---\n# X\n"), []string{"--adrs"}, "ADR-10-x|.|-|-"),
+	adrsRow("A4/proposed", withADR("devdocs/adr/10-x.md", "---\nstatus: proposed\nsuperseded_by: null\n---\n# X\n"), []string{"--adrs"},
 		"ADR-10-x|.|-|-"),
-	adrsRow("A5", and(withADR("docs/adr/README.md", "# ADRs\n"), withADR("docs/adr/10-a.md", acceptedADR)), []string{"--adrs"},
+	adrsRow("A5", and(withADR("devdocs/adr/README.md", "# ADRs\n"), withADR("devdocs/adr/10-a.md", acceptedADR)), []string{"--adrs"},
 		"ADR-10-a|.|accepted|-"),
-	adrsRow("A6", withADR("docs/adr/old/10-x.md", acceptedADR), []string{"--adrs"}),
-	adrsRow("A7", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
+	adrsRow("A6", withADR("devdocs/adr/old/10-x.md", acceptedADR), []string{"--adrs"}),
+	adrsRow("A7", and(withADR("products/app1/devdocs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/devdocs/adr/11-y.md", acceptedADR)),
 		[]string{"--adrs", "products/app1"}, "ADR-10-x|products/app1|accepted|-"),
-	adrsRow("A7/trailing-slash", and(withADR("products/app1/docs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/docs/adr/11-y.md", acceptedADR)),
+	adrsRow("A7/trailing-slash", and(withADR("products/app1/devdocs/adr/10-x.md", acceptedADR), withADR("products/app1/sub/devdocs/adr/11-y.md", acceptedADR)),
 		[]string{"--adrs", "products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
-	adrsRow("A7/cleaned", withADR("products/app1/docs/adr/10-x.md", acceptedADR), []string{"--adrs", "/products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
-	adrsRow("A7/order", and(withADR("libs/x/docs/adr/2-b.md", acceptedADR), withADR("docs/adr/use-x.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)),
+	adrsRow("A7/cleaned", withADR("products/app1/devdocs/adr/10-x.md", acceptedADR), []string{"--adrs", "/products/app1/"}, "ADR-10-x|products/app1|accepted|-"),
+	adrsRow("A7/order", and(withADR("libs/x/devdocs/adr/2-b.md", acceptedADR), withADR("devdocs/adr/use-x.md", acceptedADR), withADR("devdocs/adr/10-a.md", acceptedADR)),
 		[]string{"--adrs"}, "ADR-10-a|.|accepted|-", "use-x|.|accepted|-", "ADR-2-b|libs/x|accepted|-"),
-	adrsRow("A8", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/11-b.md", acceptedADR)),
+	adrsRow("A8", and(withADR("devdocs/adr/10-a.md", acceptedADR), withADR("libs/x/devdocs/adr/11-b.md", acceptedADR)),
 		[]string{"--adrs", "."}, "ADR-10-a|.|accepted|-"),
 	{id: "A9", args: []string{"list", "--adrs", "no/such"}, errMsg: badProjectPath("no/such")},
 	{id: "A9/file", args: []string{"list", "--adrs", "README.md"}, errMsg: badProjectPath("README.md")},
 	adrsRow("A10", func(f *fake) { f.facts.Paths = append(f.facts.Paths, "libs/x/main.go") }, []string{"--adrs", "libs/x"}),
-	adrsRow("A11", and(withADR("docs/adr/10-a.md", acceptedADR), withADR("libs/x/docs/adr/10-b.md", supersededADR), withADR("docs/adr/100-c.md", acceptedADR)),
+	adrsRow("A11", and(withADR("devdocs/adr/10-a.md", acceptedADR), withADR("libs/x/devdocs/adr/10-b.md", supersededADR), withADR("devdocs/adr/100-c.md", acceptedADR)),
 		[]string{"10"}, "ADR-10-a|.|accepted|-", "ADR-10-b|libs/x|superseded|ADR-12-y"),
-	adrsRow("A11/quickfix", and(withADR("docs/adr/20-q.md", acceptedADR), withADR("docs/adr/10-a.md", acceptedADR)), []string{"20"},
+	adrsRow("A11/quickfix", and(withADR("devdocs/adr/20-q.md", acceptedADR), withADR("devdocs/adr/10-a.md", acceptedADR)), []string{"20"},
 		"ADR-20-q|.|accepted|-"),
-	{id: "A11/slice-ticket", args: []string{"list", "11"}, given: withADR("docs/adr/11-a.md", acceptedADR), noADRs: true},
-	{id: "A11/outside", args: []string{"list", "30"}, given: withADR("docs/adr/30-a.md", acceptedADR), noADRs: true},
+	{id: "A11/slice-ticket", args: []string{"list", "11"}, given: withADR("devdocs/adr/11-a.md", acceptedADR), noADRs: true},
+	{id: "A11/outside", args: []string{"list", "30"}, given: withADR("devdocs/adr/30-a.md", acceptedADR), noADRs: true},
 	{id: "E8/adrs-with-changes", args: []string{"list", "--adrs", "--changes"}, errMsg: "--adrs and --changes can't be used together"},
 	{id: "E8/adrs-two-project-paths", args: []string{"list", "--adrs", "a", "b"}, errMsg: "adp list --adrs takes at most one project path"},
 	{id: "E8/two-numbers", args: []string{"list", "10", "11"}, errMsg: "takes at most one issue number"},
@@ -1398,7 +1398,7 @@ func checkDesignResult(t *testing.T, result map[string]any, slices []string, pro
 	}
 	f := findings[0].(map[string]any)
 	want := map[string]any{"code": "design-invalid", "message": designPath + " doesn't fit the slice format",
-		"folders": []any{"docs/changes/10-pay/"}, "changes": []any{float64(10)}}
+		"folders": []any{"devdocs/changes/10-pay/"}, "changes": []any{float64(10)}}
 	for k, v := range want {
 		if !reflect.DeepEqual(f[k], v) {
 			t.Errorf("finding %s = %v, want %v", k, f[k], v)

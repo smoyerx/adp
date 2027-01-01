@@ -5,10 +5,10 @@ import (
 	"testing"
 )
 
-// #1's spec A11: the ADRs named for #10 are 10-*.md in any docs/adr/, and
+// #1's spec A11: the ADRs named for #10 are 10-*.md in any devdocs/adr/, and
 // not 100-*.md.
 func TestNamedFor(t *testing.T) {
-	paths := []string{"docs/adr/10-a.md", "libs/x/docs/adr/10-b.md", "docs/adr/100-c.md", "docs/adr/README.md", "docs/changes/10-pay/spec.md"}
+	paths := []string{"devdocs/adr/10-a.md", "libs/x/devdocs/adr/10-b.md", "devdocs/adr/100-c.md", "devdocs/adr/README.md", "devdocs/changes/10-pay/spec.md"}
 	var got []string
 	for _, a := range NamedFor(paths, 10) {
 		got = append(got, a.Name)

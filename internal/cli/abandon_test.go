@@ -3,9 +3,9 @@ package cli
 import "fmt"
 
 // abandonRow is a write row in #32's spec §3's base state for abandon:
-// docs/adr/10-a.md exists.
+// devdocs/adr/10-a.md exists.
 func abandonRow(id string, given func(*fake), args []string, w writeWant) row {
-	return writeRow(id, and(withADR("docs/adr/10-a.md", acceptedADR), orNothing(given)), args, w)
+	return writeRow(id, and(withADR("devdocs/adr/10-a.md", acceptedADR), orNothing(given)), args, w)
 }
 
 // stopSummary is a stop as "#N code #PR…".
@@ -74,7 +74,7 @@ var abandonRows = []row{
 		writeWant{target: "#20 quickfix closed closed", reports: []string{"#20 nothing-to-abandon"}}),
 	abandonRow("AB6/10", func(f *fake) { closeAll(f, "COMPLETED") }, []string{"abandon", "10"},
 		writeWant{target: "#10 change closed closed", reports: []string{"#10 nothing-to-abandon"}}),
-	abandonRow("AB7", and(withADR("docs/adr/20-x.md", acceptedADR), func(f *fake) { f.mergedPR(41, 20) }), []string{"abandon", "20"},
+	abandonRow("AB7", and(withADR("devdocs/adr/20-x.md", acceptedADR), func(f *fake) { f.mergedPR(41, 20) }), []string{"abandon", "20"},
 		writeWant{target: "#20 quickfix open ready_to_close", writes: []string{"close #20 as not planned"}, mergedPRs: map[int][]int{20: {41}},
 			merged: []string{"#20 open #41"}, adrs: []string{"ADR-20-x"}}),
 	abandonRow("AB8", ab1, []string{"abandon", "10", "--apply", "--close", "11,12,10"},
@@ -118,7 +118,7 @@ var abandonRows = []row{
 		writeWant{target: "#11 slice open none", writes: []string{"close #11 as not planned"},
 			warnings: []string{"unblocks-dependents"}, findings: []string{"open-slice-under-closed-change", "open-slice-under-closed-change"},
 			merged: []string{"#11 open"}}),
-	abandonRow("AB/specifying", and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"README.md", "docs/adr/10-a.md"} }), []string{"abandon", "10"},
+	abandonRow("AB/specifying", and(noSubIssues, func(f *fake) { f.facts.Paths = []string{"README.md", "devdocs/adr/10-a.md"} }), []string{"abandon", "10"},
 		writeWant{target: "#10 change open specifying", writes: []string{"close change ticket #10 as not planned", "post the closing comment on #10"},
 			merged: []string{"#10 open"}, adrs: []string{"ADR-10-a"}, comment: []string{"No slices.", "ADRs: ADR-10-a"}}),
 	abandonRow("AB/unknown-slice-in-comment", func(f *fake) { f.facts.Issues[12].Body = "ADP-Slice: S9" }, []string{"abandon", "10"},

@@ -8,7 +8,7 @@ import (
 )
 
 // NamedFor gives the ADRs named for ticket n: files <n>-*.md in any
-// docs/adr/ (#1's spec §2.7), ordered by path.
+// devdocs/adr/ (#1's spec §2.7), ordered by path.
 func NamedFor(paths []string, n int) []grammar.ADR {
 	var out []grammar.ADR
 	prefix := fmt.Sprintf("%d-", n)

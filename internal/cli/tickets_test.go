@@ -47,8 +47,8 @@ func createSummary(v any) string {
 }
 
 const (
-	specURL   = "https://github.com/acme/shop/blob/main/docs/changes/10-pay/spec.md"
-	designURL = "https://github.com/acme/shop/blob/main/docs/changes/10-pay/design.md"
+	specURL   = "https://github.com/acme/shop/blob/main/devdocs/changes/10-pay/spec.md"
+	designURL = "https://github.com/acme/shop/blob/main/devdocs/changes/10-pay/design.md"
 )
 
 // sliceBody is adp.md §5's slice ticket body for slice id, with the design

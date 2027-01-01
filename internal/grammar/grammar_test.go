@@ -40,25 +40,27 @@ func TestSliceLine(t *testing.T) {
 func TestChangeFolders(t *testing.T) {
 	paths := []string{
 		"README.md",
-		"docs/changes/10-pay/spec.md",
-		"docs/changes/10-pay/design.md",
-		"products/app1/docs/changes/12-x/spec.md",
-		"products/app1/docs/changes/12-x/notes/a.md",
-		"tools/adp/docs/changes/1-adp-cli/Design.md",
-		"docs/changes/010-pay/spec.md",
-		"docs/changes/10-/spec.md",
-		"docs/changes/10/spec.md",
-		"docs/changes/0104-x/spec.md",
-		"docs/changes/notes/design.md",
-		"Docs/changes/11-pay/spec.md",
-		"docs/Changes/11-pay/spec.md",
-		"docs/changes/13-file.md",
-		"docs/design.md",
+		"devdocs/changes/10-pay/spec.md",
+		"devdocs/changes/10-pay/design.md",
+		"products/app1/devdocs/changes/12-x/spec.md",
+		"products/app1/devdocs/changes/12-x/notes/a.md",
+		"tools/adp/devdocs/changes/1-adp-cli/Design.md",
+		"devdocs/changes/010-pay/spec.md",
+		"devdocs/changes/10-/spec.md",
+		"devdocs/changes/10/spec.md",
+		"devdocs/changes/0104-x/spec.md",
+		"devdocs/changes/notes/design.md",
+		"Devdocs/changes/11-pay/spec.md",
+		"devdocs/Changes/11-pay/spec.md",
+		"devdocs/changes/13-file.md",
+		"devdocs/design.md",
+		"docs/changes/14-x/spec.md", // docs/ is the repository's own
+		"libs/x/docs/changes/15-y/design.md",
 	}
 	want := []ChangeFolder{
-		{Path: "docs/changes/10-pay/", Number: 10, HasSpec: true, HasDesign: true},
-		{Path: "products/app1/docs/changes/12-x/", Number: 12, HasSpec: true},
-		{Path: "tools/adp/docs/changes/1-adp-cli/", Number: 1},
+		{Path: "devdocs/changes/10-pay/", Number: 10, HasSpec: true, HasDesign: true},
+		{Path: "products/app1/devdocs/changes/12-x/", Number: 12, HasSpec: true},
+		{Path: "tools/adp/devdocs/changes/1-adp-cli/", Number: 1},
 	}
 	got := ChangeFolders(paths)
 	if !reflect.DeepEqual(got, want) {

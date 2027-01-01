@@ -265,7 +265,7 @@ In a monorepo, decide which directories are projects, so that developers put eac
 ## Repositories with existing documents or work
 
 - **Decision records (ADRs)** stay where they are, under their own names. The skills look for ADRs only in `devdocs/adr/`, so name the existing directory in `AGENTS.md` if agents should read it too. New ones go in a project's `devdocs/adr/`, named for their ticket, such as `104-use-postgres.md`. When a new ADR replaces an existing one, mark the old one as superseded yourself.
-- **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `devdocs/glossary.md` in their project, where the skills look for them.
+- **Glossaries,** and files that serve as one, such as `CONTEXT.md`, move to `devdocs/glossary.md` in their project, where the skills look for them. Any Markdown format works, and the skills add new terms in the same format. If the file holds more than terms, such as notes on the architecture, move only the terms. Before you move a file, check whether another tool reads it at its old path.
 - **Work already in flight** finishes the way it started. New work starts from an issue, with `adp-spec` or `adp-quickfix`.
 - **If the repository had a `devdocs/` before it adopted ADP,** which is rare, ADP can share it. ADP uses only `changes/`, `adr/` and `glossary.md` in it. Check `devdocs/changes/` for folders whose names start with a number, such as `2024-q1-release/`: they look like ADP's own, and ADP would report them as problems. Put a zero in front, as in `02024-q1-release/`, or move them out of `changes/`, and update the links to them.
 

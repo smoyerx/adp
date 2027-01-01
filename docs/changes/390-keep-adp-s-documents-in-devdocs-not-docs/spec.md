@@ -56,7 +56,7 @@ The CLI's help, messages, hints and JSON field descriptions, the skills, the sha
 
 `docs/install.md` tells an adopter what ADP does with documents the repository already has:
 
-- Existing decision records stay where they are, or move to `devdocs/adr/` if the team wants `adp list --adrs` to list them.
+- Existing decision records stay where they are. The skills look for ADRs only in `devdocs/adr/`, so a team that wants agents to read the existing ones names their directory in `AGENTS.md`.
 - A glossary moves to `devdocs/glossary.md` in its project, where the skills look for it.
 - A repository that already has a `devdocs/` can share it with ADP. The advice on folders in `changes/` whose names start with a number applies to `devdocs/changes/`.
 

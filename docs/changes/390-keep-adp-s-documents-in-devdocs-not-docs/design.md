@@ -36,7 +36,7 @@ The warning's hint doesn't change. No alias is kept for an old name: a skill cal
 - **The glossary:** the entries for `<docs>`, ADR, Change folder and Project.
 - **For repository owners:** `docs/install.md`, and `examples/agents/AGENTS-section.md` with its copy in `docs/install.md`.
 
-`docs/install.md`, Repositories with existing documents or work, also says what the spec's §2.3 settles: existing decision records stay, or move to `devdocs/adr/` if the team wants `adp list --adrs` to list them; a glossary moves to `devdocs/glossary.md`; and a repository's own `devdocs/` can be shared, with the advice on numbered folders applying to `devdocs/changes/`.
+`docs/install.md`, Repositories with existing documents or work, also says what the spec's §2.3 settles: existing decision records stay where they are, and a team that wants agents to read them names their directory in `AGENTS.md`; a glossary moves to `devdocs/glossary.md`; and a repository's own `devdocs/` can be shared, with the advice on numbered folders applying to `devdocs/changes/`.
 
 No skill's `description` changes, so the routing benchmark doesn't need to run.
 

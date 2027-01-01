@@ -12,8 +12,8 @@ Every ADP skill that interviews follows this file: `adp-spec`, `adp-design` and 
 
 ## 2. Terms and the glossaries
 
-- **Hold terms to the glossaries.** A scope's glossary is `<docs>/glossary.md`, and the repo-wide one is the root `docs/glossary.md`. When someone uses a term in a way that conflicts with a glossary definition, say so at once: "The glossary defines *cancellation* as X, but you seem to mean Y. Which is it?"
-- **Add or update a term once it's settled,** in the glossary of the scope it belongs to, in the same PR as the work that settled it.
+- **Hold terms to the glossaries.** A project's glossary is `<devdocs>/glossary.md`. The root project's, `devdocs/glossary.md`, also holds the repo-wide terms. When someone uses a term in a way that conflicts with a glossary definition, say so at once: "The glossary defines *cancellation* as X, but you seem to mean Y. Which is it?"
+- **Add or update a term once it's settled,** in the glossary of the project it belongs to, in the same PR as the work that settled it.
 - **A glossary entry** holds a definition, what to call the thing and what to avoid calling it, and its relationships to other terms. It never holds implementation detail, such as a type, a table or a function name. Follow the glossary's own format. For example:
 
     ```markdown

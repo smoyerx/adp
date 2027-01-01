@@ -4,18 +4,18 @@ description: Records one decision as an ADR (architecture decision record) for a
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.10"
+  adp-version: "0.1.0-rc.11"
 ---
 
 # adp-adr
 
 Records one decision as an ADR, named for the change ticket it belongs to, in one PR. The ticket is the open change ticket the decision belongs to. The skill never creates or changes a ticket. It drafts the ADR, and merging its PR accepts it.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.10**.
+This skill requires the `adp` CLI at version **0.1.0-rc.11**.
 
 ## 1. Record the ADR
 
-Follow [`references/adr.md`](references/adr.md), with the ticket you were given: it checks the ticket, interviews on the decision, proposes its scope and names it, starts a branch, finds the ADRs it supersedes, writes it, and opens one PR naming the ticket. If you weren't given a ticket, and the conversation doesn't name one, follow it with no ticket: the report says what to do. Where it says to stop, stop.
+Follow [`references/adr.md`](references/adr.md), with the ticket you were given: it checks the ticket, interviews on the decision, proposes its project and names it, starts a branch, finds the ADRs it supersedes, writes it, and opens one PR naming the ticket. If you weren't given a ticket, and the conversation doesn't name one, follow it with no ticket: the report says what to do. Where it says to stop, stop.
 
 **A quickfix ticket:** once [Check the ticket](references/adr.md#1-check-the-ticket) takes the ticket, if `target.kind` is `quickfix`, say to run `/adp-quickfix --adr #<N>`, which records a quickfix's decision, and stop, before the interview.
 
@@ -23,4 +23,4 @@ Follow [`references/adr.md`](references/adr.md), with the ticket you were given:
 
 Give the PR's number and URL. Then say:
 
-- The ADR is accepted when the PR merges. A reviewer confirms or corrects its scope and name in the diff, and checks the supersession updates.
+- The ADR is accepted when the PR merges. A reviewer confirms or corrects its project and name in the diff, and checks the supersession updates.

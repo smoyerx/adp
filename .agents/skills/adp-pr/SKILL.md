@@ -4,14 +4,14 @@ description: Opens a pull request for work that's already on a branch, in ADP or
 license: MIT
 compatibility: Requires adp CLI.
 metadata:
-  adp-version: "0.1.0-rc.10"
+  adp-version: "0.1.0-rc.11"
 ---
 
 # adp-pr
 
 Opens one PR for work that's already on a branch, in ADP or outside it, naming its ADP ticket if it has one. Work done outside ADP is a normal use, whether a person made the edit or an agent was asked for it directly: it needs no ticket, and no issue. The skill opens the PR only through `adp pr`, which writes the PR's `ADP-Ticket:` field and refuses a PR that would break ADP's rules. It never writes the work: an amendment, a fix or a chore is done before this skill opens its PR.
 
-This skill requires the `adp` CLI at version **0.1.0-rc.10**.
+This skill requires the `adp` CLI at version **0.1.0-rc.11**.
 
 **Another skill's PR.** If an adp-* skill that opens its own PR is running in this session, such as `adp-implement` at its PR step, follow that skill's step instead, and stop here. Its hand-off depends on it.
 
@@ -34,7 +34,7 @@ Read what the PR carries, `git log` and `git diff` from the default branch on Gi
 
 If these give different issues, ask the developer which one the PR is for. If none gives an issue, use `none`, without asking.
 
-**Look it up.** Run `adp list <N> --json --skill-version 0.1.0-rc.10`, following [Calling the CLI](references/cli.md#calling-the-cli). If the error says that a number from the branch's name isn't an issue, or is a pull request, ignore that number and go on as if the branch gave none. On any other `error`, follow [Errors](references/cli.md#errors).
+**Look it up.** Run `adp list <N> --json --skill-version 0.1.0-rc.11`, following [Calling the CLI](references/cli.md#calling-the-cli). If the error says that a number from the branch's name isn't an issue, or is a pull request, ignore that number and go on as if the branch gave none. On any other `error`, follow [Errors](references/cli.md#errors).
 
 **Decide,** from its `kind` and `state`:
 

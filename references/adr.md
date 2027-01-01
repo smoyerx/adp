@@ -93,7 +93,7 @@ Each section can be a sentence or two. The value is in recording that a decision
     - But: "A lock table, considered while this ADR was written…"
 - **Self-contained.** An ADR is frozen once accepted, so it must read on its own, without the conversation that produced it.
     - Name a principle in words when you give it as a reason. Don't give only its number.
-    - Refer to a section of a living document, such as a spec or a guide, by its name, not its number, and don't restate its rule. For example: "see the README, Deployment".
+    - Refer to a section of a living document, such as a README or a guide, by its name, not its number, and don't restate its rule. For example: "see the README, Deployment".
     - Cite historical evidence by commit, such as "measured at `a1b2c3d`".
     - Never cite a temporary file, such as a session's plan, scratch notes or a local path.
 - **Revisit if names conditions you could observe,** such as "p99 latency of the hash lookup exceeds 50 ms", not "if it stops working".

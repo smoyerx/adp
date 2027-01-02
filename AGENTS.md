@@ -37,7 +37,7 @@ These are this repository's conventions, not ADP's: ADP doesn't ship them to the
 ## Build, test, install
 
 ```bash
-go vet ./... && go test ./...                        # offline; what adp-test.yml runs
+go vet ./... && go test ./...                        # offline; adp-test.yml also vets with -tags contract and -tags live
 shellcheck install.sh .github/scripts/*.sh           # adp-test.yml runs this too
 # adp-lint.yml runs this; it also runs shellcheck on the workflows' scripts
 actionlint .github/workflows/*.yml examples/ci/*/*.yml cmd/adp-remote/adp-runner.yml internal/remote/assets/.github/workflows/*.yml
